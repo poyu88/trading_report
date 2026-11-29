@@ -1,0 +1,484 @@
+"""B1-A 批次掃描、自動辨識與匯入後檔案歸檔輔助。"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from backend.config import DEFAULT_DB_PATH, PROFILES_DIR, PROJECT_ROOT
+from backend.db.models import ImportBatch, RawRow
+from backend.domain.exceptions import TradingReportError
+from backend.ingest.detector import FileKind, detect_file
+from backend.ingest.mapping import load_profile
+from backend.services.import_service import preview_import, sha256_file
+
+DEFAULT_EXCLUDED_DIRS = frozenset({"imported", "review", "failed", "TEST_ONLY"})
+DEFAULT_SCAN_EXTS = frozenset({".csv", ".xls", ".xlsx", ".html", ".htm"})
+DEFAULT_SETTINGS_PATH = PROJECT_ROOT / "data" / "user_workflow_settings.json"
+
+# Profile → 建議券商（僅操作層提示；不寫入 Schema）
+PROFILE_BROKER_HINTS: dict[str, str] = {
+    "statement_html_v1": "群益",
+    "capital_csv_v1": "群益",
+    "esun_xlsx_v1": "玉山",
+    "fubon_csv_v1": "富邦",
+    "sinopac_xlsx_v1": "永豐",
+    "standard_trade_csv_v1": "人工",
+}
+
+
+@dataclass(frozen=True)
+class ImportArchiveConfig:
+    """使用者操作層檔案分類設定（不取代 Source Archive）。"""
+
+    auto_move_success: bool = True
+    classify_by_broker: bool = True
+    classify_by_year_month: bool = False  # Owner：預設關閉
+    route_partial_to_review: bool = True
+    route_all_error_to_failed: bool = True
+    imported_dir_name: str = "imported"
+    review_dir_name: str = "review"
+    failed_dir_name: str = "failed"
+
+
+@dataclass
+class WorkflowUserSettings:
+    """私人本機預設（不得提交 Git）。"""
+
+    input_dir: str = str(PROJECT_ROOT / "input")
+    output_dir: str = str(PROJECT_ROOT / "output")
+    default_accounts: dict[str, str] = field(default_factory=dict)
+    archive: ImportArchiveConfig = field(default_factory=ImportArchiveConfig)
+
+
+@dataclass(frozen=True)
+class ProfileDetectionResult:
+    file: Path
+    file_kind: str
+    profile_candidates: list[str]
+    selected_profile: str | None
+    reason: str
+    suggested_broker: str | None = None
+
+
+def _profile_ids() -> list[str]:
+    return sorted(p.stem for p in PROFILES_DIR.glob("*.json"))
+
+
+def _source_format_matches(kind: FileKind, source_format: str) -> bool:
+    if kind == FileKind.CSV:
+        return source_format == "csv"
+    if kind == FileKind.HTML_TABLE:
+        return source_format == "html_table"
+    if kind in (FileKind.XLSX, FileKind.OLE_XLS):
+        return source_format in ("xlsx", "esun_xlsx")
+    return False
+
+
+def suggested_broker_for_profile(profile_id: str) -> str | None:
+    return PROFILE_BROKER_HINTS.get(profile_id)
+
+
+def resolve_settings_path(path: Path | None = None) -> Path:
+    if path is not None:
+        return path
+    env = os.environ.get("TRADING_WORKFLOW_SETTINGS_PATH")
+    if env:
+        return Path(env).expanduser().resolve()
+    return DEFAULT_SETTINGS_PATH
+
+
+def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:
+    settings_path = resolve_settings_path(path)
+    if not settings_path.is_file():
+        return WorkflowUserSettings()
+    data = json.loads(settings_path.read_text(encoding="utf-8"))
+    archive_raw = data.get("archive") or {}
+    archive = ImportArchiveConfig(
+        auto_move_success=bool(archive_raw.get("auto_move_success", True)),
+        classify_by_broker=bool(archive_raw.get("classify_by_broker", True)),
+        classify_by_year_month=bool(archive_raw.get("classify_by_year_month", False)),
+        route_partial_to_review=bool(archive_raw.get("route_partial_to_review", True)),
+        route_all_error_to_failed=bool(archive_raw.get("route_all_error_to_failed", True)),
+        imported_dir_name=str(archive_raw.get("imported_dir_name", "imported")),
+        review_dir_name=str(archive_raw.get("review_dir_name", "review")),
+        failed_dir_name=str(archive_raw.get("failed_dir_name", "failed")),
+    )
+    accounts = data.get("default_accounts") or {}
+    if not isinstance(accounts, dict):
+        accounts = {}
+    return WorkflowUserSettings(
+        input_dir=str(data.get("input_dir") or (PROJECT_ROOT / "input")),
+        output_dir=str(data.get("output_dir") or (PROJECT_ROOT / "output")),
+        default_accounts={str(k): str(v) for k, v in accounts.items()},
+        archive=archive,
+    )
+
+
+def save_workflow_settings(
+    settings: WorkflowUserSettings,
+    path: Path | None = None,
+) -> Path:
+    settings_path = resolve_settings_path(path)
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "input_dir": settings.input_dir,
+        "output_dir": settings.output_dir,
+        "default_accounts": settings.default_accounts,
+        "archive": asdict(settings.archive),
+    }
+    settings_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return settings_path
+
+
+def assert_isolated_db_path(db_path: Path) -> None:
+    """拒絕正式 trading.db 作為互動／批次寫入目標。"""
+    resolved = db_path.expanduser().resolve()
+    if resolved == DEFAULT_DB_PATH.resolve():
+        raise TradingReportError(
+            "拒絕使用正式 data/trading.db；請指定安全隔離 UAT DB（--db 或設定）"
+        )
+    if resolved.name.lower() == "trading.db" and "uat" not in str(resolved).lower():
+        raise TradingReportError(
+            f"資料庫路徑疑似正式庫：{resolved}；請改用含 uat 的隔離路徑"
+        )
+
+
+def scan_input_files(
+    input_dir: Path,
+    *,
+    recursive: bool = False,
+    excluded_dirs: set[str] | None = None,
+) -> list[Path]:
+    """掃描待處理來源檔案（預設不遞迴、排除系統子資料夾）。"""
+    root = input_dir.expanduser().resolve()
+    if not root.is_dir():
+        return []
+    names = DEFAULT_EXCLUDED_DIRS if excluded_dirs is None else frozenset(excluded_dirs)
+    out: list[Path] = []
+    if recursive:
+        for item in root.rglob("*"):
+            if not item.is_file():
+                continue
+            if item.suffix.lower() not in DEFAULT_SCAN_EXTS:
+                continue
+            rel_parts = item.relative_to(root).parts
+            if any(part in names for part in rel_parts[:-1]):
+                continue
+            out.append(item)
+    else:
+        for item in root.iterdir():
+            if item.is_file() and item.suffix.lower() in DEFAULT_SCAN_EXTS:
+                out.append(item)
+    return sorted(out, key=lambda p: p.name.lower())
+
+
+def peek_standard_trade_broker_account(path: Path) -> tuple[str | None, str | None]:
+    """自標準模板內容讀取第一筆 ADD 的 broker／account（內容為準，非檔名）。"""
+    import csv
+
+    from backend.services.standard_trade_csv import (
+        ROW_ACTION_ADD,
+        STANDARD_TRADE_HEADERS,
+        STANDARD_TRADE_PROFILE_ID,
+    )
+
+    _ = STANDARD_TRADE_PROFILE_ID
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            if not reader.fieldnames:
+                return None, None
+            for row in reader:
+                action = str(row.get("row_action", "")).strip().upper()
+                if action != ROW_ACTION_ADD:
+                    continue
+                broker = str(row.get("broker", "")).strip() or None
+                account = str(row.get("account", "")).strip() or None
+                return broker, account
+    except OSError:
+        return None, None
+    _ = STANDARD_TRADE_HEADERS
+    return None, None
+
+
+def detect_profile_candidates(path: Path) -> ProfileDetectionResult:
+    detected = detect_file(path)
+    candidates: list[str] = []
+    for profile_id in _profile_ids():
+        profile = load_profile(profile_id)
+        if not _source_format_matches(detected.kind, profile.source_format):
+            continue
+        try:
+            preview_import(path, profile_id)
+        except TradingReportError:
+            continue
+        candidates.append(profile_id)
+
+    if len(candidates) == 1:
+        selected = candidates[0]
+        broker = suggested_broker_for_profile(selected)
+        if selected == "standard_trade_csv_v1":
+            peeked_broker, _peeked_account = peek_standard_trade_broker_account(path)
+            if peeked_broker:
+                broker = peeked_broker
+        return ProfileDetectionResult(
+            file=path,
+            file_kind=detected.kind.value,
+            profile_candidates=candidates,
+            selected_profile=selected,
+            reason="single_match",
+            suggested_broker=broker,
+        )
+    if not candidates:
+        return ProfileDetectionResult(
+            file=path,
+            file_kind=detected.kind.value,
+            profile_candidates=[],
+            selected_profile=None,
+            reason="no_profile_match",
+            suggested_broker=None,
+        )
+    return ProfileDetectionResult(
+        file=path,
+        file_kind=detected.kind.value,
+        profile_candidates=candidates,
+        selected_profile=None,
+        reason="ambiguous_profile",
+        suggested_broker=None,
+    )
+
+
+def classify_archive_bucket(*, already_imported: bool, trade_count: int, error_count: int) -> str:
+    """依匯入結果分類使用者檔案去向。
+
+    ``already_imported`` 僅供呼叫端語意標記；不得單獨宣告完整成功。
+    """
+    _ = already_imported
+    if trade_count > 0 and error_count == 0:
+        return "imported"
+    if trade_count > 0 and error_count > 0:
+        return "review"
+    if trade_count == 0 and error_count > 0:
+        return "failed"
+    return "review"
+
+
+def ensure_non_conflict_path(path: Path, config: ImportArchiveConfig | None = None) -> Path:
+    """避免覆寫同名檔案；若衝突則加上時間戳後綴。"""
+    if not path.exists():
+        return path
+    _ = config
+    stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    return path.with_name(f"{path.stem}_{stamp}{path.suffix}")
+
+
+def resolve_archive_destination(
+    input_root: Path,
+    source_file: Path,
+    bucket: str,
+    *,
+    broker_name: str | None,
+    trade_date: str | None,
+    config: ImportArchiveConfig | None = None,
+) -> Path:
+    cfg = config or ImportArchiveConfig()
+    if bucket == "imported":
+        base = input_root / cfg.imported_dir_name
+    elif bucket == "review":
+        base = input_root / cfg.review_dir_name
+    elif bucket == "failed":
+        base = input_root / cfg.failed_dir_name
+    else:
+        raise TradingReportError(f"未知歸檔分類：{bucket}")
+
+    parts: list[str] = []
+    if cfg.classify_by_broker and broker_name:
+        parts.append(broker_name.strip())
+    if cfg.classify_by_year_month and trade_date:
+        parts.append(trade_date[:7])
+    dest_dir = base.joinpath(*parts) if parts else base
+    dest = dest_dir / source_file.name
+    return ensure_non_conflict_path(dest, cfg)
+
+
+def verify_archive_file(source_file: Path, archive_file: Path) -> bool:
+    if not archive_file.exists():
+        return False
+    return sha256_file(source_file) == sha256_file(archive_file)
+
+
+def classify_from_apply_payload(payload: dict[str, Any]) -> str:
+    return classify_archive_bucket(
+        already_imported=bool(payload.get("already_imported")),
+        trade_count=int(payload.get("trade_count", 0)),
+        error_count=int(payload.get("error_count", 0)),
+    )
+
+
+def classify_existing_batch(session: Session, batch_id: str) -> str:
+    """already_imported 批次沿用原始實際狀態分類。"""
+    ok_count = session.scalar(
+        select(func.count()).select_from(RawRow).where(
+            RawRow.batch_id == batch_id, RawRow.parse_status == "ok"
+        )
+    ) or 0
+    err_count = session.scalar(
+        select(func.count()).select_from(RawRow).where(
+            RawRow.batch_id == batch_id, RawRow.parse_status == "error"
+        )
+    ) or 0
+    return classify_archive_bucket(
+        already_imported=False,
+        trade_count=int(ok_count),
+        error_count=int(err_count),
+    )
+
+
+def move_source_file_to_bucket(
+    *,
+    input_root: Path,
+    source_file: Path,
+    bucket: str,
+    broker_name: str | None,
+    trade_date: str | None,
+    config: ImportArchiveConfig | None = None,
+) -> Path:
+    """將來源檔移至 imported/review/failed（不覆寫同名）。"""
+    dest = resolve_archive_destination(
+        input_root=input_root,
+        source_file=source_file,
+        bucket=bucket,
+        broker_name=broker_name,
+        trade_date=trade_date,
+        config=config,
+    )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    source_file.replace(dest)
+    return dest
+
+
+def get_batch_archive_path(session: Session, batch_id: str) -> Path | None:
+    batch = session.get(ImportBatch, batch_id)
+    if batch is None or not batch.archive_path:
+        return None
+    return Path(batch.archive_path)
+
+
+def list_import_batch_summaries(session: Session, *, limit: int = 50) -> list[dict[str, Any]]:
+    """歷史匯入批次摘要（供 Trace 選單；不改 Schema）。"""
+    from backend.db.models import Account, Broker
+
+    stmt = (
+        select(ImportBatch, Account, Broker)
+        .join(Account, ImportBatch.account_id == Account.id)
+        .join(Broker, Account.broker_id == Broker.id)
+        .order_by(ImportBatch.imported_at_utc.desc())
+        .limit(limit)
+    )
+    out: list[dict[str, Any]] = []
+    for batch, account, broker in session.execute(stmt).all():
+        ok_count = session.scalar(
+            select(func.count()).select_from(RawRow).where(
+                RawRow.batch_id == batch.id, RawRow.parse_status == "ok"
+            )
+        ) or 0
+        err_count = session.scalar(
+            select(func.count()).select_from(RawRow).where(
+                RawRow.batch_id == batch.id, RawRow.parse_status == "error"
+            )
+        ) or 0
+        bucket = classify_archive_bucket(
+            already_imported=False,
+            trade_count=int(ok_count),
+            error_count=int(err_count),
+        )
+        out.append(
+            {
+                "batch_id": batch.id,
+                "imported_at_utc": str(batch.imported_at_utc),
+                "filename": batch.filename,
+                "broker": broker.name,
+                "account": account.account_label,
+                "profile_id": batch.profile_id,
+                "trade_count": int(ok_count),
+                "error_count": int(err_count),
+                "result": bucket,
+            }
+        )
+    return out
+
+
+MOVE_SKIPPED_BY_SETTING = "SKIPPED_BY_SETTING"
+
+
+def evaluate_batch_exit_code(
+    *,
+    cancelled: bool,
+    applied: list[dict[str, Any]],
+    skipped: list[dict[str, Any]],
+) -> int:
+    """整體命令 Exit Code：取消=0；任一歸檔／部分失敗／跳過=1。"""
+    if cancelled:
+        return 0
+    if skipped:
+        return 1
+    if not applied:
+        return 1
+    for row in applied:
+        if row.get("move_error"):
+            return 1
+        if int(row.get("error_count") or 0) > 0:
+            return 1
+    return 0
+
+
+def assert_account_cli_safe_for_batch(
+    *,
+    batch_brokers: set[str],
+    cli_broker: str | None,
+    cli_account: str | None,
+) -> None:
+    """混合券商批次禁止無範圍的全域 --account。"""
+    if not cli_account:
+        return
+    if cli_broker:
+        return
+    brokers = {b for b in batch_brokers if b}
+    if len(brokers) > 1:
+        raise TradingReportError(
+            "混合券商批次不得使用無券商範圍的全域 --account；"
+            "請改用各券商 default_accounts，或同時指定 --broker 與 --account"
+        )
+
+
+def resolve_account_for_broker(
+    broker_name: str,
+    settings: WorkflowUserSettings,
+    *,
+    cli_broker: str | None = None,
+    cli_account: str | None = None,
+) -> str | None:
+    """逐檔帳戶解析。
+
+    - ``--broker`` + ``--account``：僅覆寫該券商。
+    - 僅 ``--account``：僅在單一券商批次合法（呼叫端須先 ``assert_account_cli_safe_for_batch``）。
+    - 其餘：使用 ``default_accounts``。
+    """
+    if cli_account and cli_broker:
+        if broker_name == cli_broker:
+            return cli_account
+        return settings.default_accounts.get(broker_name)
+    if cli_account and not cli_broker:
+        return cli_account
+    return settings.default_accounts.get(broker_name)

@@ -714,6 +714,27 @@ uv run python -m backend.cli --db data/uat/example/target.db import trace --batc
 
 設計約定：`--db` 可由環境變數 `TRADING_DB_PATH` 替代，但程式不得直接寫死使用者的 Windows 帳戶資料夾；任何會修改 DB 的 CLI 命令都要顯示異動摘要。
 
+### 10.4 批次工作流與使用者檔案歸檔（B1-A）
+
+| 規則 | 契約 |
+|---|---|
+| 命令 | `workflow menu`／`workflow scan`／`workflow apply-batch`；既有非互動 CLI 契約不變 |
+| 掃描 | 預設非遞迴；排除 `imported`／`review`／`failed`／`TEST_ONLY`；副檔名限 `.csv`／`.xls`／`.xlsx`／`.html`／`.htm`（遞迴同規則） |
+| 辨識 | 內容＋Profile Preview 可行性；單一明確匹配才自動選；歧義／未知交人工 |
+| 券商／帳戶 | Profile → 建議券商；帳戶＝券商私人預設；`--broker`+`--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account` |
+| Preview／Apply | 先 Preview；確認 `YES` 後才寫入；`--yes` 仍執行 Preview 與安全閘門 |
+| DB 安全 | 拒絕正式 `data/trading.db`；UAT 須隔離 DB＋`TRADING_SOURCE_ARCHIVE_DIR` |
+| 歸檔 | 使用者層：`imported`／`review`／`failed`；預設依券商、不依年月；移動前驗證 Archive 實體 SHA；不覆寫同名 |
+| Exit Code | 取消＝0；`auto_move_success=false`→`SKIPPED_BY_SETTING` 且可 Exit 0；真正 `move_error`／`error_count>0`／被跳過＝1；交易成功不因歸檔失敗回滾 |
+| 設定 | `data/user_workflow_settings.json` 或 `TRADING_WORKFLOW_SETTINGS_PATH`（私人；勿提交） |
+
+```powershell
+uv run python -m backend.cli --db data\uat\b1a\trading.db workflow menu
+uv run python -m backend.cli workflow scan --input-dir input --json
+$env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
+uv run python -m backend.cli --db data\uat\b1a\trading.db workflow apply-batch --input-dir data\uat\b1a\input
+```
+
 ## 11. ACID、備份與資料保護
 
 - 啟動每個 SQLite connection 設 `PRAGMA foreign_keys = ON`；開啟 WAL（若檔案系統相容），設定合理的 `busy_timeout`。

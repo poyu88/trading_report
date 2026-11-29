@@ -164,6 +164,16 @@
 - 沿用檔案層去重；跨檔／跨格式交易去重維持 VP-TR-009 PENDING。
 - 不涵蓋 FIFO／損益／庫存報表當逐筆交易；本輪不 Migration、不新增 GUI。
 
+### FR-11：批次匯入操作便利性與檔案歸檔（P0；B1-A）
+- 提供互動主選單與 `workflow scan`／`workflow apply-batch`，支援一次掃描多份報表並批次 Preview／確認／Apply。
+- 每個檔案獨立 Profile、建議券商與已確認帳戶；不得把單一全域券商硬套到不同券商報表。
+- 帳戶覆寫須有券商範圍；混合券商禁止無範圍全域 account 覆寫。
+- 預設掃描 `input/` 根目錄（不遞迴）；排除 `imported`／`review`／`failed`／`TEST_ONLY`；遞迴與非遞迴皆僅納入交易報表副檔名。
+- Apply 確認且 Source Archive 內容 SHA 驗證通過後，才移動使用者檔案：成功→`imported`、部分成功→`review`、全錯→`failed`；預設依券商分類、不依年月。
+- 使用者關閉自動歸檔為設定跳過（非失敗）；真正歸檔失敗或任一檔 ERROR／跳過時 Exit Code ≠ 0；已提交交易不回滾。
+- 拒絕以正式 `data/trading.db` 作為批次寫入目標；私人預設設定不得提交 Git。
+- 不修改全域去重契約；VP-TR-009 維持 PENDING；不新增 GUI／Migration。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |

@@ -132,3 +132,55 @@ def test_conflicting_root_and_subparser_db_prefers_subparser(tmp_path: Path) -> 
     )
     assert resolve_db_path(args.db) == sub_db.resolve()
     assert resolve_db_path(args.db) != DEFAULT_DB_PATH.resolve()
+
+
+def test_workflow_scan_parser_contract(tmp_path: Path) -> None:
+    in_dir = tmp_path / "input"
+    args = _parse(["workflow", "scan", "--input-dir", str(in_dir), "--json"])
+    assert args.command == "workflow"
+    assert args.workflow_command == "scan"
+    assert args.input_dir == str(in_dir)
+    assert args.json_output is True
+
+
+def test_workflow_apply_batch_parser_contract(tmp_path: Path) -> None:
+    in_dir = tmp_path / "input"
+    args = _parse(
+        [
+            "--db",
+            str(tmp_path / "uat.db"),
+            "workflow",
+            "apply-batch",
+            "--input-dir",
+            str(in_dir),
+            "--broker",
+            "富邦",
+            "--account",
+            "TEST_ONLY",
+            "--yes",
+            "--files",
+            "a.csv,b.csv",
+        ]
+    )
+    assert args.command == "workflow"
+    assert args.workflow_command == "apply-batch"
+    assert args.broker == "富邦"
+    assert args.account == "TEST_ONLY"
+    assert args.yes is True
+    assert args.files == "a.csv,b.csv"
+
+
+def test_workflow_apply_batch_allows_omitting_global_broker_account(tmp_path: Path) -> None:
+    args = _parse(
+        [
+            "--db",
+            str(tmp_path / "uat.db"),
+            "workflow",
+            "apply-batch",
+            "--input-dir",
+            str(tmp_path / "input"),
+            "--yes",
+        ]
+    )
+    assert args.broker is None
+    assert args.account is None

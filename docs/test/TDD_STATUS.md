@@ -538,6 +538,22 @@
 | Commit／Push／Merge | **未**執行（待 Owner 授權） |
 | 判定 | 本次樣本匯入 A3／B2 **有證據**；DAY_TRADE／融資融券真實覆蓋／FIFO＝**PENDING／N/A**；Incident／VP-TR-005／008／009 **未**動 |
 
+### 1.42 B1-A 批次操作便利性／自動歸檔（本任務；修正後）
+
+| 項目 | 結果 |
+|---|---|
+| 分支 | `feature/batch-import-user-workflow`（base `e942a8b`） |
+| CR-01 | 遞迴掃描套用 `DEFAULT_SCAN_EXTS`；排除分類／TEST_ONLY 目錄 — **PASS** |
+| CR-02 | 歸檔失敗／部分 ERROR／跳過 → Exit ≠ 0；取消＝0；交易不回滾 — **PASS** |
+| 混合券商 | 逐檔 Profile／建議券商／預設帳戶；UAT 一次處理五券商格式 — **PASS** |
+| 隔離 UAT | run `20261129T222533_plus_0800_b1a`；Evidence `output/uat_b1a_workflow/20261129T222533_plus_0800_b1a/evidence/` |
+| UAT 摘要 | 掃描 5 檔皆 `single_match`；Apply＋YES 後全移至 `imported/<券商>/`；再掃描 count=0；取消不移動；正式 DB 拒絕；全錯檔→`failed` 且 exit=1；同名加時間戳 |
+| 互動選單 | 已提供 `workflow menu`（含批次選擇／設定／Export／Trace）；Owner 本機實際操作驗收 — **PENDING**（交 Owner） |
+| CR-03 | 混合券商禁止無範圍全域 `--account`；`--broker`+`--account` 僅覆寫該券商 — **PASS** |
+| CR-04 | `auto_move_success=false` → `SKIPPED_BY_SETTING`、Exit 0、原檔保留；真失敗仍 Exit≠0 — **PASS** |
+| 部分成功 review | 合成 TEST ONLY：合法入帳＋錯誤列＋移至 `review`／Exit 1 — **PASS**；真實券商部分成功樣本 — **PENDING** |
+| 判定 | 功能路徑有證據；Owner 選單實操 **PENDING**；Commit／Push／PR **未**授權；VP-TR-005／008／009／GOLD-CSV-PARSER／B3-REAL-RT／Incident **未**動 |
+
 ### 1.41 標準交易 CSV 匯出／模板／重新匯入（B3；本任務）
 
 | 項目 | 結果 |
@@ -849,3 +865,8 @@ uv run pytest -v --tb=line
 | 2026-11-29 | **`standard_trade_export_import_v1`**：B3 標準交易 CSV 匯出／空白模板／`standard_trade_csv_v1` REFERENCE／ADD；RED ImportError → GREEN；Fresh 隔離 UAT `20261129T213000Z_standard_trade_b3`（TEST ONLY Round-trip PASS；真實來源 PENDING）；全量 **341 passed／1 skipped**／86.16s；ruff Exit 0；正式 DB／歷史 UAT／Migration／VP-TR-005／008／009 **未**動；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`standard_trade_export_import_cr_fix_v1`**：Owner CR-01／CR-02 修正；RED：`trade_type`／`currency` 缺值被 fallback 繞過與半填 row_action 判定不足；GREEN：`standard_trade_csv_v1` 專屬 ADD 必填先驗（禁 fallback）、row_action 半填檢查擴充、`broker/account` 與 CLI 不一致拒絕入帳；CR 重點測 **22 passed**，B3＋五券商相容 **51 passed**，全量 **363 passed／1 skipped**／86.29s；ruff Exit 0；正式 DB／歷史 UAT／Migration／Incident **未**動；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`b3_test_only_validation_closeout_v1`**：PR [#21](https://github.com/poyu88/trading_report/pull/21) 已 **MERGED/CLOSED**，B3 功能開發 **CLOSED**；TEST ONLY 操作驗收 run `20261129T213718_plus_0800`（四份 CSV）**CLOSED WITH NOTES**。原始資料 20 列（`input/TEST_ONLY/`）；獨立判定入帳 6、REFERENCE 2、拒絕 12；`98_db_observation.json` 實際 trades=6 且逐筆欄位比對 **6/6 MATCH**（日期、時間、代號前導零、BUY/SELL、CASH/DAY_TRADE、股數、單價、成交金額、手續費、交易稅、利息、淨收付、幣別、外部ID）；`BROKER_MISMATCH`／`ACCOUNT_MISMATCH` 防護命中；同檔 re-apply `already_imported=true`。Evidence：`output/uat_test_only_independent/20261129T213718_plus_0800/`。**界線/NOTES**：Archive 僅檔名 SHA 對齊（非逐檔內容重算）；Trace Exit 0 非逐欄覆核；未明列欄位不擴大宣告 PASS；REFERENCE 納入 excluded_count 為既有統計口徑。B3-REAL-RT 維持 PENDING_DATA；VP-TR-005/008/009、GOLD-CSV-PARSER、Incident 狀態不變。 |
+| 2026-11-29 | **`b1a_batch_workflow_v1`**：分支 `feature/batch-import-user-workflow`；CR-01 遞迴副檔名過濾、CR-02 歸檔／部分失敗 Exit≠0；逐檔 Profile／券商／帳戶；`workflow menu/scan/apply-batch`；隔離 UAT `20261129T222533_plus_0800_b1a`（五券商混合匯入＋歸檔）；正式 DB／歷史 UAT／Migration／VP-TR-005／008／009 **未**動；Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **`b1a_ux_test_only_v1`**：UX-01～17；Agent Evidence `output/uat_b1a_test_only/20261129T232006_plus_0800_b1a_test_only_agent/`；Owner R2 `output/uat_b1a_owner/20261129T232109_plus_0800_b1a_owner_r2/`（其後經 Owner 裁決已完成本人 Apply；見下則）。Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **`b1a_owner_r2_closeout_ux1825_v1`**：Owner 裁決 R2 Apply＝本人實操（trades=6／batches=4／raw_rows=20；非污染）；保留 `00_ready.txt`；補 `evidence/10_`～`13_`；根目錄九檔 SHA 核對後移至 Temp Root `…/_temp/trading_report/root_private_copies_20261129T234500_b1a_r2/`（`input/` 原始未動）；UX-18～25 分塊顯示／返回上一層／guard 預警／本機時區；畫面 `output/uat_b1a_ux1825/20261129T234540_plus_0800_b1a_ux1825_demo/`；全量 **400 passed／1 skipped**；ruff Exit 0；Commit／Push／Merge **未**執行。 |
+| 2026-11-30 | **`b1a_apply_reference_display_v1`**：Apply 互動顯示補 `ImportResult.reference_count`（excluded_count 口徑不變）；缺鍵不顯示虛假參考 0；畫面 `output/uat_b1a_ux1825/20261130T000221_plus_0800_b1a_ref_display/`；Commit／Push／Merge **未**執行。 |
+| 2026-11-30 | **`b1a_final_closeout_v1`**：Independent CR **PASS WITH NOTES**；功能開發停止。**NOTES**：① `already_imported` 路徑 `reference_count` 預設 0，歷史參考筆數顯示可能不完整；② 傳統 `import apply` JSON 尚未輸出 `reference_count`。Trace 明細／單檔 Preview／設定子項 Owner 實操 **PENDING**。VP-TR-005 PAUSED；008／009／GOLD-CSV-PARSER／B3-REAL-RT／正式 DB Incident 維持。Commit 授權範圍見 Owner Final Decision（12 檔；不含 .gitkeep／私人資料）。 |
