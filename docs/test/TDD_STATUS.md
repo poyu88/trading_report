@@ -477,6 +477,8 @@
 | Commit／Push／Merge | **未**執行（待 Owner 授權） |
 | 判定 | **有證據 TDD**（見 §6.2 `capital_import_a3_b2_v1`）；交 Owner Review；**不**開始玉山 |
 
+> **後補（2026-11-29）**：功能 Commit **`a0276d6`**（`add：完善群益 Preview 財務合計與單列來源追溯`）已入庫；Independent CR Commit 結案 **PASS WITH NOTES**；Push／PR／Merge 當時仍待 Owner 授權。不改寫上方 RED／GREEN 史實列。
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -660,7 +662,7 @@
 | `golden_phase2_r2_v1` | Phase 2 複審：唯一 trade_id、負數 TRUNC、帳戶／幣別隔離、來源閘門、逐筆 lines、GOLD-001-2236 | 2026-11-26；**9 failed／7 passed** | 2026-11-26；expected_c＋phase2 腳本重產 | 無 | **269 passed／1 skipped**／81.41s | 受測 report_finance 負數 TRUNC 仍 PENDING；真實答案未入 Git |
 | `golden_phase3_cr10a_v1` | Phase 3：exit 碼／TRUNC-NEG／C↔D／RED-07／CR-10B exit／本機 2236 UAT | 2026-11-26；exit／trunc／compare 缺模組或負數離零 | 2026-11-26；phase2 exit＋report_finance＋compare／pipeline＋UAT 腳本 | ruff B023 | **285 passed**／66.31s | 真實答案／runs_d 本機；Merge／Migration 未授權 |
 | `golden_phase3_wrap_v1` | Phase 3 合併前：GOLD-004 必要失敗→FAIL；CR-10C 守恆實際值；CR-10A 重複鍵多重集；CR-10B 觀測非固定 True | 2026-11-26；`test_golden_phase3_wrap` ImportError／契約 failed | 2026-11-26；`decide_gold004_verdict`＋artifacts／compare／UAT | 無 | **299 passed**／74.81s | GOLD-001／004 UAT PASS；CSV Parser 仍 PENDING；Merge／Migration 未授權 |
-| `capital_import_a3_b2_v1` | 群益 HTML：A3 Preview 財務合計／trade_type；B2 `list_row_provenance`＋`import trace`；未支援不得靜默 CASH；總合排除可查 | 2026-11-29；`tests/test_capital_import_a3_b2.py` → **2 failed／1 passed**（缺 `profile_version`／`list_row_provenance`） | 2026-11-29；`import_service`＋CLI；同檔 **3 passed**；工作區尚未 commit | 無獨立 restruct | **308 passed／1 skipped**／88.74s | 真實隔離 UAT PASS；正式 DB 未動；玉山未改；Commit 待授權 |
+| `capital_import_a3_b2_v1` | 群益 HTML：A3 Preview 財務合計／trade_type；B2 `list_row_provenance`＋`import trace`；未支援不得靜默 CASH；總合排除可查 | 2026-11-29；`tests/test_capital_import_a3_b2.py` → **2 failed／1 passed**（缺 `profile_version`／`list_row_provenance`） | 2026-11-29；`import_service`＋CLI；同檔 **3 passed**；工作區尚未 commit | 無獨立 restruct | **308 passed／1 skipped**／88.74s | 真實隔離 UAT PASS；正式 DB 未動；玉山未改；Commit 待授權；**後補**：功能 Commit `a0276d6`（2026-11-29） |
 
 **記錄欄位最低要求**
 
@@ -761,3 +763,4 @@ uv run pytest -v --tb=line
 | 2026-11-26 | **`pr12_private_fixture_migration_v1`**：Owner 授權私有備份／真實測資遷出／留言盤點／隔離 filter-repo 演練；`ORIGINAL_ROWS`→`data/golden/private_fixtures/`（gitignore）；公開缺檔 `PRIVATE_FIXTURE_UNAVAILABLE` skip；私有斷言不洩漏數值；gate 測 RED／GREEN；全量 **302 passed／1 skipped**／80.56s；ruff 通過；隔離演練：path-remove 污染 E2E＋docs callback；**未**遠端重寫／**未** force push／**未** Merge／正式 DB **未**動；Commit／遠端清理 **待** Owner。 |
 | 2026-11-26 | **`pr12_scheme_b_clean_transplant_v1`**：Owner 正式採用方案 B；獨立 worktree 自乾淨 `master` `474a95b` 建 `feature/fifo-same-day-pr12-clean`；檔案樹移植 MAIN 去敏感成果（59 檔；省略 Candidate Builder）；本機 Commit `59325d2`；ancestry 不含污染 tip／`ddc7530`；敏感掃描 tip **CLEAN**；`uv run ruff check .` 通過；全量 **305 passed／1 skipped**／76.27s（skip＝CR-06C PENDING 利息，非缺 fixture）；私有 CR-06＋gate **12 passed／1 skipped**；正式 DB／Push／PR／遠端清理 **未**執行。 |
 | 2026-11-29 | **`capital_import_a3_b2_v1`**：分支 `feature/capital-broker-import-a3-b2`；RED 2 failed → GREEN Preview 財務／B2 追溯／CLI `import trace`；全量 **308 passed／1 skipped**／88.74s；ruff 通過；真實群益 Preview＋隔離 Import 財務對齊參考值；正式 DB **未**動；玉山業務碼**未**改；Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **後補**：功能 Commit **`a0276d6`** 已入庫；Independent CR Commit 結案 PASS WITH NOTES；Push／PR／Merge 當時仍待 Owner 授權（不改寫上列 RED／GREEN 史實）。 |
