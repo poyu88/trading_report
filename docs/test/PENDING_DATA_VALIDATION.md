@@ -275,15 +275,27 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 |---|---|
 | CR ID | GOLD-CSV-PARSER |
 | 問題名稱 | Phase 3 UAT 以 HTML bridge 匯入；不得宣稱 `parse_csv`／capital CSV profile 已獨立驗收 |
-| 程式位置 | `scripts/_golden_phase3_cr10a_uat.py`；`scripts/_golden_phase3_gold004_uat.py`；`backend/ingest/csv_parser.py` |
-| 目前行為 | 真實 CSV 列轉 HTML → `statement_html_v1` Import；來源 SHA 仍鎖定原始 CSV |
-| 已驗證範圍 | 轉換後匯入／FIFO／Report／C↔D（001-2236、004） |
-| 未驗證範圍 | 雙表頭 capital CSV 直接經正式 CSV Parser 端到端 |
-| 缺少資料 | 無需新交易；待 capital_csv profile／skip 第二表頭列 |
-| 資料齊全後 | 新增 profile＋直接 CSV Import 回歸；bridge 僅作相容路徑 |
-| 未來驗收條件 | 原始 CSV Parser 路徑 PASS 且與 bridge 財務結果一致 |
-| 重新啟動條件 | Owner 授權新增 CSV profile（非大型重構前提下） |
-| 目前狀態 | PENDING_DATA |
+| 程式位置 | `scripts/_golden_phase3_cr10a_uat.py`；`scripts/_golden_phase3_gold004_uat.py`；`backend/ingest/csv_parser.py`；`configs/profiles/capital_csv_v1.json` |
+| 目前行為 | Golden 路徑仍可能走 HTML bridge；**另**已新增產品 Profile `capital_csv_v1` 可直接 CSV Import |
+| 已驗證範圍 | （歷史）轉換後匯入／FIFO／Report／C↔D（001-2236、004）；（2026-11-29）`群益_20230101-20231231.csv` 直接 `capital_csv_v1` Fresh UAT A3／B2（29 筆現股） |
+| 未驗證範圍 | Golden 鎖定之原始 CSV 與 HTML bridge **同一來源**之直接 CSV Import 財務一致；DAY_TRADE／融資融券真實 CSV 列 |
+| 缺少資料 | Golden 對應之原始 capital CSV（若與本輪 2023 樣本不同）及 Owner 對 bridge 對照授權 |
+| 資料齊全後 | 以 `capital_csv_v1` 對 Golden CSV 跑直接 Import；與 bridge 財務結果一致後可結案 |
+| 未來驗收條件 | 原始 CSV Parser 路徑 PASS 且與 bridge 財務結果一致（針對 Golden 鎖定來源） |
+| 重新啟動條件 | Owner 指定 Golden CSV 路徑並授權對照 |
+| 目前狀態 | PENDING_DATA（部分解除：Profile／雙表頭 skip 已具備；Golden 對照仍缺） |
+
+## 同券商跨格式交易去重
+
+| 欄位 | 內容 |
+|---|---|
+| ID | VP-TR-009 |
+| Requirement | 群益 HTML（`statement_html_v1`）與 CSV（`capital_csv_v1`）若含相同邏輯交易，匯入後不得在同一帳戶產生重複 active 交易（或有明確 Owner 核准之處理政策） |
+| Acceptance Criteria | 書面契約定義跨格式／跨檔「同一交易」判定鍵；實作與測試證明不會雙重入帳（或明確拒絕／合併策略）；不同帳戶相似內容不得誤判為重複 |
+| Status | **PENDING** |
+| Reason | 現行契約僅 `account_id + file_sha256 + profile_id + profile_version` 檔案層冪等（SPEC DB-01）。不同檔案雜湊或不同 Profile **會各自入帳**。本輪**未**修改全域去重；不得將內容相似逕視為重複 |
+| Evidence | SPEC §去重／`find_batch_by_hash`；UAT 同檔 re-apply → `already_imported`；跨格式行為未實作 |
+| Next Action | Owner 裁決是否需要交易層 fingerprint 去重／人工合併／僅警示；核准前維持現行檔案層行為 |
 
 ## 延期（DEFERRED；本輪非阻擋）
 
@@ -292,7 +304,8 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 | CR-10A GOLD-001-2236 | 逐筆 Trace↔C＋聚合＋故障注入本機 **PASS**；重複鍵多重集；Excel 未驗證範圍已記錄 | **本輪已驗（合併前收尾）** |
 | CR-10B | 合法副本 → FAIL／非零 exit／failed_checks；觀測自正常 UAT（非固定 True） | **本輪已驗（合併前收尾）** |
 | CR-10C | Conservation 實際守恆狀態＋audit `conservation_ok` 一致性；非法型別不得 PASS | **本輪已驗（合併前收尾）** |
-| GOLD-CSV-PARSER | HTML bridge ≠ 原始 CSV Parser 完整驗收 | **PENDING_DATA**（見上節） |
+| GOLD-CSV-PARSER | `capital_csv_v1` 已具備；Golden 鎖定來源之 bridge 對照仍缺 | **PENDING_DATA**（見上節；部分解除） |
+| VP-TR-009 | 群益 HTML／CSV 跨格式相同交易去重 | **PENDING**（見上節；本輪未改契約） |
 | CR-06B／06C | 原始九筆 Excel／Trace／獨立 C 第一片段費用落點已驗；**非零利息真實樣本**仍缺 | 見 `PR12_ORIGINAL_CR_WRITEOFF.md`；占位 `test_cr06c_nonzero_interest_first_fragment_pending_data`（skip）；稽核見 `PR12_TEST_DATA_SOURCE_AUDIT.md` |
 | 真實帳戶副本 UAT 重跑 | Round-4 checklist；完整帳戶一致性隔離 UAT | **PENDING_DATA**（環境／資料；非原始 CR 程式 OPEN） |
 | Manifest Pydantic／mypy／Hypothesis／Mutation／完整稅務引擎 | 獨立評估 | DEFERRED |

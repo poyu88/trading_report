@@ -510,6 +510,20 @@
 | Commit／Push／Merge | **未**執行（待 Owner 授權） |
 | 判定 | 本次樣本匯入 A3／B2 **有證據**；完整歷史／現沖真實覆蓋／FIFO＝**PENDING／N/A**；Incident／VP-TR-005／008 **未**動 |
 
+### 1.39 群益 CSV 第二格式匯入 A3／B2（本任務；部分樣本）
+
+| 項目 | 結果 |
+|---|---|
+| 分支 | `feature/capital-csv-import-a3-b2`（自 `master`＠`8516b5a`） |
+| 來源 | `input/群益_20230101-20231231.csv`（UTF-8-SIG CSV；gitignore；**部分樣本**） |
+| 範圍 | 新 Profile `capital_csv_v1`（不覆寫 `statement_html_v1`）；重用既有 CSV parser／Normalizer／Preview／provenance／archive env；**未**新 Parser 模組；**未** Migration；**未**改全域去重契約；**未** FIFO／完整帳戶驗收 |
+| RED | `uv run pytest tests/test_capital_csv_import_a3_b2.py -q` → **4 failed**（找不到 `capital_csv_v1.json`） |
+| GREEN | 新增 `configs/profiles/capital_csv_v1.json`；同檔 **4 passed**；無 backend 程式變更 |
+| Fresh 隔離 UAT | run_id `20261129T194000Z_capital_csv_a3b2`；batch `585d7d0b-fe7c-406d-8bb3-21d50a764502`；29 trades（買 14／賣 15）／excluded 3／error 0；財務對齊獨立 Decimal 基準；再 apply `already_imported`；archive SHA 一致；證據 `output/uat_capital_csv_import/20261129T194000Z_capital_csv_a3b2/` |
+| 本機 REGRESSION | `uv run ruff check .` Exit 0；`uv run pytest -q` → **326 passed／1 skipped**／100.97s（Exit 0）；執行前已清除 `TRADING_DB_PATH`／archive env |
+| Commit／Push／Merge | **未**執行（待 Owner 授權） |
+| 判定 | 本次 CSV 樣本匯入 A3／B2 **有證據**；DAY_TRADE／融資融券真實覆蓋／跨格式交易去重／FIFO＝**PENDING／N/A**；Incident／VP-TR-005／008 **未**動 |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -696,6 +710,7 @@
 | `capital_import_a3_b2_v1` | 群益 HTML：A3 Preview 財務合計／trade_type；B2 `list_row_provenance`＋`import trace`；未支援不得靜默 CASH；總合排除可查 | 2026-11-29；`tests/test_capital_import_a3_b2.py` → **2 failed／1 passed**（缺 `profile_version`／`list_row_provenance`） | 2026-11-29；`import_service`＋CLI；同檔 **3 passed**；工作區尚未 commit | 無獨立 restruct | **308 passed／1 skipped**／88.74s | 真實隔離 UAT PASS；正式 DB 未動；玉山未改；Commit 待授權；**後補**：功能 Commit `a0276d6`（2026-11-29） |
 | `esun_import_a3_b2_v1` | 玉山：A3 重用 Preview 財務；B2 多列追溯；archive env 隔離；CLI root `--db` 修正 | 2026-11-29；`test_esun_import_a3_b2` **2 failed／1 passed**；`test_cli_db_path_isolation` **3 failed／4 passed** | 2026-11-29；parser／import_service／config／cli；工作區尚未 commit | 無獨立 restruct | **318 passed／1 skipped**／102.13s | Fresh UAT run `20261129T152653Z_esun_a3b2` PASS；Incident OPEN；Commit 待授權 |
 | `fubon_import_a3_b2_v1` | 富邦 CSV 樣本：Profile＋`名稱(代號)`＋副表頭排除；重用 CSV／Preview／provenance | 2026-11-29；`test_fubon_import_a3_b2` **3 failed** | 2026-11-29；`fubon_csv_v1`＋normalizer；工作區尚未 commit | 無獨立 restruct | **321 passed／1 skipped**／126.47s | Fresh UAT run `20261129T162625Z_fubon_a3b2`；樣本不完整；FIFO N/A；Commit 待授權 |
+| `capital_csv_import_a3_b2_v1` | 群益第二格式 CSV：獨立 Profile＋雙列表頭／總合排除；與 HTML Profile 並存；同檔去重 | 2026-11-29；`test_capital_csv_import_a3_b2` **4 failed**（缺 profile） | 2026-11-29；僅 `capital_csv_v1.json`＋測試；無 backend 變更；工作區尚未 commit | 無 | **326 passed／1 skipped**／100.97s | Fresh UAT run `20261129T194000Z_capital_csv_a3b2`；跨格式交易去重 PENDING；Commit 待授權 |
 
 **記錄欄位最低要求**
 
@@ -799,3 +814,4 @@ uv run pytest -v --tb=line
 | 2026-11-29 | **後補**：功能 Commit **`a0276d6`** 已入庫；Independent CR Commit 結案 PASS WITH NOTES；Push／PR／Merge 當時仍待 Owner 授權（不改寫上列 RED／GREEN 史實）。 |
 | 2026-11-29 | **`esun_import_a3_b2_v1`**：玉山 B2 多列追溯＋archive env；CLI `--db` SUPPRESS 修正；Fresh 隔離 UAT PASS；先前錯誤 apply **INVALIDATED**；Incident `INC-20261129-TRADING-DB-ESUN-MISWRITE` **OPEN**（未清理）；全量 **318 passed／1 skipped**／102.13s；ruff Exit 0；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`fubon_import_a3_b2_v1`**：富邦 CSV 部分樣本；Profile `fubon_csv_v1`；`名稱(代號)`＋副表頭排除；Fresh UAT 10／excluded1 對齊獨立基準；全量 **321 passed／1 skipped**／126.47s；ruff Exit 0；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **`capital_csv_import_a3_b2_v1`**：群益 CSV 第二格式部分樣本；Profile `capital_csv_v1`（不覆寫 HTML）；重用 CSV parser；Fresh UAT 29／excluded3 對齊獨立基準；全量 **326 passed／1 skipped**／100.97s；ruff Exit 0；跨格式交易去重 PENDING；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
