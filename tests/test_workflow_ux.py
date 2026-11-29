@@ -91,6 +91,48 @@ def test_export_path_relative_is_under_output(tmp_path: Path) -> None:
         resolve_export_output_path("..\\escape.csv", output_dir=out_dir, default_stem="x")
 
 
+def test_export_path_rejects_parent_escape_both_separators(tmp_path: Path) -> None:
+    """Windows／POSIX 分隔符下，父目錄跳脫皆須拒絕（不得當安全檔名）。"""
+    out_dir = tmp_path / "output"
+    out_dir.mkdir()
+    for raw in (
+        "../escape.csv",
+        "..\\escape.csv",
+        "..\\\\escape.csv",
+        "foo/../../escape.csv",
+        "foo\\..\\..\\escape.csv",
+        "../sub/../escape.csv",
+        "..\\sub/../escape.csv",
+    ):
+        with pytest.raises(TradingReportError, match="相對路徑不得離開|絕對路徑不在核准"):
+            resolve_export_output_path(raw, output_dir=out_dir, default_stem="x")
+
+
+def test_export_path_accepts_mixed_separator_subdir(tmp_path: Path) -> None:
+    out_dir = tmp_path / "output"
+    out_dir.mkdir()
+    dest = resolve_export_output_path("sub\\nested/a.csv", output_dir=out_dir, default_stem="x")
+    assert dest == (out_dir / "sub" / "nested" / "a.csv").resolve()
+    dest.relative_to(out_dir.resolve())
+
+
+def test_export_path_rejects_foreign_absolute_and_unc(tmp_path: Path) -> None:
+    """其他平台絕對／UNC／磁碟機路徑不得被誤判為 output 下安全相對檔名。"""
+    out_dir = tmp_path / "output"
+    out_dir.mkdir()
+    for raw in (
+        r"C:\Windows\Temp\leak.csv",
+        "C:/Windows/Temp/leak.csv",
+        r"\\server\share\leak.csv",
+        "//server/share/leak.csv",
+        "/tmp/leak.csv",
+        r"\Windows\leak.csv",
+        "C:leak.csv",
+    ):
+        with pytest.raises(TradingReportError, match="絕對路徑不在核准|相對路徑不得離開"):
+            resolve_export_output_path(raw, output_dir=out_dir, default_stem="x")
+
+
 def test_export_path_absolute_allowed_when_under_approved(tmp_path: Path) -> None:
     out_dir = tmp_path / "output"
     out_dir.mkdir()

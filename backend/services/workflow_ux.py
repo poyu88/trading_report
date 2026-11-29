@@ -90,6 +90,19 @@ def apply_file_selection_command(
     )
 
 
+def _user_path_is_absolute_form(text: str) -> bool:
+    """依使用者輸入字面判斷絕對／根相對／UNC／磁碟機路徑（跨平台一致）。"""
+    if text.startswith(("/", "\\")):
+        return True
+    # C:\...、C:/...、C:foo（磁碟機相對）
+    return bool(len(text) >= 2 and text[0].isalpha() and text[1] == ":")
+
+
+def _normalize_relative_separators(text: str) -> str:
+    """相對路徑統一為 /，使 ..\\ 在 POSIX 亦視為父目錄元件。"""
+    return text.replace("\\", "/")
+
+
 def resolve_export_output_path(
     user_input: str,
     *,
@@ -98,28 +111,45 @@ def resolve_export_output_path(
     approved_roots: Iterable[Path] | None = None,
 ) -> Path:
     """互動匯出路徑政策：檔名→output；相對→相對 output；絕對須在核准範圍。"""
+    from pathlib import PurePosixPath
+
     output_dir = output_dir.expanduser().resolve()
     text = user_input.strip().strip('"')
     if not text:
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         return (output_dir / f"{default_stem}_{stamp}.csv").resolve()
 
-    candidate = Path(text).expanduser()
-    if not candidate.is_absolute():
-        dest = (output_dir / candidate).resolve()
+    if text.startswith("~"):
+        text = str(Path(text).expanduser())
+
+    roots = [Path(r).expanduser().resolve() for r in (approved_roots or [output_dir])]
+
+    if _user_path_is_absolute_form(text):
+        candidate = Path(text)
+        # 其他 OS 的絕對字面（如 Linux 上的 C:\...）不得當成相對檔名
+        if not candidate.is_absolute():
+            raise TradingReportError(
+                "絕對路徑不在核准輸出／隔離範圍內，已拒絕。"
+            )
+        dest = candidate.resolve()
+        if not any(_is_under(dest, root) for root in roots):
+            raise TradingReportError(
+                "絕對路徑不在核准輸出／隔離範圍內，已拒絕。"
+            )
+    else:
+        normalized = _normalize_relative_separators(text)
+        pure = PurePosixPath(normalized)
+        if pure.is_absolute():
+            raise TradingReportError(
+                "絕對路徑不在核准輸出／隔離範圍內，已拒絕。"
+            )
+        dest = (output_dir.joinpath(*pure.parts)).resolve()
         try:
             dest.relative_to(output_dir)
         except ValueError as exc:
             raise TradingReportError(
                 f"相對路徑不得離開輸出資料夾：{output_dir}"
             ) from exc
-    else:
-        dest = candidate.resolve()
-        roots = [Path(r).expanduser().resolve() for r in (approved_roots or [output_dir])]
-        if not any(_is_under(dest, root) for root in roots):
-            raise TradingReportError(
-                "絕對路徑不在核准輸出／隔離範圍內，已拒絕。"
-            )
 
     if dest.suffix.lower() != ".csv":
         dest = dest.with_suffix(dest.suffix + ".csv") if dest.suffix else dest.with_suffix(".csv")
