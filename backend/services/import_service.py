@@ -7,6 +7,7 @@ import json
 import shutil
 import uuid
 from dataclasses import asdict, dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,7 @@ class PreviewRow:
     side: str | None = None
     quantity: int | None = None
     message: str | None = None
+    trade_type: str | None = None
 
 
 @dataclass
@@ -44,6 +46,7 @@ class ImportPreview:
     file_kind: str
     file_sha256: str
     profile_id: str
+    profile_version: int
     total_rows: int
     trade_count: int
     buy_count: int
@@ -51,6 +54,8 @@ class ImportPreview:
     excluded_count: int
     error_count: int
     rows: list[PreviewRow]
+    finance_totals: dict[str, Any] | None = None
+    trade_type_counts: dict[str, int] | None = None
     source_reconciliation: dict[str, Any] | None = None
 
 
@@ -119,6 +124,73 @@ def _process_rows(
     return results
 
 
+def summarize_ok_finance(
+    processed: list[tuple[int, dict[str, str], NormalizedCandidate]],
+) -> dict[str, Any]:
+    """彙總成功交易列之股數／成交金額／費用／淨收付（供 Preview／驗收）。"""
+    quantity = 0
+    gross = Decimal(0)
+    commission = Decimal(0)
+    tax = Decimal(0)
+    net = Decimal(0)
+    net_seen = False
+    for _row_index, _original, cand in processed:
+        if cand.excluded or cand.error_code:
+            continue
+        quantity += cand.quantity
+        gross += cand.gross_amount
+        commission += cand.commission
+        tax += cand.tax
+        if cand.net_settlement is not None:
+            net += cand.net_settlement
+            net_seen = True
+    return {
+        "quantity": quantity,
+        "gross_amount": str(gross),
+        "commission": str(commission),
+        "tax": str(tax),
+        "net_settlement": str(net) if net_seen else None,
+    }
+
+
+def count_trade_types(
+    processed: list[tuple[int, dict[str, str], NormalizedCandidate]],
+) -> dict[str, int]:
+    """統計成功交易列的 trade_type 筆數。"""
+    counts: dict[str, int] = {}
+    for _row_index, _original, cand in processed:
+        if cand.excluded or cand.error_code:
+            continue
+        counts[cand.trade_type] = counts.get(cand.trade_type, 0) + 1
+    return counts
+
+
+def _status_reason_from_raw(
+    parse_status: str,
+    error_code: str | None,
+    raw_json: str,
+) -> str | None:
+    """由既有 raw_json／error_code 組出可讀原因（不改 raw_json／不升 profile）。"""
+    if parse_status == "ok":
+        return None
+    first_cell = ""
+    try:
+        obj = json.loads(raw_json)
+        if isinstance(obj, dict) and obj:
+            first_cell = str(next(iter(obj.values())))
+    except (json.JSONDecodeError, TypeError, StopIteration):
+        first_cell = ""
+    if parse_status == "excluded":
+        if first_cell:
+            return f"排除列：{first_cell}"
+        return error_code or "EXCLUDED"
+    if parse_status == "error":
+        if error_code and first_cell:
+            return f"{error_code}：{first_cell}"
+        return error_code
+    return error_code
+
+
 def preview_import(path: Path, profile_id: str) -> ImportPreview:
     """預覽匯入：解析並標準化，**不**寫入資料庫。
 
@@ -127,7 +199,7 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
         profile_id: mapping profile 識別（如 ``statement_html_v1``）。
 
     Returns:
-        ``ImportPreview``（筆數統計、列狀態、檔案 SHA-256）。
+        ``ImportPreview``（筆數統計、列狀態、檔案 SHA-256、財務合計）。
     """
     profile = load_profile(profile_id)
     file_hash = sha256_file(path)
@@ -165,6 +237,7 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
                     symbol=cand.symbol,
                     side=cand.side,
                     quantity=cand.quantity,
+                    trade_type=cand.trade_type,
                 )
             )
 
@@ -173,6 +246,7 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
         file_kind=kind,
         file_sha256=file_hash,
         profile_id=profile.profile_id,
+        profile_version=profile.version,
         total_rows=len(processed),
         trade_count=trades,
         buy_count=buy,
@@ -180,6 +254,8 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
         excluded_count=excluded,
         error_count=errors,
         rows=preview_rows,
+        finance_totals=summarize_ok_finance(processed),
+        trade_type_counts=count_trade_types(processed),
         source_reconciliation=table.source_reconciliation,
     )
 
@@ -318,6 +394,51 @@ def apply_import(
         error_count=error_count,
         message=f"匯入完成：交易 {trade_count}、排除 {excluded_count}、錯誤 {error_count}",
     )
+
+
+def list_row_provenance(session: Session, batch_id: str) -> list[dict[str, Any]]:
+    """查詢單一匯入批次的單列來源追溯（B2 最小可用；無 Migration）。
+
+    每列含：filename／file_sha256／batch_id／profile_id／profile_version／
+    row_index／raw_json／parse_status／error_code／status_reason／
+    以及對應 trade（若有）。
+    """
+    batch = session.get(ImportBatch, batch_id)
+    if batch is None:
+        return []
+
+    stmt = (
+        select(RawRow, TradeRow)
+        .outerjoin(TradeRow, TradeRow.raw_row_id == RawRow.id)
+        .where(RawRow.batch_id == batch_id)
+        .order_by(RawRow.row_index)
+    )
+    out: list[dict[str, Any]] = []
+    for raw, trade in session.execute(stmt).all():
+        out.append(
+            {
+                "batch_id": batch.id,
+                "filename": batch.filename,
+                "file_sha256": batch.file_sha256,
+                "profile_id": batch.profile_id,
+                "profile_version": batch.profile_version,
+                "row_index": raw.row_index,
+                "sheet_name": raw.sheet_name,
+                "raw_row_id": raw.id,
+                "raw_json": raw.raw_json,
+                "row_sha256": raw.row_sha256,
+                "parse_status": raw.parse_status,
+                "error_code": raw.error_code,
+                "status_reason": _status_reason_from_raw(
+                    raw.parse_status, raw.error_code, raw.raw_json
+                ),
+                "trade_id": trade.id if trade is not None else None,
+                "symbol": trade.symbol if trade is not None else None,
+                "side": trade.side if trade is not None else None,
+                "trade_type": trade.trade_type if trade is not None else None,
+            }
+        )
+    return out
 
 
 def preview_to_dict(preview: ImportPreview) -> dict[str, Any]:

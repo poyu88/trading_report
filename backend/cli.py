@@ -18,7 +18,12 @@ from backend.db.session import create_db_engine, init_db, integrity_check, make_
 from backend.domain.exceptions import BlockingExceptionError, TradingReportError
 from backend.services.allocation_service import match_fifo_for_account
 from backend.services.backup_service import backup_database
-from backend.services.import_service import apply_import, preview_import, preview_to_dict
+from backend.services.import_service import (
+    apply_import,
+    list_row_provenance,
+    preview_import,
+    preview_to_dict,
+)
 from backend.services.reconciliation import build_audit
 from backend.services.report_service import generate_detail_report
 
@@ -46,6 +51,14 @@ def _build_parser() -> argparse.ArgumentParser:
     p_apply.add_argument("--broker", required=True)
     p_apply.add_argument("--account", required=True)
     p_apply.add_argument("--profile", required=True)
+    p_trace = imp_sub.add_parser("trace", help="單列來源追溯（B2）", parents=[db_parent])
+    p_trace.add_argument("--batch-id", required=True, help="import_batches.id")
+    p_trace.add_argument(
+        "--limit",
+        type=int,
+        default=20,
+        help="最多列出幾列（預設 20；0=全部）",
+    )
 
     match = sub.add_parser("match", help="配對", parents=[db_parent])
     match_sub = match.add_subparsers(dest="match_command", required=True)
@@ -126,16 +139,25 @@ def _cmd_db(args: argparse.Namespace, db_path: Path) -> int:
 
 
 def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
-    path = Path(args.file)
     if args.import_command == "preview":
+        path = Path(args.file)
         preview = preview_import(path, args.profile)
         print(json.dumps(preview_to_dict(preview), ensure_ascii=False, indent=2))
+        totals = preview.finance_totals or {}
+        type_counts = preview.trade_type_counts or {}
         print(
             f"摘要：交易 {preview.trade_count}（買 {preview.buy_count}／賣 {preview.sell_count}），"
-            f"排除 {preview.excluded_count}，錯誤 {preview.error_count}，格式 {preview.file_kind}"
+            f"排除 {preview.excluded_count}，錯誤 {preview.error_count}，格式 {preview.file_kind}，"
+            f"profile {preview.profile_id}@v{preview.profile_version}"
+        )
+        print(
+            f"財務合計：股數 {totals.get('quantity')}，成交金額 {totals.get('gross_amount')}，"
+            f"手續費 {totals.get('commission')}，交易稅 {totals.get('tax')}，"
+            f"淨收付 {totals.get('net_settlement')}；trade_type={type_counts}"
         )
         return 0
     if args.import_command == "apply":
+        path = Path(args.file)
         # 確保 DB 存在
         if not db_path.exists():
             init_db(db_path)
@@ -161,6 +183,34 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
         except Exception:
             session.rollback()
             raise
+        finally:
+            session.close()
+    if args.import_command == "trace":
+        session = _session(db_path)
+        try:
+            rows = list_row_provenance(session, args.batch_id)
+            limit = args.limit
+            shown = rows if limit <= 0 else rows[:limit]
+            # 追溯輸出不含完整 raw_json 全量刷屏；附 raw_json_preview
+            compact = []
+            for row in shown:
+                item = {k: v for k, v in row.items() if k != "raw_json"}
+                raw = row.get("raw_json") or ""
+                item["raw_json_preview"] = raw if len(raw) <= 240 else raw[:240] + "…"
+                compact.append(item)
+            print(
+                json.dumps(
+                    {
+                        "batch_id": args.batch_id,
+                        "total_rows": len(rows),
+                        "shown": len(compact),
+                        "rows": compact,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
         finally:
             session.close()
     return 2
