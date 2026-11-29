@@ -27,6 +27,7 @@ from backend.ingest.html_parser import ParsedTable, parse_html_table
 from backend.ingest.mapping import MappingProfile, load_profile, map_row
 from backend.ingest.normalizer import NormalizedCandidate, normalize_mapped_row
 from backend.ingest.validator import validate_gross_consistency
+from backend.services.standard_trade_csv import STANDARD_TRADE_PROFILE_ID
 
 
 @dataclass
@@ -57,6 +58,7 @@ class ImportPreview:
     finance_totals: dict[str, Any] | None = None
     trade_type_counts: dict[str, int] | None = None
     source_reconciliation: dict[str, Any] | None = None
+    reference_count: int = 0
 
 
 @dataclass
@@ -132,15 +134,17 @@ def summarize_ok_finance(
     gross = Decimal(0)
     commission = Decimal(0)
     tax = Decimal(0)
+    interest = Decimal(0)
     net = Decimal(0)
     net_seen = False
     for _row_index, _original, cand in processed:
-        if cand.excluded or cand.error_code:
+        if cand.excluded or cand.error_code or cand.is_reference:
             continue
         quantity += cand.quantity
         gross += cand.gross_amount
         commission += cand.commission
         tax += cand.tax
+        interest += cand.interest
         if cand.net_settlement is not None:
             net += cand.net_settlement
             net_seen = True
@@ -149,6 +153,7 @@ def summarize_ok_finance(
         "gross_amount": str(gross),
         "commission": str(commission),
         "tax": str(tax),
+        "interest": str(interest),
         "net_settlement": str(net) if net_seen else None,
     }
 
@@ -159,7 +164,7 @@ def count_trade_types(
     """統計成功交易列的 trade_type 筆數。"""
     counts: dict[str, int] = {}
     for _row_index, _original, cand in processed:
-        if cand.excluded or cand.error_code:
+        if cand.excluded or cand.error_code or cand.is_reference:
             continue
         counts[cand.trade_type] = counts.get(cand.trade_type, 0) + 1
     return counts
@@ -207,9 +212,20 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
     processed = _process_rows(table, profile)
 
     preview_rows: list[PreviewRow] = []
-    buy = sell = excluded = errors = trades = 0
+    buy = sell = excluded = errors = trades = references = 0
     for row_index, _original, cand in processed:
-        if cand.excluded:
+        if cand.is_reference:
+            references += 1
+            preview_rows.append(
+                PreviewRow(
+                    row_index,
+                    "reference",
+                    symbol=cand.symbol or None,
+                    side=cand.side or None,
+                    message=cand.exclude_reason,
+                )
+            )
+        elif cand.excluded:
             excluded += 1
             preview_rows.append(
                 PreviewRow(row_index, "excluded", message=cand.exclude_reason)
@@ -257,6 +273,7 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
         finance_totals=summarize_ok_finance(processed),
         trade_type_counts=count_trade_types(processed),
         source_reconciliation=table.source_reconciliation,
+        reference_count=references,
     )
 
 
@@ -335,7 +352,11 @@ def apply_import(
     for row_index, original, cand in processed:
         raw_json = json.dumps(original, ensure_ascii=False)
         raw_id = str(uuid.uuid4())
-        if cand.excluded:
+        if cand.is_reference:
+            status = "reference"
+            error_code = "REFERENCE"
+            excluded_count += 1
+        elif cand.excluded:
             status = "excluded"
             error_code = "EXCLUDED"
             excluded_count += 1
@@ -344,9 +365,25 @@ def apply_import(
             error_code = cand.error_code
             error_count += 1
         else:
-            status = "ok"
-            error_code = None
-            trade_count += 1
+            if profile.profile_id == STANDARD_TRADE_PROFILE_ID:
+                row_broker = str(original.get("broker", "")).strip()
+                row_account = str(original.get("account", "")).strip()
+                if row_broker and row_broker != broker_name:
+                    status = "error"
+                    error_code = "BROKER_MISMATCH"
+                    error_count += 1
+                elif row_account and row_account != account_label:
+                    status = "error"
+                    error_code = "ACCOUNT_MISMATCH"
+                    error_count += 1
+                else:
+                    status = "ok"
+                    error_code = None
+                    trade_count += 1
+            else:
+                status = "ok"
+                error_code = None
+                trade_count += 1
 
         raw = RawRow(
             id=raw_id,
@@ -368,7 +405,7 @@ def apply_import(
                 symbol=cand.symbol,
                 name=cand.name,
                 trade_date=cand.trade_date.isoformat(),
-                trade_time=None,
+                trade_time=cand.trade_time,
                 trade_sequence=None,
                 side=cand.side,
                 trade_type=cand.trade_type,
@@ -382,6 +419,7 @@ def apply_import(
                 net_settlement_txt=(
                     decimal_to_txt(cand.net_settlement) if cand.net_settlement is not None else None
                 ),
+                external_trade_id=cand.external_trade_id,
                 raw_payload_json=raw_json,
             )
             session.add(trade)
