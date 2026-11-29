@@ -45,6 +45,7 @@
 | VP-TR-005 | Migration 副本驗收 | 於**核准副本／測試庫**完成 Migration；正式 DB 未遭未授權變更 | **PENDING** | 缺 Migration 副本環境與 Owner 升級授權；**另案授權**；本輪**未**執行 migrate | Workflow §2.10；none（runtime migrate） | 取得副本＋另案授權；驗收前檢查 `TRADING_DB_PATH` 與 Alembic URL 優先序；禁止對正式 DB 未授權 migrate |
 | VP-TR-006 | 正式資料庫升級授權狀態 | 有書面授權紀錄或明確暫不升級依據 | **PENDING** | 尚未取得正式 DB 升級授權；不得自行升級；mtime 一致 ≠ 內容完整性 | none | Owner 書面授權或決定暫不升級並登記依據 |
 | VP-TR-007 | 未採用工具後續評估（Mypy／Coverage／Ruff Format CI／Hooks） | 各工具採納或維持 NOT_ADOPTED 的書面決策；評估中不得標 N/A | **PENDING** | 本輪依授權維持 NOT_ADOPTED；評估未完成 | `STANDARDS_VERSION.md` | 另案評估；完成前維持 PENDING／NOT_ADOPTED |
+| VP-TR-008 | 正式 `trading.db` 疑似玉山誤寫 Incident 處置與結案 | Owner 授權後：唯讀確認污染範圍（含 sidecar）、備份、選定清理／復原、驗收後結案；**不得**因 Fresh UAT PASS 自動結案 | **PENDING** | Incident **OPEN**：`INC-20261129-TRADING-DB-ESUN-MISWRITE`；根因為 CLI root `--db` 被 subparser 覆蓋而靜默回退正式 DB（工程已修，**未**清庫）。歷史 baseline／work／PR7 等曾被 **唯讀 SQL 列舉／查詢**；**無** Migration 執行證據；**無**對那些歷史庫寫入證據。sidecar／正式 archive 是否本輪變更、誤寫前備份、FIFO／報表是否受影響 → 見 Incident 內 PENDING | `docs/test/INCIDENT_20261129_trading_db_esun_miswrite.md`；對話執行紀錄（batch `cb3de0b3-…`；mtime 2026-11-29 15:10:02） | Owner 授權再開正式 DB 唯讀確認 → 備份 → 清理方案 A／B → 驗收 → 結案；未授權前禁止 DELETE／還原／再開庫 |
 
 ### VP-TR-004 證據範圍（工具執行 ≠ 需求驗收）
 

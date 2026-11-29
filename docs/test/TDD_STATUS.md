@@ -479,6 +479,23 @@
 
 > **後補（2026-11-29）**：功能 Commit **`a0276d6`**（`add：完善群益 Preview 財務合計與單列來源追溯`）已入庫；Independent CR Commit 結案 **PASS WITH NOTES**；Push／PR／Merge 當時仍待 Owner 授權。不改寫上方 RED／GREEN 史實列。
 
+### 1.37 玉山匯入 A3／B2＋CLI DB 路徑隔離（本任務）
+
+| 項目 | 結果 |
+|---|---|
+| 分支 | `feature/esun-broker-import-a3-b2`（自 `master`＠`1c19082`） |
+| 範圍 | 玉山 A3 沿用群益 Preview 財務／trade_type；B2 多列追溯（日期列／代號列／原始代號）寫入 raw_json；`TRADING_SOURCE_ARCHIVE_DIR`；CLI root `--db` 不得靜默回退正式 DB；**未** Migration；**未**升 `esun_xlsx_v1` version |
+| RED（玉山 B2／archive） | `uv run pytest tests/test_esun_import_a3_b2.py -q` → **2 failed／1 passed**（缺 `date_source_row`；archive env 未隔離） |
+| GREEN（玉山） | `esun_xlsx_parser` 寫入 `_src_*`；`list_row_provenance` 露出；`resolve_source_archive_dir`；同檔 **3 passed** |
+| RED（CLI `--db`） | `uv run pytest tests/test_cli_db_path_isolation.py -q` → **3 failed／4 passed**（root `--db` 被 subparser `default=None` 覆蓋） |
+| GREEN（CLI） | `backend/cli.py` subparser `--db`→`argparse.SUPPRESS`；同檔 **7 passed** |
+| Fresh 隔離 UAT | run_id `20261129T152653Z_esun_a3b2`；DB／archive／output 均在該 run 目錄；batch `308499dd-e808-468e-89cd-fe18291d3a25`；65 筆財務／現沖／追溯／再 apply 對齊；證據 `output/uat_esun_import/20261129T152653Z_esun_a3b2/` |
+| 本機 REGRESSION | `uv run ruff check .` Exit 0；`uv run pytest -q` → **318 passed／1 skipped**／102.13s（Exit 0）；執行前已清除 `TRADING_DB_PATH`／archive env |
+| 先前錯誤 apply | **INVALIDATED**（root `--db` 誤寫；見 Incident）；**不得**當隔離 PASS |
+| Incident | `docs/test/INCIDENT_20261129_trading_db_esun_miswrite.md`（**OPEN**；未清理） |
+| Commit／Push／Merge | **未**執行（待 Owner 授權） |
+| 判定 | 玉山功能／Fresh UAT／CLI 修正有證據；Incident **獨立 OPEN**；交 Owner Review |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -663,6 +680,7 @@
 | `golden_phase3_cr10a_v1` | Phase 3：exit 碼／TRUNC-NEG／C↔D／RED-07／CR-10B exit／本機 2236 UAT | 2026-11-26；exit／trunc／compare 缺模組或負數離零 | 2026-11-26；phase2 exit＋report_finance＋compare／pipeline＋UAT 腳本 | ruff B023 | **285 passed**／66.31s | 真實答案／runs_d 本機；Merge／Migration 未授權 |
 | `golden_phase3_wrap_v1` | Phase 3 合併前：GOLD-004 必要失敗→FAIL；CR-10C 守恆實際值；CR-10A 重複鍵多重集；CR-10B 觀測非固定 True | 2026-11-26；`test_golden_phase3_wrap` ImportError／契約 failed | 2026-11-26；`decide_gold004_verdict`＋artifacts／compare／UAT | 無 | **299 passed**／74.81s | GOLD-001／004 UAT PASS；CSV Parser 仍 PENDING；Merge／Migration 未授權 |
 | `capital_import_a3_b2_v1` | 群益 HTML：A3 Preview 財務合計／trade_type；B2 `list_row_provenance`＋`import trace`；未支援不得靜默 CASH；總合排除可查 | 2026-11-29；`tests/test_capital_import_a3_b2.py` → **2 failed／1 passed**（缺 `profile_version`／`list_row_provenance`） | 2026-11-29；`import_service`＋CLI；同檔 **3 passed**；工作區尚未 commit | 無獨立 restruct | **308 passed／1 skipped**／88.74s | 真實隔離 UAT PASS；正式 DB 未動；玉山未改；Commit 待授權；**後補**：功能 Commit `a0276d6`（2026-11-29） |
+| `esun_import_a3_b2_v1` | 玉山：A3 重用 Preview 財務；B2 多列追溯；archive env 隔離；CLI root `--db` 修正 | 2026-11-29；`test_esun_import_a3_b2` **2 failed／1 passed**；`test_cli_db_path_isolation` **3 failed／4 passed** | 2026-11-29；parser／import_service／config／cli；工作區尚未 commit | 無獨立 restruct | **318 passed／1 skipped**／102.13s | Fresh UAT run `20261129T152653Z_esun_a3b2` PASS；Incident OPEN；Commit 待授權 |
 
 **記錄欄位最低要求**
 
@@ -764,3 +782,4 @@ uv run pytest -v --tb=line
 | 2026-11-26 | **`pr12_scheme_b_clean_transplant_v1`**：Owner 正式採用方案 B；獨立 worktree 自乾淨 `master` `474a95b` 建 `feature/fifo-same-day-pr12-clean`；檔案樹移植 MAIN 去敏感成果（59 檔；省略 Candidate Builder）；本機 Commit `59325d2`；ancestry 不含污染 tip／`ddc7530`；敏感掃描 tip **CLEAN**；`uv run ruff check .` 通過；全量 **305 passed／1 skipped**／76.27s（skip＝CR-06C PENDING 利息，非缺 fixture）；私有 CR-06＋gate **12 passed／1 skipped**；正式 DB／Push／PR／遠端清理 **未**執行。 |
 | 2026-11-29 | **`capital_import_a3_b2_v1`**：分支 `feature/capital-broker-import-a3-b2`；RED 2 failed → GREEN Preview 財務／B2 追溯／CLI `import trace`；全量 **308 passed／1 skipped**／88.74s；ruff 通過；真實群益 Preview＋隔離 Import 財務對齊參考值；正式 DB **未**動；玉山業務碼**未**改；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **後補**：功能 Commit **`a0276d6`** 已入庫；Independent CR Commit 結案 PASS WITH NOTES；Push／PR／Merge 當時仍待 Owner 授權（不改寫上列 RED／GREEN 史實）。 |
+| 2026-11-29 | **`esun_import_a3_b2_v1`**：玉山 B2 多列追溯＋archive env；CLI `--db` SUPPRESS 修正；Fresh 隔離 UAT PASS；先前錯誤 apply **INVALIDATED**；Incident `INC-20261129-TRADING-DB-ESUN-MISWRITE` **OPEN**（未清理）；全量 **318 passed／1 skipped**／102.13s；ruff Exit 0；Commit／Push／Merge **未**執行。 |
