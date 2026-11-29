@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.config import SOURCE_ARCHIVE_DIR
+from backend.config import resolve_source_archive_dir
 from backend.db.models import ImportBatch, RawRow, TradeRow
 from backend.db.repositories import find_batch_by_hash, get_or_create_account, get_or_create_broker
 from backend.domain.exceptions import FileFormatError
@@ -261,8 +261,9 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
 
 
 def _archive_source(path: Path, file_hash: str) -> Path:
-    SOURCE_ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
-    dest = SOURCE_ARCHIVE_DIR / f"{file_hash}{path.suffix.lower()}"
+    archive_dir = resolve_source_archive_dir()
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    dest = archive_dir / f"{file_hash}{path.suffix.lower()}"
     if not dest.exists():
         shutil.copy2(path, dest)
     return dest
@@ -396,12 +397,49 @@ def apply_import(
     )
 
 
+def _multi_row_provenance_from_raw(raw_json: str) -> dict[str, Any]:
+    """自 raw_json 抽出玉山多列追溯欄（缺則為 None；不改 raw／不升 profile）。"""
+    date_source_row: int | None = None
+    symbol_source_row: int | None = None
+    symbol_raw: str | None = None
+    try:
+        obj = json.loads(raw_json)
+    except (json.JSONDecodeError, TypeError):
+        return {
+            "date_source_row": None,
+            "symbol_source_row": None,
+            "symbol_raw": None,
+        }
+    if isinstance(obj, dict):
+        date_cell = obj.get("_src_date_row")
+        symbol_row_cell = obj.get("_src_symbol_row")
+        symbol_raw_cell = obj.get("_src_symbol_raw")
+        if date_cell not in (None, ""):
+            try:
+                date_source_row = int(str(date_cell))
+            except ValueError:
+                date_source_row = None
+        if symbol_row_cell not in (None, ""):
+            try:
+                symbol_source_row = int(str(symbol_row_cell))
+            except ValueError:
+                symbol_source_row = None
+        if symbol_raw_cell not in (None, ""):
+            symbol_raw = str(symbol_raw_cell)
+    return {
+        "date_source_row": date_source_row,
+        "symbol_source_row": symbol_source_row,
+        "symbol_raw": symbol_raw,
+    }
+
+
 def list_row_provenance(session: Session, batch_id: str) -> list[dict[str, Any]]:
     """查詢單一匯入批次的單列來源追溯（B2 最小可用；無 Migration）。
 
     每列含：filename／file_sha256／batch_id／profile_id／profile_version／
     row_index／raw_json／parse_status／error_code／status_reason／
-    以及對應 trade（若有）。
+    以及對應 trade（若有）。玉山多列時另含 date_source_row／
+    symbol_source_row／symbol_raw（來自 raw_json 既有鍵）。
     """
     batch = session.get(ImportBatch, batch_id)
     if batch is None:
@@ -415,6 +453,7 @@ def list_row_provenance(session: Session, batch_id: str) -> list[dict[str, Any]]
     )
     out: list[dict[str, Any]] = []
     for raw, trade in session.execute(stmt).all():
+        multi = _multi_row_provenance_from_raw(raw.raw_json)
         out.append(
             {
                 "batch_id": batch.id,
@@ -432,6 +471,9 @@ def list_row_provenance(session: Session, batch_id: str) -> list[dict[str, Any]]
                 "status_reason": _status_reason_from_raw(
                     raw.parse_status, raw.error_code, raw.raw_json
                 ),
+                "date_source_row": multi["date_source_row"],
+                "symbol_source_row": multi["symbol_source_row"],
+                "symbol_raw": multi["symbol_raw"],
                 "trade_id": trade.id if trade is not None else None,
                 "symbol": trade.symbol if trade is not None else None,
                 "side": trade.side if trade is not None else None,
