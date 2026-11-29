@@ -25,3 +25,16 @@ def resolve_db_path(cli_path: str | None = None) -> Path:
     if env:
         return Path(env).expanduser().resolve()
     return DEFAULT_DB_PATH.resolve()
+
+
+def resolve_source_archive_dir(cli_path: str | None = None) -> Path:
+    """依 CLI 參數或 ``TRADING_SOURCE_ARCHIVE_DIR`` 解析來源歸檔目錄。
+
+    預設為產品 ``data/source_archive``；UAT／測試應覆寫以免混入正式歸檔。
+    """
+    if cli_path:
+        return Path(cli_path).expanduser().resolve()
+    env = os.environ.get("TRADING_SOURCE_ARCHIVE_DIR")
+    if env:
+        return Path(env).expanduser().resolve()
+    return SOURCE_ARCHIVE_DIR.resolve()

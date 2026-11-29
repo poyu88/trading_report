@@ -1,20 +1,37 @@
-# 私有資料與輸出
-data/
-input/
-output/
-!data/.gitkeep
-!input/.gitkeep
-!output/.gitkeep
+# 私有資料與輸出（根目錄；* 使 .gitkeep 否定規則可生效）
+/data/*
+/input/*
+/output/*
+!/data/.gitkeep
+!/input/.gitkeep
+!/output/.gitkeep
 
-# SQLite
-*.db
-*.db-wal
-*.db-shm
+# Repo 內同名預防（正式備份／暫存若在 Formal Repo 外則不影響）
+/_private_backups/
+/_temp/
+
+# SQLite 與 sidecar（含大小寫副檔名變體）
+*.[dD][bB]
+*.[dD][bB]-wal
+*.[dD][bB]-shm
+*.[dD][bB]-journal
+*.[sS][qQ][lL][iI][tT][eE]
+*.[sS][qQ][lL][iI][tT][eE]-wal
+*.[sS][qQ][lL][iI][tT][eE]-shm
+*.[sS][qQ][lL][iI][tT][eE]-journal
+*.[sS][qQ][lL][iI][tT][eE]3
+*.[sS][qQ][lL][iI][tT][eE]3-wal
+*.[sS][qQ][lL][iI][tT][eE]3-shm
+*.[sS][qQ][lL][iI][tT][eE]3-journal
 
 # 環境與密鑰
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Python
 .venv/
@@ -27,17 +44,23 @@ build/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+htmlcov/
 
 # IDE
 .idea/
 .vscode/
 *.swp
 
-# 真實交易附件（勿提交）
-*.xls
-*.xlsx
-!tests/fixtures/**/*.xlsx
-!tests/fixtures/**/*.xls
+# 真實交易 Excel 附件（勿提交；大小寫變體）
+# 本庫 tests/fixtures 目前僅 HTML／.gitkeep，無合法 Excel fixture → 不開放 fixtures 下 xls／xlsx 例外
+*.[xX][lL][sS]
+*.[xX][lL][sS][xX]
+*.[xX][lL][sS][mM]
+*.[xX][lL][sS][bB]
+# CSV／HTML 無全域忽略；下列否定僅保留既有治理意圖（既有追蹤 HTML fixture）
 !tests/fixtures/**/*.csv
 !tests/fixtures/**/*.html
 

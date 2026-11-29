@@ -16,6 +16,11 @@ from backend.ingest.mapping import MappingProfile, normalize_header
 
 _TRADE_TYPES = frozenset({"現股買進", "現股賣出", "現沖買進", "現沖賣出"})
 _COUNT_RE = re.compile(r"(\d+)\s*筆")
+# 寫入 raw_json 供 B2 多列追溯；不在 column_map，不影響正規化欄位。
+_SRC_DATE_ROW = "_src_date_row"
+_SRC_SYMBOL_ROW = "_src_symbol_row"
+_SRC_SYMBOL_RAW = "_src_symbol_raw"
+_PROVENANCE_HEADERS = (_SRC_DATE_ROW, _SRC_SYMBOL_ROW, _SRC_SYMBOL_RAW)
 
 
 def normalize_esun_symbol(value: Any) -> str:
@@ -194,6 +199,9 @@ def _build_flat_trade_values(
     name_idx: int,
     date_idx: int,
     symbol_idx: int,
+    date_source_row: int | None,
+    symbol_source_row: int | None,
+    symbol_raw: str,
 ) -> list[str]:
     values = [_cell_str(c) for c in row]
     while len(values) < len(flat_headers):
@@ -203,6 +211,13 @@ def _build_flat_trade_values(
         values[name_idx] = _cell_str(row[name_idx]) if name_idx < len(row) else ""
     values[date_idx] = current_date.isoformat() if current_date else ""
     values[symbol_idx] = symbol
+    values[flat_headers.index(_SRC_DATE_ROW)] = (
+        str(date_source_row) if date_source_row is not None else ""
+    )
+    values[flat_headers.index(_SRC_SYMBOL_ROW)] = (
+        str(symbol_source_row) if symbol_source_row is not None else ""
+    )
+    values[flat_headers.index(_SRC_SYMBOL_RAW)] = symbol_raw
     return values[: len(flat_headers)]
 
 
@@ -267,12 +282,15 @@ def parse_esun_xlsx(path: Path, profile: MappingProfile, sheet_name: str | None 
 
     header_idx = _find_header_row(data, profile)
     raw_headers = [normalize_header(_cell_str(c)) for c in data[header_idx]]
-    # 扁平輸出表頭：原表頭 + 合成欄
+    # 扁平輸出表頭：原表頭 + 合成欄 + 多列追溯（不進 column_map）
     flat_headers = list(raw_headers)
     if "成交日" not in flat_headers:
         flat_headers.append("成交日")
     if "股票代號" not in flat_headers:
         flat_headers.append("股票代號")
+    for prov_header in _PROVENANCE_HEADERS:
+        if prov_header not in flat_headers:
+            flat_headers.append(prov_header)
 
     date_idx = flat_headers.index("成交日")
     symbol_idx = flat_headers.index("股票代號")
@@ -283,6 +301,7 @@ def parse_esun_xlsx(path: Path, profile: MappingProfile, sheet_name: str | None 
     tax_idx = flat_headers.index("交易稅") if "交易稅" in flat_headers else None
 
     current_date: date | None = None
+    current_date_row: int | None = None
     rows: list[tuple[int, list[str]]] = []
     footer: dict[str, Any] | None = None
     recognized_gross = Decimal(0)
@@ -312,6 +331,7 @@ def parse_esun_xlsx(path: Path, profile: MappingProfile, sheet_name: str | None 
         banner = _row_is_date_banner(row, profile.date_formats)
         if banner is not None:
             current_date = banner
+            current_date_row = excel_row_number
             i += 1
             continue
 
@@ -320,9 +340,14 @@ def parse_esun_xlsx(path: Path, profile: MappingProfile, sheet_name: str | None 
         if trade_type is not None or not _is_blank(row[0]):
             side_label = trade_type if trade_type is not None else str(row[0]).strip()
             symbol = ""
+            symbol_raw = ""
+            symbol_source_row: int | None = None
             consume = 1
             if i + 1 < len(data) and _row_is_symbol_follow(list(data[i + 1])):
-                symbol = normalize_esun_symbol(data[i + 1][1])
+                follow = data[i + 1]
+                symbol_raw = _cell_str(follow[1])
+                symbol = normalize_esun_symbol(follow[1])
+                symbol_source_row = i + 2  # 1-based Excel 列號
                 consume = 2
 
             values = _build_flat_trade_values(
@@ -335,6 +360,9 @@ def parse_esun_xlsx(path: Path, profile: MappingProfile, sheet_name: str | None 
                 name_idx=name_idx,
                 date_idx=date_idx,
                 symbol_idx=symbol_idx,
+                date_source_row=current_date_row,
+                symbol_source_row=symbol_source_row,
+                symbol_raw=symbol_raw,
             )
             rows.append((excel_row_number, values))
 
