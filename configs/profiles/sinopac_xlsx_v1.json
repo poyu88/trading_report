@@ -1,0 +1,42 @@
+{
+  "profile_id": "sinopac_xlsx_v1",
+  "version": 1,
+  "source_format": "xlsx",
+  "table_index": 0,
+  "required_headers": ["成交日", "商品", "買賣", "數量", "成交價", "價金"],
+  "column_map": {
+    "成交日": "trade_date",
+    "商品": "symbol_and_name",
+    "買賣": "side_raw",
+    "數量": "quantity",
+    "成交價": "unit_price",
+    "價金": "gross_amount",
+    "手續費": "commission",
+    "交易稅": "tax",
+    "應付金額": "payable_amount",
+    "應收金額": "receivable_amount",
+    "融資金額": "margin_amount",
+    "保證金": "self_margin",
+    "利息": "interest",
+    "融券手續費": "short_commission",
+    "委託單號": "order_channel",
+    "幣別": "currency_raw"
+  },
+  "exclude_row_prefixes": ["合計"],
+  "side_map": {
+    "現買": "BUY",
+    "現賣": "SELL"
+  },
+  "trade_type_map": {
+    "現買": "CASH",
+    "現賣": "CASH"
+  },
+  "unsupported_sides": {},
+  "currency_map": {
+    "臺幣": "TWD",
+    "台幣": "TWD",
+    "TWD": "TWD"
+  },
+  "date_formats": ["%Y/%m/%d", "%Y-%m-%d"],
+  "gross_tolerance": "1"
+}

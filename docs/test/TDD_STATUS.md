@@ -524,6 +524,20 @@
 | Commit／Push／Merge | **未**執行（待 Owner 授權） |
 | 判定 | 本次 CSV 樣本匯入 A3／B2 **有證據**；DAY_TRADE／融資融券真實覆蓋／跨格式交易去重／FIFO＝**PENDING／N/A**；Incident／VP-TR-005／008 **未**動 |
 
+### 1.40 永豐金證券匯入 A3／B2（本任務；部分樣本）
+
+| 項目 | 結果 |
+|---|---|
+| 分支 | `feature/sinopac-import-a3-b2`（自 `master`＠`b7bce54`） |
+| 來源 | `input/永豐_20210101-20211231.xlsx`（真 XLSX；gitignore；**部分樣本**） |
+| 範圍 | 新 Profile `sinopac_xlsx_v1`；重用既有 Excel parser／Preview／provenance／archive；Normalizer 最小擴充：應付／應收 → 淨收付；**未**新 Parser 模組；**未** Migration；**未**改全域去重；**未** FIFO／完整帳戶驗收 |
+| RED | `uv run pytest tests/test_sinopac_import_a3_b2.py -q` → **4 failed**（找不到 `sinopac_xlsx_v1.json`） |
+| GREEN | `sinopac_xlsx_v1.json`＋`normalizer` 應付／應收推導；同檔 **4 passed** |
+| Fresh 隔離 UAT | run_id `20261129T200500Z_sinopac_a3b2`；batch `25b872d0-395e-47c7-a5ce-1c9a08501347`；43 trades（買 19／賣 24）／excluded 1／error 0；財務對齊獨立 Decimal 基準；再 apply `already_imported`；archive SHA 一致；證據 `output/uat_sinopac_import/20261129T200500Z_sinopac_a3b2/` |
+| 本機 REGRESSION | `uv run ruff check .` Exit 0；`uv run pytest -q` → **330 passed／1 skipped**／107.45s（Exit 0）；執行前已清除 `TRADING_DB_PATH`／archive env |
+| Commit／Push／Merge | **未**執行（待 Owner 授權） |
+| 判定 | 本次樣本匯入 A3／B2 **有證據**；DAY_TRADE／融資融券真實覆蓋／FIFO＝**PENDING／N/A**；Incident／VP-TR-005／008／009 **未**動 |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -711,6 +725,7 @@
 | `esun_import_a3_b2_v1` | 玉山：A3 重用 Preview 財務；B2 多列追溯；archive env 隔離；CLI root `--db` 修正 | 2026-11-29；`test_esun_import_a3_b2` **2 failed／1 passed**；`test_cli_db_path_isolation` **3 failed／4 passed** | 2026-11-29；parser／import_service／config／cli；工作區尚未 commit | 無獨立 restruct | **318 passed／1 skipped**／102.13s | Fresh UAT run `20261129T152653Z_esun_a3b2` PASS；Incident OPEN；Commit 待授權 |
 | `fubon_import_a3_b2_v1` | 富邦 CSV 樣本：Profile＋`名稱(代號)`＋副表頭排除；重用 CSV／Preview／provenance | 2026-11-29；`test_fubon_import_a3_b2` **3 failed** | 2026-11-29；`fubon_csv_v1`＋normalizer；工作區尚未 commit | 無獨立 restruct | **321 passed／1 skipped**／126.47s | Fresh UAT run `20261129T162625Z_fubon_a3b2`；樣本不完整；FIFO N/A；Commit 待授權 |
 | `capital_csv_import_a3_b2_v1` | 群益第二格式 CSV：獨立 Profile＋雙列表頭／總合排除；與 HTML Profile 並存；同檔去重 | 2026-11-29；`test_capital_csv_import_a3_b2` **4 failed**（缺 profile） | 2026-11-29；僅 `capital_csv_v1.json`＋測試；無 backend 變更；工作區尚未 commit | 無 | **326 passed／1 skipped**／100.97s | Fresh UAT run `20261129T194000Z_capital_csv_a3b2`；跨格式交易去重 PENDING；Commit 待授權 |
+| `sinopac_import_a3_b2_v1` | 永豐 XLSX：Profile＋現買／現賣；應付／應收推導淨收付；合計排除；同檔去重 | 2026-11-29；`test_sinopac_import_a3_b2` **4 failed**（缺 profile） | 2026-11-29；`sinopac_xlsx_v1`＋normalizer 最小擴充；工作區尚未 commit | 無 | **330 passed／1 skipped**／107.45s | Fresh UAT run `20261129T200500Z_sinopac_a3b2`；DAY_TRADE 真實覆蓋 PENDING；Commit 待授權 |
 
 **記錄欄位最低要求**
 
@@ -815,3 +830,4 @@ uv run pytest -v --tb=line
 | 2026-11-29 | **`esun_import_a3_b2_v1`**：玉山 B2 多列追溯＋archive env；CLI `--db` SUPPRESS 修正；Fresh 隔離 UAT PASS；先前錯誤 apply **INVALIDATED**；Incident `INC-20261129-TRADING-DB-ESUN-MISWRITE` **OPEN**（未清理）；全量 **318 passed／1 skipped**／102.13s；ruff Exit 0；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`fubon_import_a3_b2_v1`**：富邦 CSV 部分樣本；Profile `fubon_csv_v1`；`名稱(代號)`＋副表頭排除；Fresh UAT 10／excluded1 對齊獨立基準；全量 **321 passed／1 skipped**／126.47s；ruff Exit 0；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`capital_csv_import_a3_b2_v1`**：群益 CSV 第二格式部分樣本；Profile `capital_csv_v1`（不覆寫 HTML）；重用 CSV parser；Fresh UAT 29／excluded3 對齊獨立基準；全量 **326 passed／1 skipped**／100.97s；ruff Exit 0；跨格式交易去重 PENDING；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **`sinopac_import_a3_b2_v1`**：永豐 XLSX 部分樣本；Profile `sinopac_xlsx_v1`；Normalizer 應付／應收→淨收付；Fresh UAT 43／excluded1 對齊獨立基準；全量 **330 passed／1 skipped**／107.45s；ruff Exit 0；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |

@@ -228,7 +228,17 @@ def normalize_mapped_row(
         tax = parse_decimal(mapped.get("tax", "0"), "交易稅")
         interest = parse_decimal(mapped.get("interest", "0"), "利息")
         net_raw = mapped.get("net_settlement")
-        net_settlement = parse_decimal(net_raw, "淨收付") if net_raw not in (None, "") else None
+        if net_raw not in (None, ""):
+            net_settlement = parse_decimal(net_raw, "淨收付")
+        elif "payable_amount" in mapped or "receivable_amount" in mapped:
+            # 永豐等：應付／應收分欄 → 淨收付 = 應收 − 應付（買進為負、賣出為正）
+            payable = parse_decimal(mapped.get("payable_amount", "0"), "應付金額")
+            receivable = parse_decimal(mapped.get("receivable_amount", "0"), "應收金額")
+            if payable < 0 or receivable < 0:
+                raise ValidationError("應付／應收金額不得為負")
+            net_settlement = receivable - payable
+        else:
+            net_settlement = None
 
         if commission < 0 or tax < 0 or interest < 0 or gross_amount < 0:
             raise ValidationError("金額／費用不得為負")
