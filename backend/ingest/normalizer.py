@@ -10,6 +10,7 @@ from typing import Any
 
 from backend.domain.exceptions import ValidationError
 from backend.ingest.mapping import MappingProfile
+from backend.services.standard_trade_csv import STANDARD_TRADE_PROFILE_ID
 
 
 @dataclass
@@ -32,6 +33,9 @@ class NormalizedCandidate:
     exclude_reason: str | None = None
     error_code: str | None = None
     error_message: str | None = None
+    is_reference: bool = False
+    trade_time: str | None = None
+    external_trade_id: str | None = None
 
 
 _SYMBOL_NAME_RE = re.compile(r"^\s*([A-Za-z0-9]+)\s+(.+?)\s*$")
@@ -129,16 +133,46 @@ def normalize_mapped_row(
 
     side_raw_early = mapped.get("side_raw", "").strip()
     trade_date_early = mapped.get("trade_date", "").strip()
-    # 副表頭／空列：無成交日且無交易類別，且無交易特徵 → 排除。
-    # 若仍有商品／股數／價金／單價等特徵 → 不得靜默排除，交後續 ERROR／驗證。
-    if not side_raw_early and not trade_date_early:
+    is_standard_template = profile.profile_id == STANDARD_TRADE_PROFILE_ID
+    if is_standard_template:
+        # 只要任一交換欄位（除 row_action）有內容，row_action 缺失就必須報錯。
+        trade_signal = any(
+            k != "row_action" and (str(v).strip() != "")
+            for k, v in mapped.items()
+        )
+    else:
         trade_signal = (
             (mapped.get("symbol_and_name") or mapped.get("symbol") or "").strip()
             or (mapped.get("quantity") or "").strip()
             or (mapped.get("gross_amount") or "").strip()
             or (mapped.get("unit_price") or "").strip()
+            or side_raw_early
+            or trade_date_early
         )
-        if not trade_signal:
+
+    # 標準模板 row_action：僅當 profile 映射含此欄時啟用（券商 Profile 不受影響）。
+    if "row_action" in mapped:
+        action = mapped.get("row_action", "").strip().upper()
+        if not action:
+            if not trade_signal:
+                return NormalizedCandidate(
+                    symbol="",
+                    name=None,
+                    trade_date=date.min,
+                    side="",
+                    trade_type="CASH",
+                    currency="",
+                    quantity=0,
+                    unit_price=Decimal(0),
+                    gross_amount=Decimal(0),
+                    commission=Decimal(0),
+                    tax=Decimal(0),
+                    interest=Decimal(0),
+                    net_settlement=None,
+                    raw=dict(original_cells),
+                    excluded=True,
+                    exclude_reason="排除列：空白列",
+                )
             return NormalizedCandidate(
                 symbol="",
                 name=None,
@@ -154,9 +188,106 @@ def normalize_mapped_row(
                 interest=Decimal(0),
                 net_settlement=None,
                 raw=dict(original_cells),
-                excluded=True,
-                exclude_reason="排除列：無成交日與交易類別",
+                error_code="MISSING_ROW_ACTION",
+                error_message="MISSING_ROW_ACTION：具交易特徵但缺少 row_action（不得預設為新增）",
             )
+        if action == "REFERENCE":
+            return NormalizedCandidate(
+                symbol=(mapped.get("symbol") or "").strip(),
+                name=(mapped.get("name") or None),
+                trade_date=date.min,
+                side=side_raw_early,
+                trade_type=(mapped.get("trade_type") or "CASH").strip() or "CASH",
+                currency="",
+                quantity=0,
+                unit_price=Decimal(0),
+                gross_amount=Decimal(0),
+                commission=Decimal(0),
+                tax=Decimal(0),
+                interest=Decimal(0),
+                net_settlement=None,
+                raw=dict(original_cells),
+                excluded=True,
+                exclude_reason="參考列：REFERENCE（不寫入 trades）",
+                is_reference=True,
+            )
+        if action != "ADD":
+            return NormalizedCandidate(
+                symbol=(mapped.get("symbol") or "").strip(),
+                name=None,
+                trade_date=date.min,
+                side="",
+                trade_type="CASH",
+                currency="",
+                quantity=0,
+                unit_price=Decimal(0),
+                gross_amount=Decimal(0),
+                commission=Decimal(0),
+                tax=Decimal(0),
+                interest=Decimal(0),
+                net_settlement=None,
+                raw=dict(original_cells),
+                error_code="UNSUPPORTED_ROW_ACTION",
+                error_message=f"UNSUPPORTED_ROW_ACTION：不支援 row_action={action!r}（本輪僅 ADD／REFERENCE）",
+            )
+        # standard_trade_csv_v1：ADD 必填先驗，避免被預設值／fallback 繞過。
+        if is_standard_template:
+            required_for_add = {
+                "trade_date": "trade_date",
+                "symbol": "symbol",
+                "side_raw": "side",
+                "trade_type": "trade_type",
+                "quantity": "quantity",
+                "unit_price": "unit_price",
+                "gross_amount": "gross_amount",
+                "currency_raw": "currency",
+            }
+            missing = [
+                display
+                for key, display in required_for_add.items()
+                if str(mapped.get(key, "")).strip() == ""
+            ]
+            if missing:
+                return NormalizedCandidate(
+                    symbol=(mapped.get("symbol") or "").strip(),
+                    name=(mapped.get("name") or None),
+                    trade_date=date.min,
+                    side="",
+                    trade_type="CASH",
+                    currency="",
+                    quantity=0,
+                    unit_price=Decimal(0),
+                    gross_amount=Decimal(0),
+                    commission=Decimal(0),
+                    tax=Decimal(0),
+                    interest=Decimal(0),
+                    net_settlement=None,
+                    raw=dict(original_cells),
+                    error_code="VALIDATION_ERROR",
+                    error_message=f"缺少 ADD 必填欄位：{', '.join(missing)}",
+                )
+
+    # 副表頭／空列：無成交日且無交易類別，且無交易特徵 → 排除。
+    # 若仍有商品／股數／價金／單價等特徵 → 不得靜默排除，交後續 ERROR／驗證。
+    if not side_raw_early and not trade_date_early and not trade_signal:
+        return NormalizedCandidate(
+            symbol="",
+            name=None,
+            trade_date=date.min,
+            side="",
+            trade_type="CASH",
+            currency="",
+            quantity=0,
+            unit_price=Decimal(0),
+            gross_amount=Decimal(0),
+            commission=Decimal(0),
+            tax=Decimal(0),
+            interest=Decimal(0),
+            net_settlement=None,
+            raw=dict(original_cells),
+            excluded=True,
+            exclude_reason="排除列：無成交日與交易類別",
+        )
 
     try:
         symbol_src = mapped.get("symbol_and_name") or mapped.get("symbol") or ""
@@ -213,7 +344,7 @@ def normalize_mapped_row(
 
         currency_raw = mapped.get("currency_raw", "").strip()
         currency = profile.currency_map.get(currency_raw) if currency_raw else None
-        if not currency and profile.default_currency:
+        if not currency and profile.default_currency and not is_standard_template:
             currency = profile.default_currency
         if not currency:
             raise ValidationError(f"未知幣別：{currency_raw!r}")
@@ -243,9 +374,20 @@ def normalize_mapped_row(
         if commission < 0 or tax < 0 or interest < 0 or gross_amount < 0:
             raise ValidationError("金額／費用不得為負")
 
-        trade_type = profile.trade_type_map.get(side_raw, "CASH")
+        trade_type_raw = mapped.get("trade_type", "").strip()
+        if trade_type_raw:
+            trade_type = trade_type_raw
+        elif not is_standard_template:
+            trade_type = profile.trade_type_map.get(side_raw, "CASH")
+        else:
+            raise ValidationError("缺少 ADD 必填欄位：trade_type")
         if trade_type not in ("CASH", "DAY_TRADE"):
             raise ValidationError(f"未知交易類型：{trade_type!r}")
+
+        trade_time_raw = mapped.get("trade_time", "").strip()
+        trade_time = trade_time_raw or None
+        external_id_raw = mapped.get("external_trade_id", "").strip()
+        external_trade_id = external_id_raw or None
 
         return NormalizedCandidate(
             symbol=symbol,
@@ -262,6 +404,8 @@ def normalize_mapped_row(
             interest=interest,
             net_settlement=net_settlement,
             raw=dict(original_cells),
+            trade_time=trade_time,
+            external_trade_id=external_trade_id,
         )
     except ValidationError as exc:
         return NormalizedCandidate(

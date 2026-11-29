@@ -306,6 +306,7 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 | CR-10C | Conservation 實際守恆狀態＋audit `conservation_ok` 一致性；非法型別不得 PASS | **本輪已驗（合併前收尾）** |
 | GOLD-CSV-PARSER | `capital_csv_v1` 已具備；Golden 鎖定來源之 bridge 對照仍缺 | **PENDING_DATA**（見上節；部分解除） |
 | VP-TR-009 | 群益 HTML／CSV 跨格式相同交易去重 | **PENDING**（見上節；本輪未改契約） |
+| B3-REAL-RT | 標準交易 CSV 以真實券商隔離 Source→Export→ADD→Target Round-trip | **PENDING_DATA**（2026-11-29：僅 TEST ONLY UAT `20261129T213000Z_standard_trade_b3`；待 Owner 指定真實來源） |
 | CR-06B／06C | 原始九筆 Excel／Trace／獨立 C 第一片段費用落點已驗；**非零利息真實樣本**仍缺 | 見 `PR12_ORIGINAL_CR_WRITEOFF.md`；占位 `test_cr06c_nonzero_interest_first_fragment_pending_data`（skip）；稽核見 `PR12_TEST_DATA_SOURCE_AUDIT.md` |
 | 真實帳戶副本 UAT 重跑 | Round-4 checklist；完整帳戶一致性隔離 UAT | **PENDING_DATA**（環境／資料；非原始 CR 程式 OPEN） |
 | Manifest Pydantic／mypy／Hypothesis／Mutation／完整稅務引擎 | 獨立評估 | DEFERRED |

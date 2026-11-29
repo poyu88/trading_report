@@ -18,6 +18,10 @@ from backend.db.session import create_db_engine, init_db, integrity_check, make_
 from backend.domain.exceptions import BlockingExceptionError, TradingReportError
 from backend.services.allocation_service import match_fifo_for_account
 from backend.services.backup_service import backup_database
+from backend.services.export_service import (
+    export_standard_trade_template_csv,
+    export_standard_trades_csv,
+)
 from backend.services.import_service import (
     apply_import,
     list_row_provenance,
@@ -26,6 +30,7 @@ from backend.services.import_service import (
 )
 from backend.services.reconciliation import build_audit
 from backend.services.report_service import generate_detail_report
+from backend.services.standard_trade_csv import STANDARD_TRADE_PROFILE_ID
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -81,6 +86,19 @@ def _build_parser() -> argparse.ArgumentParser:
     p_audit = sub.add_parser("audit", help="稽核摘要", parents=[db_parent])
     p_audit.add_argument("--account", required=True)
 
+    exp = sub.add_parser("export", help="匯出標準交易／空白模板", parents=[db_parent])
+    exp_sub = exp.add_subparsers(dest="export_command", required=True)
+    p_trades = exp_sub.add_parser("trades", help="匯出標準化交易 CSV", parents=[db_parent])
+    p_trades.add_argument("--output", required=True, help="輸出 CSV 路徑")
+    p_trades.add_argument("--broker", default=None, help="過濾券商名稱")
+    p_trades.add_argument("--account", default=None, help="過濾帳戶標籤")
+    p_trades.add_argument("--symbol", default=None, help="過濾股票代號")
+    p_trades.add_argument("--trade-type", default=None, dest="trade_type", help="CASH／DAY_TRADE")
+    p_trades.add_argument("--date-from", default=None, dest="date_from", help="起日 YYYY-MM-DD")
+    p_trades.add_argument("--date-to", default=None, dest="date_to", help="迄日 YYYY-MM-DD")
+    p_tmpl = exp_sub.add_parser("template", help="匯出空白標準交易模板 CSV")
+    p_tmpl.add_argument("--output", required=True, help="輸出 CSV 路徑")
+
     return parser
 
 
@@ -108,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_report(args, db_path)
         if args.command == "audit":
             return _cmd_audit(args, db_path)
+        if args.command == "export":
+            return _cmd_export(args, db_path)
         parser.error(f"未知命令：{args.command}")
         return 2
     except TradingReportError as exc:
@@ -153,13 +173,15 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
         type_counts = preview.trade_type_counts or {}
         print(
             f"摘要：交易 {preview.trade_count}（買 {preview.buy_count}／賣 {preview.sell_count}），"
-            f"排除 {preview.excluded_count}，錯誤 {preview.error_count}，格式 {preview.file_kind}，"
+            f"參考 {preview.reference_count}，排除 {preview.excluded_count}，"
+            f"錯誤 {preview.error_count}，格式 {preview.file_kind}，"
             f"profile {preview.profile_id}@v{preview.profile_version}"
         )
         print(
             f"財務合計：股數 {totals.get('quantity')}，成交金額 {totals.get('gross_amount')}，"
             f"手續費 {totals.get('commission')}，交易稅 {totals.get('tax')}，"
-            f"淨收付 {totals.get('net_settlement')}；trade_type={type_counts}"
+            f"利息 {totals.get('interest')}，淨收付 {totals.get('net_settlement')}；"
+            f"trade_type={type_counts}"
         )
         return 0
     if args.import_command == "apply":
@@ -285,6 +307,60 @@ def _cmd_report(args: argparse.Namespace, db_path: Path) -> int:
         raise
     finally:
         session.close()
+
+
+def _cmd_export(args: argparse.Namespace, db_path: Path) -> int:
+    if args.export_command == "template":
+        dest = export_standard_trade_template_csv(Path(args.output))
+        print(f"空白標準模板：{dest}")
+        print(f"profile：{STANDARD_TRADE_PROFILE_ID}")
+        print(
+            "填寫說明：row_action 填 ADD 表示新增；既有匯出列為 REFERENCE（不會入帳）。"
+            "日期 YYYY-MM-DD；side=BUY|SELL；trade_type=CASH|DAY_TRADE；"
+            "股票代號保持文字（勿讓 Excel 吃掉前導零）；"
+            "金額用精確小數、空欄表示無值（勿把缺值一律當 0）。"
+            "Excel：資料 → 從文字／CSV 匯入，代號欄設為文字。"
+        )
+        print(
+            "警告：本輪僅檔案層去重；修改後模板含已匯入 ADD 時再次 Apply 可能重複入帳"
+            "（VP-TR-009 PENDING）。Apply 前請確認本次 ADD 範圍。"
+        )
+        return 0
+    if args.export_command == "trades":
+        if not db_path.exists():
+            raise TradingReportError(f"資料庫不存在：{db_path}")
+        session = _session(db_path)
+        try:
+            count = export_standard_trades_csv(
+                session,
+                Path(args.output),
+                broker_name=args.broker,
+                account_label=args.account,
+                symbol=args.symbol,
+                trade_type=args.trade_type,
+                date_from=args.date_from,
+                date_to=args.date_to,
+            )
+            print(
+                json.dumps(
+                    {
+                        "output": str(Path(args.output).resolve()),
+                        "row_count": count,
+                        "profile": STANDARD_TRADE_PROFILE_ID,
+                        "db": str(db_path),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            print(
+                "注意：匯出列 row_action=REFERENCE；重新匯入前若要入帳請改為 ADD。"
+                "不得將內部 trade id 當作外部主鍵。"
+            )
+            return 0
+        finally:
+            session.close()
+    return 2
 
 
 def _cmd_audit(args: argparse.Namespace, db_path: Path) -> int:

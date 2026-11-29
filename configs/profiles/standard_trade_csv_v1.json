@@ -1,0 +1,57 @@
+{
+  "profile_id": "standard_trade_csv_v1",
+  "version": 1,
+  "source_format": "csv",
+  "table_index": 0,
+  "source_kind": "manual_template",
+  "required_headers": [
+    "row_action",
+    "trade_date",
+    "symbol",
+    "side",
+    "trade_type",
+    "quantity",
+    "unit_price",
+    "gross_amount",
+    "currency"
+  ],
+  "column_map": {
+    "row_action": "row_action",
+    "broker": "broker_label",
+    "account": "account_label",
+    "trade_date": "trade_date",
+    "trade_time": "trade_time",
+    "symbol": "symbol",
+    "name": "name",
+    "side": "side_raw",
+    "trade_type": "trade_type",
+    "quantity": "quantity",
+    "unit_price": "unit_price",
+    "gross_amount": "gross_amount",
+    "commission": "commission",
+    "tax": "tax",
+    "interest": "interest",
+    "net_settlement": "net_settlement",
+    "currency": "currency_raw",
+    "external_trade_id": "external_trade_id"
+  },
+  "exclude_row_prefixes": [],
+  "side_map": {
+    "BUY": "BUY",
+    "SELL": "SELL"
+  },
+  "trade_type_map": {
+    "BUY": "CASH",
+    "SELL": "CASH"
+  },
+  "unsupported_sides": {},
+  "default_currency": "TWD",
+  "currency_map": {
+    "TWD": "TWD",
+    "新台幣": "TWD",
+    "臺幣": "TWD",
+    "台幣": "TWD"
+  },
+  "date_formats": ["%Y-%m-%d", "%Y/%m/%d"],
+  "gross_tolerance": "1"
+}

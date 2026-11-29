@@ -680,6 +680,38 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 uv run python -m backend.cli audit --account "main" --db data/uat/esun/tmp.db
 ```
 
+### 10.3 標準交易 CSV 匯出／模板／重新匯入（B3）
+
+Profile：`standard_trade_csv_v1`（`source_kind=manual_template`）。交換欄位順序固定：
+
+`row_action,broker,account,trade_date,trade_time,symbol,name,side,trade_type,quantity,unit_price,gross_amount,commission,tax,interest,net_settlement,currency,external_trade_id`
+
+| 規則 | 契約 |
+|---|---|
+| 編碼 | UTF-8-SIG；`csv` 正確 quoting；Decimal 字串，禁止 float |
+| 空值 | `net_settlement` 等可空欄以空字串表示「無值」；不得把缺值無條件改寫成零後再冒充來源原值 |
+| `row_action` | 匯出既有＝`REFERENCE`；人工新增＝`ADD`；`UPDATE`／`DELETE` → `UNSUPPORTED_ROW_ACTION`；缺值＋交易特徵 → `MISSING_ROW_ACTION` |
+| ADD 必填先驗 | `trade_date`／`symbol`／`side`／`trade_type`／`quantity`／`unit_price`／`gross_amount`／`currency` 缺值（含空白）即 `VALIDATION_ERROR`；不得 fallback `CASH`／`TWD` 或數值 0 |
+| Preview | `trade_count`／`reference_count`／`excluded_count`／`error_count`；財務合計**僅**計入 ADD／ok |
+| Apply | 僅 ADD 入 `trades`；REFERENCE 寫 `raw_rows`（`parse_status=reference`）不入帳；同檔去重沿用 account＋file_sha256＋profile；若列內 `broker`／`account` 與 CLI 指定不一致則拒絕入帳（`BROKER_MISMATCH`／`ACCOUNT_MISMATCH`） |
+| 過濾匯出 | `--broker`／`--account`／`--symbol`／`--trade-type`／`--date-from`／`--date-to`；排序固定可重現 |
+| Excel | 建議「資料 → 從文字／CSV」開啟，代號欄設文字以保留前導零；勿直接雙擊讓 Excel 自動轉型 |
+
+```powershell
+# 空白模板（不需 DB）
+uv run python -m backend.cli export template --output output/uat_example/standard_template.csv
+
+# 自隔離 DB 匯出（唯讀 trades；不寫入 DB）
+uv run python -m backend.cli --db data/uat/example/copy.db export trades --account "main" --output output/uat_example/trades.csv
+
+# Preview／Apply 標準模板（Apply 的 --broker／--account 為入庫帳戶權威）
+uv run python -m backend.cli import preview --file output/uat_example/filled.csv --profile standard_trade_csv_v1
+uv run python -m backend.cli --db data/uat/example/target.db import apply --file output/uat_example/filled.csv --broker "人工" --account "main" --profile standard_trade_csv_v1
+uv run python -m backend.cli --db data/uat/example/target.db import trace --batch-id "<batch_id>"
+```
+
+**風險（明示）**：修改後模板若仍含已成功匯入之 ADD 列，檔案雜湊變更後再次 Apply **可能重複入帳**；VP-TR-009 未完成前不得視為可安全反覆同步機制。
+
 設計約定：`--db` 可由環境變數 `TRADING_DB_PATH` 替代，但程式不得直接寫死使用者的 Windows 帳戶資料夾；任何會修改 DB 的 CLI 命令都要顯示異動摘要。
 
 ## 11. ACID、備份與資料保護
