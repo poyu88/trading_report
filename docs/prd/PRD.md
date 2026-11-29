@@ -151,9 +151,18 @@
 - 預設有阻擋性例外不產生「已核對完成」正式版；可用 `--allow-partial` 產生標示 `DRAFT` 的明細報表及完整例外報告。
 
 ### FR-09：本機 CLI（P0）與可選介面（P1）
-- `db init`、`import preview`、`import apply`、`match fifo`、`report detail`、`audit`、`db backup` 等 CLI 子命令。
+- `db init`、`import preview`、`import apply`、`match fifo`、`report detail`、`audit`、`db backup`、`export trades`、`export template` 等 CLI 子命令。
 - CLI 可指定券商、帳戶、mapping profile、資料庫路徑、來源檔、日期區間、輸出資料夾、dry-run。
 - 第二階段可使用免費本機 Streamlit 介面；**V1 無需 FastAPI、React、Docker、PostgreSQL 或遠端服務**。
+
+### FR-10：標準交易 CSV 交換（P0；B3）
+- 將已標準化之 `trades` 匯出為固定欄位 UTF-8-SIG CSV；同一格式作為空白人工填寫模板。
+- Profile：`standard_trade_csv_v1`；來源標記為人工模板，不得假稱券商原始成交明細。
+- `row_action`：`REFERENCE`＝既有參考列（不寫入 trades）；`ADD`＝本次新增；`UPDATE`／`DELETE` 本輪不支援且須 ERROR。缺 `row_action` 且具交易特徵時不得預設為新增。
+- `ADD` 必填：`trade_date`／`symbol`／`side`／`trade_type`／`quantity`／`unit_price`／`gross_amount`／`currency`。缺值、空字串、純空白皆視為錯誤，不得由預設值補成 `CASH`／`TWD` 或 `0` 以繞過驗證。
+- 匯出不寫入交易 DB；不把內部 PK／batch_id／raw_row_id 當可匯入權威主鍵。
+- 沿用檔案層去重；跨檔／跨格式交易去重維持 VP-TR-009 PENDING。
+- 不涵蓋 FIFO／損益／庫存報表當逐筆交易；本輪不 Migration、不新增 GUI。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 

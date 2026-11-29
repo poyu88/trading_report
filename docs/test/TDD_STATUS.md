@@ -538,6 +538,20 @@
 | Commit／Push／Merge | **未**執行（待 Owner 授權） |
 | 判定 | 本次樣本匯入 A3／B2 **有證據**；DAY_TRADE／融資融券真實覆蓋／FIFO＝**PENDING／N/A**；Incident／VP-TR-005／008／009 **未**動 |
 
+### 1.41 標準交易 CSV 匯出／模板／重新匯入（B3；本任務）
+
+| 項目 | 結果 |
+|---|---|
+| 分支 | `feature/standard-trade-export-import`（自 `master`＠`dbd6ccb`） |
+| 範圍 | Export Service＋空白模板＋Profile `standard_trade_csv_v1`；`row_action` REFERENCE／ADD；CLI `export trades`／`export template`；重用 CSV Parser／Normalizer／Preview／Apply／trace／archive／檔案層去重；**未** Migration；**未**改 FIFO／全域去重；**未**開正式 DB |
+| RED | 收集期 `ModuleNotFoundError: backend.services.export_service`（業務能力尚不存在） |
+| GREEN | `export_service`／`standard_trade_csv`／profile／normalizer `row_action`＋`trade_type`／`trade_time`／`external_trade_id`；後續 CR 修正：ADD 必填先驗（禁 fallback）、row_action 半填判定、broker/account mismatch 拒絕入帳；`tests/test_standard_trade_export_import.py` **33 passed** |
+| Fresh 隔離 UAT | run_id `20261129T213000Z_standard_trade_b3`；Source／Target 獨立 DB＋archive；TEST ONLY 合成 Round-trip 業務欄位一致；REFERENCE 不入帳；同檔 `already_imported`；錯誤列 ERROR；證據 `output/uat_standard_trade_b3/20261129T213000Z_standard_trade_b3/`（gitignore） |
+| 真實券商來源 Round-trip | **PENDING**（本輪無 Owner 指定真實來源；僅 TEST ONLY） |
+| 本機 REGRESSION | `uv run --locked ruff check .` Exit 0；`uv run --locked pytest -q` → **363 passed／1 skipped**／86.29s（Exit 0）；執行前已清除 `TRADING_DB_PATH`／archive env |
+| Commit／Push／Merge | **未**執行（待 Owner 授權） |
+| 判定 | B3 功能路徑 **有證據**；VP-TR-005／008／009／GOLD-CSV-PARSER／Incident **未**動 |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -726,6 +740,7 @@
 | `fubon_import_a3_b2_v1` | 富邦 CSV 樣本：Profile＋`名稱(代號)`＋副表頭排除；重用 CSV／Preview／provenance | 2026-11-29；`test_fubon_import_a3_b2` **3 failed** | 2026-11-29；`fubon_csv_v1`＋normalizer；工作區尚未 commit | 無獨立 restruct | **321 passed／1 skipped**／126.47s | Fresh UAT run `20261129T162625Z_fubon_a3b2`；樣本不完整；FIFO N/A；Commit 待授權 |
 | `capital_csv_import_a3_b2_v1` | 群益第二格式 CSV：獨立 Profile＋雙列表頭／總合排除；與 HTML Profile 並存；同檔去重 | 2026-11-29；`test_capital_csv_import_a3_b2` **4 failed**（缺 profile） | 2026-11-29；僅 `capital_csv_v1.json`＋測試；無 backend 變更；工作區尚未 commit | 無 | **326 passed／1 skipped**／100.97s | Fresh UAT run `20261129T194000Z_capital_csv_a3b2`；跨格式交易去重 PENDING；Commit 待授權 |
 | `sinopac_import_a3_b2_v1` | 永豐 XLSX：Profile＋現買／現賣；應付／應收推導淨收付；合計排除；同檔去重 | 2026-11-29；`test_sinopac_import_a3_b2` **4 failed**（缺 profile） | 2026-11-29；`sinopac_xlsx_v1`＋normalizer 最小擴充；工作區尚未 commit | 無 | **330 passed／1 skipped**／107.45s | Fresh UAT run `20261129T200500Z_sinopac_a3b2`；DAY_TRADE 真實覆蓋 PENDING；Commit 待授權 |
+| `standard_trade_export_import_v1` | B3：標準 CSV 匯出／空白模板／REFERENCE／ADD 匯入／Round-trip／去重／錯誤 | 2026-11-29；收集期缺 `export_service` → ImportError | 2026-11-29；export_service＋profile＋normalizer／import／CLI；CR 修正（ADD 必填先驗、row_action 半填、broker/account mismatch） | 無獨立 restruct | **363 passed／1 skipped**／86.29s | Fresh UAT `20261129T213000Z_standard_trade_b3`（TEST ONLY）；真實來源 Round-trip PENDING；Commit 待授權 |
 
 **記錄欄位最低要求**
 
@@ -831,3 +846,5 @@ uv run pytest -v --tb=line
 | 2026-11-29 | **`fubon_import_a3_b2_v1`**：富邦 CSV 部分樣本；Profile `fubon_csv_v1`；`名稱(代號)`＋副表頭排除；Fresh UAT 10／excluded1 對齊獨立基準；全量 **321 passed／1 skipped**／126.47s；ruff Exit 0；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`capital_csv_import_a3_b2_v1`**：群益 CSV 第二格式部分樣本；Profile `capital_csv_v1`（不覆寫 HTML）；重用 CSV parser；Fresh UAT 29／excluded3 對齊獨立基準；全量 **326 passed／1 skipped**／100.97s；ruff Exit 0；跨格式交易去重 PENDING；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
 | 2026-11-29 | **`sinopac_import_a3_b2_v1`**：永豐 XLSX 部分樣本；Profile `sinopac_xlsx_v1`；Normalizer 應付／應收→淨收付；Fresh UAT 43／excluded1 對齊獨立基準；全量 **330 passed／1 skipped**／107.45s；ruff Exit 0；正式 DB／歷史 UAT **未**開；Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **`standard_trade_export_import_v1`**：B3 標準交易 CSV 匯出／空白模板／`standard_trade_csv_v1` REFERENCE／ADD；RED ImportError → GREEN；Fresh 隔離 UAT `20261129T213000Z_standard_trade_b3`（TEST ONLY Round-trip PASS；真實來源 PENDING）；全量 **341 passed／1 skipped**／86.16s；ruff Exit 0；正式 DB／歷史 UAT／Migration／VP-TR-005／008／009 **未**動；Commit／Push／Merge **未**執行。 |
+| 2026-11-29 | **`standard_trade_export_import_cr_fix_v1`**：Owner CR-01／CR-02 修正；RED：`trade_type`／`currency` 缺值被 fallback 繞過與半填 row_action 判定不足；GREEN：`standard_trade_csv_v1` 專屬 ADD 必填先驗（禁 fallback）、row_action 半填檢查擴充、`broker/account` 與 CLI 不一致拒絕入帳；CR 重點測 **22 passed**，B3＋五券商相容 **51 passed**，全量 **363 passed／1 skipped**／86.29s；ruff Exit 0；正式 DB／歷史 UAT／Migration／Incident **未**動；Commit／Push／Merge **未**執行。 |

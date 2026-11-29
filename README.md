@@ -85,6 +85,29 @@ uv run python -m backend.cli audit --account "main" --db data/trading.db
 uv run python -m backend.cli db backup --output-dir data/backups --db data/trading.db
 ```
 
+### 3.2 標準交易 CSV 匯出／模板／重新匯入（`standard_trade_csv_v1`）
+
+```powershell
+# 空白模板（表頭固定；無私人資料）
+uv run python -m backend.cli export template --output "output\uat_example\standard_template.csv"
+
+# 自隔離 DB 匯出既有交易（列標記 REFERENCE；不寫入 DB）
+uv run python -m backend.cli --db "data\uat\example\copy.db" export trades --account "main" --output "output\uat_example\trades.csv"
+
+# 人工填 ADD 後 Preview／Apply（勿對正式 trading.db）
+$env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\example\archive"
+uv run python -m backend.cli import preview --file "output\uat_example\filled.csv" --profile standard_trade_csv_v1
+uv run python -m backend.cli --db "data\uat\example\target.db" import apply --file "output\uat_example\filled.csv" --broker "人工" --account "main" --profile standard_trade_csv_v1
+```
+
+填寫要點：
+
+- `row_action`：`ADD`＝新增入帳；匯出之既有列為 `REFERENCE`（不會入帳）。缺值且具交易特徵 → 錯誤，不會默認新增。
+- 日期 `YYYY-MM-DD`；`side`＝`BUY`／`SELL`；`trade_type`＝`CASH`／`DAY_TRADE`。
+- Excel：用「資料 → 從文字／CSV」匯入，**股票代號欄設為文字**以保留如 `0050` 前導零；勿直接雙擊開啟。
+- 空欄表示無值；勿把缺費用／缺淨收付一律填成 0 後冒充來源。
+- 本輪僅檔案層去重；修改後模板再次 Apply 前請確認本次 ADD 範圍（跨檔去重見 VP-TR-009 PENDING）。
+
 ### 3.1 玉山證券真 XLSX（`esun_xlsx_v1`）
 
 ```powershell
