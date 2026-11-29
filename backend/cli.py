@@ -30,8 +30,14 @@ from backend.services.report_service import generate_detail_report
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-report", description="股票交易報表系統 CLI")
+    # subparser 的 --db 必須用 SUPPRESS：若 default=None，會覆蓋 root 已指定的 --db，
+    # 導致 ``prog --db PATH <cmd>`` 靜默回退正式 trading.db（隔離事故根因）。
     db_parent = argparse.ArgumentParser(add_help=False)
-    db_parent.add_argument("--db", default=None, help="SQLite 路徑（或設 TRADING_DB_PATH）")
+    db_parent.add_argument(
+        "--db",
+        default=argparse.SUPPRESS,
+        help="SQLite 路徑（或設 TRADING_DB_PATH）",
+    )
     parser.add_argument("--db", default=None, help="SQLite 路徑（或設 TRADING_DB_PATH）")
     sub = parser.add_subparsers(dest="command", required=True)
 
