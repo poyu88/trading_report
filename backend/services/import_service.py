@@ -69,6 +69,8 @@ class ImportResult:
     excluded_count: int
     error_count: int
     message: str
+    # 參考列筆數（parse_status=reference）；excluded_count 既有口徑仍可含 REFERENCE
+    reference_count: int = 0
 
 
 def sha256_file(path: Path) -> str:
@@ -348,7 +350,7 @@ def apply_import(
     )
     session.add(batch)
 
-    trade_count = excluded_count = error_count = 0
+    trade_count = excluded_count = error_count = reference_count = 0
     for row_index, original, cand in processed:
         raw_json = json.dumps(original, ensure_ascii=False)
         raw_id = str(uuid.uuid4())
@@ -356,6 +358,7 @@ def apply_import(
             status = "reference"
             error_code = "REFERENCE"
             excluded_count += 1
+            reference_count += 1
         elif cand.excluded:
             status = "excluded"
             error_code = "EXCLUDED"
@@ -432,6 +435,7 @@ def apply_import(
         excluded_count=excluded_count,
         error_count=error_count,
         message=f"匯入完成：交易 {trade_count}、排除 {excluded_count}、錯誤 {error_count}",
+        reference_count=reference_count,
     )
 
 

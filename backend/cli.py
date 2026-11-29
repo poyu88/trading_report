@@ -6,9 +6,12 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from alembic.config import Config
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -18,6 +21,23 @@ from backend.db.session import create_db_engine, init_db, integrity_check, make_
 from backend.domain.exceptions import BlockingExceptionError, TradingReportError
 from backend.services.allocation_service import match_fifo_for_account
 from backend.services.backup_service import backup_database
+from backend.services.batch_workflow_service import (
+    MOVE_SKIPPED_BY_SETTING,
+    ImportArchiveConfig,
+    assert_account_cli_safe_for_batch,
+    assert_isolated_db_path,
+    classify_existing_batch,
+    detect_profile_candidates,
+    evaluate_batch_exit_code,
+    get_batch_archive_path,
+    list_import_batch_summaries,
+    load_workflow_settings,
+    move_source_file_to_bucket,
+    resolve_account_for_broker,
+    save_workflow_settings,
+    scan_input_files,
+    verify_archive_file,
+)
 from backend.services.export_service import (
     export_standard_trade_template_csv,
     export_standard_trades_csv,
@@ -31,6 +51,20 @@ from backend.services.import_service import (
 from backend.services.reconciliation import build_audit
 from backend.services.report_service import generate_detail_report
 from backend.services.standard_trade_csv import STANDARD_TRADE_PROFILE_ID
+from backend.services.workflow_ux import (
+    apply_file_selection_command,
+    ask_strict_yn,
+    clear_terminal_if_tty,
+    ensure_unique_export_path,
+    estimate_standard_trade_guard_conflicts,
+    format_apply_result_block,
+    format_display_number,
+    format_history_timestamp,
+    format_preview_summary_block,
+    label_detect_reason,
+    resolve_export_output_path,
+    shorten_display_path,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -99,6 +133,41 @@ def _build_parser() -> argparse.ArgumentParser:
     p_tmpl = exp_sub.add_parser("template", help="匯出空白標準交易模板 CSV")
     p_tmpl.add_argument("--output", required=True, help="輸出 CSV 路徑")
 
+    wf = sub.add_parser("workflow", help="B1-A 批次操作選單與掃描", parents=[db_parent])
+    wf_sub = wf.add_subparsers(dest="workflow_command", required=True)
+    p_scan = wf_sub.add_parser("scan", help="掃描 input 根目錄並自動辨識 profile", parents=[db_parent])
+    p_scan.add_argument("--input-dir", default=str(PROJECT_ROOT / "input"))
+    p_scan.add_argument("--recursive", action="store_true", help="是否遞迴掃描子目錄（預設否）")
+    p_scan.add_argument("--json", action="store_true", dest="json_output", help="輸出 JSON")
+    p_apply_batch = wf_sub.add_parser("apply-batch", help="批次預覽後套用匯入與歸檔", parents=[db_parent])
+    p_apply_batch.add_argument("--input-dir", default=None, help="預設讀取私人設定或 input/")
+    p_apply_batch.add_argument(
+        "--broker",
+        default=None,
+        help="與 --account 併用時，僅覆寫該券商帳戶；不影響其他券商",
+    )
+    p_apply_batch.add_argument(
+        "--account",
+        default=None,
+        help=(
+            "帳戶覆寫：混合券商須搭配 --broker（僅覆寫該券商）；"
+            "單一明確券商批次可單獨指定；禁止混合券商無範圍全域 --account"
+        ),
+    )
+    p_apply_batch.add_argument("--yes", action="store_true", help="略過最終 YES 確認（仍會 Preview）")
+    p_apply_batch.add_argument("--recursive", action="store_true", help="是否遞迴掃描子目錄（預設否）")
+    p_apply_batch.add_argument(
+        "--files",
+        default=None,
+        help="逗號分隔檔名（僅處理掃描結果中這些檔；預設全選可自動辨識者）",
+    )
+    p_apply_batch.add_argument(
+        "--human-summary",
+        action="store_true",
+        help="互動式中文分塊摘要（不改變 JSON 契約；預設仍輸出 JSON）",
+    )
+    wf_sub.add_parser("menu", help="互動式主選單（B1-A）", parents=[db_parent])
+
     return parser
 
 
@@ -128,6 +197,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_audit(args, db_path)
         if args.command == "export":
             return _cmd_export(args, db_path)
+        if args.command == "workflow":
+            return _cmd_workflow(args, db_path)
         parser.error(f"未知命令：{args.command}")
         return 2
     except TradingReportError as exc:
@@ -391,6 +462,913 @@ def _cmd_audit(args: argparse.Namespace, db_path: Path) -> int:
         return 0
     finally:
         session.close()
+
+
+def _scan_rows(input_dir: Path, *, recursive: bool) -> list[dict[str, Any]]:
+    from backend.services.batch_workflow_service import peek_standard_trade_broker_account
+
+    files = scan_input_files(input_dir, recursive=recursive)
+    rows: list[dict[str, Any]] = []
+    settings = load_workflow_settings()
+    for path in files:
+        try:
+            detection = detect_profile_candidates(path)
+            broker = detection.suggested_broker
+            account = resolve_account_for_broker(broker, settings) if broker else None
+            # 標準模板：若列內已有 account，且設定缺預設，優先用內容帳戶（仍受 Apply mismatch 防護）
+            if detection.selected_profile == "standard_trade_csv_v1" and not account:
+                _b, peeked_account = peek_standard_trade_broker_account(path)
+                if peeked_account:
+                    account = peeked_account
+            rows.append(
+                {
+                    "file": str(path),
+                    "file_name": path.name,
+                    "file_kind": detection.file_kind,
+                    "profile_candidates": detection.profile_candidates,
+                    "selected_profile": detection.selected_profile,
+                    "suggested_broker": broker,
+                    "resolved_account": account,
+                    "needs_manual_confirmation": detection.selected_profile is None
+                    or (detection.selected_profile is not None and not account),
+                    "reason": detection.reason
+                    if detection.selected_profile is None
+                    else ("missing_account" if not account else detection.reason),
+                }
+            )
+        except Exception as exc:  # noqa: BLE001
+            rows.append(
+                {
+                    "file": str(path),
+                    "file_name": path.name,
+                    "file_kind": "unknown",
+                    "profile_candidates": [],
+                    "selected_profile": None,
+                    "suggested_broker": None,
+                    "resolved_account": None,
+                    "needs_manual_confirmation": True,
+                    "reason": f"detect_error:{exc}",
+                }
+            )
+    return rows
+
+
+def _cmd_workflow(args: argparse.Namespace, db_path: Path) -> int:
+    if args.workflow_command == "scan":
+        settings = load_workflow_settings()
+        input_dir = Path(args.input_dir or settings.input_dir).expanduser().resolve()
+        rows = _scan_rows(input_dir, recursive=bool(args.recursive))
+        out = {"input_dir": str(input_dir), "count": len(rows), "files": rows}
+        if args.json_output:
+            print(json.dumps(out, ensure_ascii=False, indent=2))
+            return 0
+        print(f"掃描目錄：{input_dir}")
+        for idx, row in enumerate(rows, start=1):
+            print(
+                f"[{idx}] {row['file_name']} | kind={row['file_kind']} | "
+                f"profile={row['selected_profile'] or '-'} | "
+                f"broker={row['suggested_broker'] or '-'} | "
+                f"account={row['resolved_account'] or '-'} | "
+                f"candidates={','.join(row['profile_candidates']) or '-'} | "
+                f"reason={row['reason']}"
+            )
+        return 0
+    if args.workflow_command == "menu":
+        return _run_workflow_menu(db_path)
+    if args.workflow_command == "apply-batch":
+        code, _cancelled = _workflow_apply_batch(args, db_path)
+        return code
+    return 2
+
+
+def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int, bool]:
+    """回傳 (exit_code, cancelled)。cancelled 供互動選單返回上一層。"""
+    assert_isolated_db_path(db_path)
+    settings = load_workflow_settings()
+    archive_cfg = settings.archive
+    input_dir = Path(args.input_dir or settings.input_dir).expanduser().resolve()
+    scanned = _scan_rows(input_dir, recursive=bool(args.recursive))
+    if not scanned:
+        print(f"未找到可處理檔案：{input_dir}")
+        return 0, False
+
+    selected_names: set[str] | None = None
+    if getattr(args, "files", None):
+        selected_names = {n.strip() for n in str(args.files).split(",") if n.strip()}
+
+    plans: list[dict[str, str]] = []
+    skipped: list[dict[str, str]] = []
+    candidate_brokers: set[str] = set()
+    for row in scanned:
+        if selected_names is not None and row["file_name"] not in selected_names:
+            continue
+        profile = row.get("selected_profile")
+        broker = row.get("suggested_broker")
+        if not profile:
+            skipped.append(
+                {
+                    "file": row["file"],
+                    "reason": str(row.get("reason") or "needs_manual"),
+                    "candidates": ",".join(row.get("profile_candidates") or []),
+                }
+            )
+            continue
+        if not broker:
+            skipped.append({"file": row["file"], "reason": "missing_broker"})
+            continue
+        candidate_brokers.add(str(broker))
+        plans.append(
+            {
+                "file": row["file"],
+                "profile": str(profile),
+                "broker": str(broker),
+                "account": "",  # 稍後依安全政策填入
+            }
+        )
+
+    if not plans:
+        print("無可自動套用的檔案；請先設定券商預設帳戶或手動確認 Profile。")
+        print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
+        return 1, False
+
+    # CR-03：混合券商 + 無範圍全域 --account → 寫入前拒絕
+    assert_account_cli_safe_for_batch(
+        batch_brokers=candidate_brokers,
+        cli_broker=args.broker,
+        cli_account=args.account,
+    )
+
+    resolved_plans: list[dict[str, str]] = []
+    for plan in plans:
+        account = resolve_account_for_broker(
+            plan["broker"],
+            settings,
+            cli_broker=args.broker,
+            cli_account=args.account,
+        )
+        if not account:
+            skipped.append(
+                {
+                    "file": plan["file"],
+                    "reason": "missing_account",
+                    "broker": plan["broker"],
+                }
+            )
+            continue
+        plan["account"] = str(account)
+        resolved_plans.append(plan)
+    plans = resolved_plans
+
+    if not plans:
+        print("無可自動套用的檔案；請先設定券商預設帳戶或手動確認 Profile。")
+        print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
+        return 1, False
+
+    preview_rows = []
+    for plan in plans:
+        p = preview_import(Path(plan["file"]), plan["profile"])
+        guard = estimate_standard_trade_guard_conflicts(
+            Path(plan["file"]),
+            broker=plan["broker"],
+            account=plan["account"],
+            profile_id=plan["profile"],
+        )
+        preview_rows.append(
+            {
+                "file": plan["file"],
+                "profile": plan["profile"],
+                "broker": plan["broker"],
+                "account": plan["account"],
+                "trade_count": p.trade_count,
+                "buy_count": p.buy_count,
+                "sell_count": p.sell_count,
+                "reference_count": p.reference_count,
+                "excluded_count": p.excluded_count,
+                "error_count": p.error_count,
+                "finance_totals": p.finance_totals,
+                "trade_type_counts": p.trade_type_counts,
+                "file_sha256": p.file_sha256,
+                "guard_broker_mismatch": int(guard.get("broker_mismatch") or 0),
+                "guard_account_mismatch": int(guard.get("account_mismatch") or 0),
+            }
+        )
+    human = bool(getattr(args, "human_summary", False))
+    if human:
+        print()
+        print("—— 預覽摘要 ——")
+        print()
+        for row in preview_rows:
+            print(
+                format_preview_summary_block(
+                    {**row, "file_name": Path(row["file"]).name}
+                )
+            )
+            print()
+        print(
+            f"合計：已選 {format_display_number(len(preview_rows))} 檔｜"
+            f"初步解析交易 {format_display_number(sum(int(r['trade_count']) for r in preview_rows))}｜"
+            f"錯誤 {format_display_number(sum(int(r['error_count']) for r in preview_rows))}｜"
+            f"待人工／跳過 {format_display_number(len(skipped))}"
+        )
+        print("（初步解析 ≠ 保證可入帳；最終以 Apply 實際入帳為準）")
+        print()
+        print(
+            "提醒：不同檔案可能含重疊交易；目前僅檔案層去重"
+            "（跨檔去重 VP-TR-009 尚未完成）。部分成功檔請勿整份重匯。"
+        )
+        print()
+    else:
+        # JSON 契約：不含顯示專用欄位
+        json_rows = [
+            {k: v for k, v in row.items() if not str(k).startswith("guard_")}
+            for row in preview_rows
+        ]
+        print(json.dumps({"preview": json_rows, "skipped": skipped}, ensure_ascii=False, indent=2))
+        print(
+            "提醒：不同檔案／Profile 可能含重疊交易；本輪僅檔案層去重"
+            "（VP-TR-009 PENDING）。部分成功檔勿整份重匯。"
+        )
+    if not args.yes and not ask_strict_yn("是否確認匯入？(y/n)："):
+        print("已取消，未寫入資料庫，未移動檔案。")
+        return evaluate_batch_exit_code(cancelled=True, applied=[], skipped=[]), True
+
+    # Preview 後再確認路徑／隔離條件
+    assert_isolated_db_path(db_path)
+    if not db_path.exists():
+        init_db(db_path)
+
+    applied: list[dict[str, Any]] = []
+    session = _session(db_path)
+    try:
+        for plan in plans:
+            source_path = Path(plan["file"])
+            # 再次 Preview 核對來源未變
+            recheck = preview_import(source_path, plan["profile"])
+            prior = next(r for r in preview_rows if r["file"] == plan["file"])
+            if recheck.file_sha256 != prior["file_sha256"]:
+                applied.append(
+                    {
+                        "file": str(source_path),
+                        "profile": plan["profile"],
+                        "broker": plan["broker"],
+                        "account": plan["account"],
+                        "batch_id": None,
+                        "already_imported": False,
+                        "trade_count": 0,
+                        "excluded_count": 0,
+                        "error_count": 1,
+                        "bucket": None,
+                        "moved_to": None,
+                        "move_error": "source_changed_after_preview",
+                        "message": "來源檔在 Preview 後變更，已跳過寫入",
+                    }
+                )
+                continue
+
+            result = apply_import(
+                session,
+                source_path,
+                plan["broker"],
+                plan["account"],
+                plan["profile"],
+            )
+            session.commit()
+            if result.already_imported:
+                bucket = classify_existing_batch(session, result.batch_id)
+            else:
+                bucket = (
+                    "imported"
+                    if result.trade_count > 0 and result.error_count == 0
+                    else "review"
+                    if result.trade_count > 0
+                    else "failed"
+                    if result.error_count > 0
+                    else "review"
+                )
+            archive_path = get_batch_archive_path(session, result.batch_id)
+            moved_to = None
+            move_error = None
+            move_status = None
+            if not archive_cfg.auto_move_success:
+                # CR-04：使用者刻意關閉自動歸檔 ≠ 失敗
+                move_status = MOVE_SKIPPED_BY_SETTING
+                move_error = None
+            elif archive_path is None or not verify_archive_file(source_path, archive_path):
+                move_error = "archive_not_verified"
+            else:
+                try:
+                    moved = move_source_file_to_bucket(
+                        input_root=input_dir,
+                        source_file=source_path,
+                        bucket=bucket,
+                        broker_name=plan["broker"],
+                        trade_date=datetime.now().date().isoformat(),
+                        config=archive_cfg,
+                    )
+                    moved_to = str(moved)
+                    move_status = "moved"
+                except Exception as exc:  # noqa: BLE001
+                    move_error = f"move_failed:{exc}"
+            applied.append(
+                {
+                    "file": str(source_path),
+                    "profile": plan["profile"],
+                    "broker": plan["broker"],
+                    "account": plan["account"],
+                    "batch_id": result.batch_id,
+                    "already_imported": result.already_imported,
+                    "trade_count": result.trade_count,
+                    "excluded_count": result.excluded_count,
+                    "reference_count": result.reference_count,
+                    "error_count": result.error_count,
+                    "bucket": bucket,
+                    "moved_to": moved_to,
+                    "move_status": move_status,
+                    "move_error": move_error,
+                    "message": result.message,
+                    "trace_hint": (
+                        f'uv run python -m backend.cli --db "{db_path}" '
+                        f"import trace --batch-id {result.batch_id}"
+                    ),
+                }
+            )
+        if human:
+            print()
+            print("—— 匯入結果 ——")
+            print()
+            for row in applied:
+                print(format_apply_result_block(row))
+                print()
+            ok = sum(1 for r in applied if int(r.get("error_count") or 0) == 0 and not r.get("move_error"))
+            bad = len(applied) - ok
+            print(
+                "整體摘要："
+                f"成功／無錯誤 {format_display_number(ok)} 檔｜"
+                f"含錯誤或歸檔異常 {format_display_number(bad)} 檔｜"
+                f"實際入帳合計 {format_display_number(sum(int(r.get('trade_count') or 0) for r in applied))} 筆｜"
+                f"錯誤合計 {format_display_number(sum(int(r.get('error_count') or 0) for r in applied))} 筆｜"
+                f"跳過 {format_display_number(len(skipped))} 檔"
+            )
+            print()
+            print("（進階 JSON 已略；非互動 CLI 仍輸出完整 JSON）")
+            print()
+        else:
+            print(json.dumps({"applied": applied, "skipped": skipped}, ensure_ascii=False, indent=2))
+        return (
+            evaluate_batch_exit_code(cancelled=False, applied=applied, skipped=skipped),
+            False,
+        )
+    finally:
+        session.close()
+
+
+def _prompt(text: str, default: str = "") -> str:
+    suffix = f"［預設 {default}］" if default else ""
+    value = input(f"{text}{suffix}：").strip()
+    return value or default
+
+
+def _open_folder(path: Path) -> None:
+    folder = path if path.is_dir() else path.parent
+    try:
+        os.startfile(str(folder))  # type: ignore[attr-defined]
+    except OSError as exc:
+        print(f"無法開啟資料夾（匯出本身已成功）：{exc}")
+
+
+def _menu_pick_export_destination(settings, *, default_stem: str) -> Path | None:
+    out_dir = Path(settings.output_dir).expanduser().resolve()
+    print()
+    print(f"輸出資料夾：{shorten_display_path(out_dir, project_root=PROJECT_ROOT)}")
+    print("請輸入檔名（直接按 Enter 使用自動檔名）。")
+    print("若要指定其他允許位置，請輸入完整路徑。輸入 0 返回上一層。")
+    print()
+    raw = input("> ").strip()
+    if raw == "0":
+        return None
+    try:
+        dest = resolve_export_output_path(
+            raw,
+            output_dir=out_dir,
+            default_stem=default_stem,
+            approved_roots=[out_dir, PROJECT_ROOT / "output"],
+        )
+    except TradingReportError as exc:
+        print(f"路徑錯誤：{exc}")
+        return None
+    if dest.exists():
+        if ask_strict_yn(f"檔案已存在：{dest.name}，是否覆寫？(y/n)："):
+            return dest
+        dest = ensure_unique_export_path(dest)
+        print(f"改用不衝突檔名：{dest.name}")
+    return dest
+
+
+def _run_workflow_menu(db_path: Path) -> int:
+    settings = load_workflow_settings()
+    while True:
+        settings = load_workflow_settings()
+        clear_terminal_if_tty()
+        print("=== 交易報表主選單 ===")
+        print()
+        print("模式：隔離測試模式（禁止正式 DB）")
+        print(f"資料庫：{shorten_display_path(db_path, project_root=PROJECT_ROOT)}")
+        print(f"來源：{shorten_display_path(Path(settings.input_dir), project_root=PROJECT_ROOT)}")
+        print(f"輸出：{shorten_display_path(Path(settings.output_dir), project_root=PROJECT_ROOT)}")
+        print("（完整路徑請選「7. 顯示完整路徑」）")
+        print()
+        print("1. 批次匯入交易資料")
+        print("2. 單一檔案預覽（不入帳）")
+        print("3. 匯出交易資料")
+        print("4. 產生空白標準交易模板")
+        print("5. 查詢匯入來源追溯")
+        print("6. 設定預設值")
+        print("7. 顯示完整路徑")
+        print("0. 離開程式")
+        print()
+        choice = input("請輸入選項：").strip()
+        if choice == "0":
+            print("已離開。")
+            return 0
+        if choice == "7":
+            print()
+            print(f"DB：{db_path.resolve()}")
+            print(f"來源：{Path(settings.input_dir).resolve()}")
+            print(f"輸出：{Path(settings.output_dir).resolve()}")
+            print()
+            input("按 Enter 返回主選單…")
+            continue
+        if choice == "1":
+            _menu_batch_import(db_path, settings)
+            continue
+        if choice == "2":
+            _menu_single_preview(settings)
+            continue
+        if choice == "3":
+            _menu_export_trades(db_path, settings)
+            continue
+        if choice == "4":
+            _menu_export_template(settings)
+            continue
+        if choice == "5":
+            _menu_trace(db_path)
+            continue
+        if choice == "6":
+            _menu_settings(settings)
+            continue
+        print("輸入無效。請輸入 0～7 的選項編號。")
+
+
+def _menu_batch_import(db_path: Path, settings) -> None:
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        return
+    default_input = Path(settings.input_dir).expanduser().resolve()
+    while True:
+        print()
+        print("選擇待匯入來源")
+        print()
+        print("1. 預設待匯入資料夾（排除 TEST_ONLY 子目錄）")
+        print(f"   {shorten_display_path(default_input, project_root=PROJECT_ROOT)}")
+        test_only = default_input / "TEST_ONLY"
+        print("2. 明確選擇 TEST_ONLY 測試資料夾（僅隔離測試）")
+        print(f"   {shorten_display_path(test_only, project_root=PROJECT_ROOT)}")
+        print("3. 手動輸入其他資料夾路徑")
+        print("0. 返回上一層")
+        print()
+        pick = input("請輸入選項：").strip()
+        if pick == "0":
+            return
+        if pick == "1":
+            input_dir = default_input
+        elif pick == "2":
+            if not test_only.is_dir():
+                print("TEST_ONLY 資料夾不存在。")
+                continue
+            input_dir = test_only.resolve()
+        elif pick == "3":
+            raw_dir = _prompt("來源資料夾（輸入 0 返回本層）", str(default_input))
+            if raw_dir == "0":
+                continue
+            input_dir = Path(raw_dir).expanduser().resolve()
+        else:
+            print("輸入無效。請輸入 0～3。")
+            continue
+
+        rows = _scan_rows(input_dir, recursive=False)
+        if not rows:
+            print()
+            print("沒有可掃描的待匯入檔案。")
+            print()
+            continue
+        auto = {
+            i for i, r in enumerate(rows) if r["selected_profile"] and r["resolved_account"]
+        }
+        selected = set(auto)
+        while True:
+            print()
+            print(f"待匯入檔案（已選 {len(selected)}／{len(rows)}）")
+            print()
+            for i, row in enumerate(rows):
+                mark = "*" if i in selected else " "
+                print(f" {mark} [{i + 1}] {row['file_name']}")
+                print(
+                    f"      券商／帳戶：{row['suggested_broker'] or '—'}／"
+                    f"{row['resolved_account'] or '—'}"
+                )
+                print(
+                    f"      格式：{row['selected_profile'] or '需人工'}｜"
+                    f"{label_detect_reason(row['reason'])}"
+                )
+            print()
+            print("操作：數字切換｜1,3,5 多選｜a 全選｜n 全不選｜Enter 預覽｜0 返回上一層")
+            print()
+            cmd = input("> ")
+            try:
+                selected, action = apply_file_selection_command(
+                    cmd, selected, total=len(rows), auto_indices=auto
+                )
+            except ValueError as exc:
+                print(str(exc))
+                continue
+            if action == "back":
+                break  # 回到「選擇來源」層，保留不跳主選單
+            if action != "continue":
+                continue
+            if not selected:
+                print("尚未選擇檔案。")
+                continue
+            names = [rows[i]["file_name"] for i in sorted(selected)]
+            ns = argparse.Namespace(
+                workflow_command="apply-batch",
+                input_dir=str(input_dir),
+                broker=None,
+                account=None,
+                yes=False,
+                recursive=False,
+                files=",".join(names),
+                human_summary=True,
+            )
+            code, cancelled = _workflow_apply_batch(ns, db_path)
+            if cancelled:
+                print()
+                print("已返回檔案選取（選取狀態已保留，可修改後重新預覽）。")
+                continue
+            print()
+            print(f"批次結束（exit={code}）")
+            print()
+            return
+
+
+def _menu_single_preview(settings) -> None:
+    input_root = Path(settings.input_dir).expanduser().resolve()
+    while True:
+        print()
+        print("單一檔案預覽（唯讀，不入帳、不移動）")
+        print()
+        print("1. 從待匯入資料夾選擇")
+        print("2. 從已匯入資料夾選擇")
+        print("3. 從 review 資料夾選擇")
+        print("4. 從 failed 資料夾選擇")
+        print("5. 手動指定外部檔案")
+        print("0. 返回上一層")
+        print()
+        sub = input("請輸入選項：").strip()
+        if sub == "0":
+            return
+        folder_map = {
+            "1": input_root,
+            "2": input_root / "imported",
+            "3": input_root / "review",
+            "4": input_root / "failed",
+        }
+        if sub in folder_map:
+            folder = folder_map[sub]
+            files = scan_input_files(folder, recursive=True) if sub != "1" else scan_input_files(folder)
+            if not files:
+                print("此資料夾沒有可預覽檔案。")
+                continue
+            print()
+            for i, f in enumerate(files, start=1):
+                print(f" [{i}] {f.name}")
+            print()
+            print("輸入編號預覽；0 返回上一層")
+            print()
+            pick = input("> ").strip()
+            if pick == "0":
+                continue
+            if not pick.isdigit() or not (1 <= int(pick) <= len(files)):
+                print("輸入無效。請輸入清單中的編號，或 0 返回。")
+                continue
+            file_path = files[int(pick) - 1]
+        elif sub == "5":
+            raw = input("完整檔案路徑（0 返回上一層）：").strip()
+            if raw == "0" or raw == "":
+                continue
+            file_path = Path(raw).expanduser()
+            if not file_path.is_file():
+                print("檔案不存在或不可讀，已中止預覽。")
+                continue
+            file_path = file_path.resolve()
+        else:
+            print("輸入無效。請輸入 0～5。")
+            continue
+        try:
+            det = detect_profile_candidates(file_path)
+        except Exception as exc:  # noqa: BLE001
+            print(f"無法辨識檔案：{exc}")
+            continue
+        profile = det.selected_profile
+        if profile is None:
+            if not det.profile_candidates:
+                print(f"無法辨識報表格式（{det.reason}）。")
+                continue
+            print()
+            print("格式有歧義，請選擇：")
+            print()
+            for i, pid in enumerate(det.profile_candidates, start=1):
+                print(f" [{i}] {pid}")
+            print("0. 返回上一層")
+            print()
+            p = input("> ").strip()
+            if p == "0" or not p.isdigit() or not (1 <= int(p) <= len(det.profile_candidates)):
+                continue
+            profile = det.profile_candidates[int(p) - 1]
+        preview = preview_import(file_path, profile)
+        print()
+        print(
+            format_preview_summary_block(
+                {
+                    "file_name": file_path.name,
+                    "broker": det.suggested_broker,
+                    "account": "—",
+                    "profile": profile,
+                    "trade_count": preview.trade_count,
+                    "buy_count": preview.buy_count,
+                    "sell_count": preview.sell_count,
+                    "reference_count": preview.reference_count,
+                    "excluded_count": preview.excluded_count,
+                    "error_count": preview.error_count,
+                    "finance_totals": preview.finance_totals,
+                    "trade_type_counts": preview.trade_type_counts,
+                }
+            )
+        )
+        print()
+        if ask_strict_yn("是否顯示進階 JSON？(y/n)："):
+            print(json.dumps(preview_to_dict(preview), ensure_ascii=False, indent=2))
+            print()
+
+
+def _menu_export_trades(db_path: Path, settings) -> None:
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        return
+    broker = None
+    account = None
+    while True:
+        print()
+        print("匯出範圍")
+        print()
+        print("1. 匯出全部交易")
+        print("2. 指定券商")
+        print("3. 指定帳戶")
+        print("0. 返回上一層")
+        print()
+        c = input("請輸入選項：").strip()
+        if c == "0":
+            return
+        session = _session(db_path)
+        try:
+            from backend.db.models import Account, Broker
+
+            brokers = list(session.scalars(select(Broker).order_by(Broker.name)).all())
+            accounts = list(
+                session.scalars(
+                    select(Account).join(Broker).order_by(Broker.name, Account.account_label)
+                ).all()
+            )
+            if c == "1":
+                broker = None
+                account = None
+                break
+            if c == "2":
+                if not brokers:
+                    print("目前沒有可選券商。")
+                    continue
+                print()
+                for i, b in enumerate(brokers, start=1):
+                    print(f" [{i}] {b.name}")
+                print("0. 返回上一層")
+                print()
+                p = input("> ").strip()
+                if p == "0" or not p.isdigit() or not (1 <= int(p) <= len(brokers)):
+                    continue
+                broker = brokers[int(p) - 1].name
+                account = None
+                break
+            if c == "3":
+                if not accounts:
+                    print("目前沒有可選帳戶。")
+                    continue
+                print()
+                for i, a in enumerate(accounts, start=1):
+                    print(f" [{i}] {a.broker.name}／{a.account_label}")
+                print("0. 返回上一層")
+                print()
+                p = input("> ").strip()
+                if p == "0" or not p.isdigit() or not (1 <= int(p) <= len(accounts)):
+                    continue
+                account = accounts[int(p) - 1].account_label
+                broker = accounts[int(p) - 1].broker.name
+                break
+            print("輸入無效。請輸入 0～3。")
+            continue
+        finally:
+            session.close()
+
+    dest = _menu_pick_export_destination(settings, default_stem="trades_export")
+    if dest is None:
+        return
+    session = _session(db_path)
+    try:
+        n = export_standard_trades_csv(
+            session,
+            dest,
+            broker_name=broker,
+            account_label=account,
+        )
+        if n == 0:
+            print()
+            print("目前沒有符合匯出條件的交易資料。")
+            print("若需要空白表頭模板，請返回主選單選擇「產生空白標準交易模板」。")
+            print()
+            if not ask_strict_yn("仍要寫出僅含表頭的 CSV？(y/n)："):
+                return
+            export_standard_trade_template_csv(dest)
+            n = 0
+        print()
+        print("—— 匯出結果 ——")
+        print()
+        print(f"匯出範圍：券商={broker or '全部'}；帳戶={account or '全部'}")
+        print(f"匯出筆數：{format_display_number(n)}")
+        print(f"檔名：{dest.name}")
+        print(f"完整路徑：{dest.resolve()}")
+        print()
+        if ask_strict_yn("是否開啟檔案所在資料夾？(y/n)："):
+            _open_folder(dest)
+    finally:
+        session.close()
+
+
+def _menu_export_template(settings) -> None:
+    dest = _menu_pick_export_destination(settings, default_stem="standard_template")
+    if dest is None:
+        return
+    export_standard_trade_template_csv(dest)
+    print()
+    print("—— 匯出結果 ——")
+    print()
+    print("匯出範圍：空白標準交易模板（僅表頭）")
+    print("匯出筆數：0")
+    print(f"檔名：{dest.name}")
+    print(f"完整路徑：{dest.resolve()}")
+    print()
+    if ask_strict_yn("是否開啟檔案所在資料夾？(y/n)："):
+        _open_folder(dest)
+
+
+def _menu_trace(db_path: Path) -> None:
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        return
+    session = _session(db_path)
+    try:
+        batches = list_import_batch_summaries(session)
+        if not batches:
+            print("目前沒有可查詢的匯入紀錄。")
+            return
+        while True:
+            print()
+            print("歷史匯入紀錄")
+            print("（時間已轉本機時區顯示；DB 仍存 UTC）")
+            print()
+            for i, b in enumerate(batches, start=1):
+                print(f" [{i}] {b['filename']}")
+                print(f"     時間：{format_history_timestamp(b['imported_at_utc'])}")
+                print(
+                    f"     券商／帳戶：{b['broker']}／{b['account']}｜"
+                    f"入帳 {format_display_number(b['trade_count'])}｜"
+                    f"錯誤 {format_display_number(b['error_count'])}｜"
+                    f"{b['result']}"
+                )
+                print()
+            print("輸入編號查詢明細；m 手動輸入批次識別碼；0 返回上一層")
+            print()
+            pick = input("> ").strip()
+            if pick == "0":
+                return
+            if pick.lower() == "m":
+                batch_id = input("批次識別碼（0 返回上一層）：").strip()
+                if batch_id == "0" or not batch_id:
+                    continue
+            elif pick.isdigit() and 1 <= int(pick) <= len(batches):
+                batch_id = batches[int(pick) - 1]["batch_id"]
+            else:
+                print("輸入無效。請輸入清單編號、m 或 0。")
+                continue
+            rows = list_row_provenance(session, batch_id)
+            print()
+            print(f"來源追溯：共 {format_display_number(len(rows))} 列（顯示前 20）")
+            print()
+            for row in rows[:20]:
+                print(
+                    f"  列 {row['row_index']}｜狀態 {row['parse_status']}｜"
+                    f"原因 {row.get('status_reason') or row.get('error_code') or '—'}｜"
+                    f"代號 {row.get('symbol') or '—'}"
+                )
+            print()
+    finally:
+        session.close()
+
+
+def _menu_settings(settings) -> None:
+    while True:
+        print()
+        print("預設值設定")
+        print()
+        print("1. 來源資料夾")
+        print("2. 輸出資料夾")
+        print("3. 各券商預設帳戶")
+        print("4. 自動歸檔設定")
+        print("5. 依券商分類")
+        print("6. 依年月分類")
+        print("7. 查看目前全部設定")
+        print("0. 返回上一層")
+        print()
+        c = input("請輸入選項：").strip()
+        if c == "0":
+            return
+        if c == "1":
+            settings.input_dir = _prompt("來源資料夾", settings.input_dir)
+        elif c == "2":
+            settings.output_dir = _prompt("輸出資料夾", settings.output_dir)
+        elif c == "3":
+            for broker in ("群益", "玉山", "富邦", "永豐", "人工"):
+                current = settings.default_accounts.get(broker, "")
+                value = _prompt(f"{broker} 預設帳戶", current)
+                if value:
+                    settings.default_accounts[broker] = value
+        elif c == "4":
+            on = ask_strict_yn("成功匯入後自動移動來源檔？(y/n)：")
+            settings.archive = ImportArchiveConfig(
+                auto_move_success=on,
+                classify_by_broker=settings.archive.classify_by_broker,
+                classify_by_year_month=settings.archive.classify_by_year_month,
+                route_partial_to_review=True,
+                route_all_error_to_failed=True,
+            )
+        elif c == "5":
+            on = ask_strict_yn("依券商分類歸檔？(y/n)：")
+            settings.archive = ImportArchiveConfig(
+                auto_move_success=settings.archive.auto_move_success,
+                classify_by_broker=on,
+                classify_by_year_month=settings.archive.classify_by_year_month,
+                route_partial_to_review=True,
+                route_all_error_to_failed=True,
+            )
+        elif c == "6":
+            on = ask_strict_yn("依匯入年月分類歸檔？(y/n)：")
+            settings.archive = ImportArchiveConfig(
+                auto_move_success=settings.archive.auto_move_success,
+                classify_by_broker=settings.archive.classify_by_broker,
+                classify_by_year_month=on,
+                route_partial_to_review=True,
+                route_all_error_to_failed=True,
+            )
+        elif c == "7":
+            print(json.dumps({
+                "input_dir": settings.input_dir,
+                "output_dir": settings.output_dir,
+                "default_accounts": settings.default_accounts,
+                "archive": {
+                    "auto_move_success": settings.archive.auto_move_success,
+                    "classify_by_broker": settings.archive.classify_by_broker,
+                    "classify_by_year_month": settings.archive.classify_by_year_month,
+                },
+            }, ensure_ascii=False, indent=2))
+            continue
+        else:
+            print("輸入無效。請輸入 0～7。")
+            continue
+        path = save_workflow_settings(settings)
+        print(f"已儲存私人設定：{shorten_display_path(path, project_root=PROJECT_ROOT)}")
 
 
 if __name__ == "__main__":

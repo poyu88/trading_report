@@ -85,6 +85,35 @@ uv run python -m backend.cli audit --account "main" --db data/trading.db
 uv run python -m backend.cli db backup --output-dir data/backups --db data/trading.db
 ```
 
+### 3.1 B1-A 批次操作（互動選單／掃描／批次套用）
+
+```powershell
+# 單一啟動：互動主選單（預設來源 input、輸出 output；需隔離 DB）
+# 確認僅接受 y/Y/n/N；選檔為單一數字或逗號多選（例 1,3,5；不支援空白分隔）；
+# 選單以 0 返回；檔名匯出自動落到設定之 output/（不寫入 Repo 根目錄）
+uv run python -m backend.cli --db "data\uat\b1a\trading.db" workflow menu
+
+# 掃描 input 根目錄（預設不遞迴；排除 imported/review/failed/TEST_ONLY）
+uv run python -m backend.cli workflow scan --input-dir input --json
+
+# 批次 Preview → 輸入 y/Y 確認（或 n/N 取消；非互動可用 --yes）→ Apply → 歸檔
+# 逐檔依 Profile 建議券商；帳戶優先讀私人預設（data/user_workflow_settings.json，勿提交）
+$env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
+$env:TRADING_WORKFLOW_SETTINGS_PATH = "data\uat\b1a\user_workflow_settings.json"
+uv run python -m backend.cli --db "data\uat\b1a\trading.db" workflow apply-batch --input-dir "data\uat\b1a\input"
+```
+
+操作重點：
+
+- 每個檔案獨立 Profile／建議券商／目標帳戶；**不得**把單一全域券商硬套到不同券商報表。
+- `--broker` + `--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account`。
+- 沒有可信預設帳戶時會跳過並要求人工確認（選單可設定各券商預設帳戶）。
+- `apply-batch` 一律先 Preview；確認後才寫入。來源在 Preview 後變更會跳過該檔。
+- 拒絕以正式 `data/trading.db` 作為批次寫入目標。
+- `auto_move_success=false` 時標記 `SKIPPED_BY_SETTING`（成功退出、原檔保留）；真正歸檔失敗或 ERROR／跳過時 Exit ≠ 0。
+- 成功→`input/imported/<券商>/`；部分成功→`review`；全錯→`failed`。預設**不**依年月分子目錄。
+- Source Archive（稽核）與 imported/review/failed（操作分類）分開。
+
 ### 3.2 標準交易 CSV 匯出／模板／重新匯入（`standard_trade_csv_v1`）
 
 ```powershell
