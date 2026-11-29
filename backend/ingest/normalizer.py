@@ -35,6 +35,8 @@ class NormalizedCandidate:
 
 
 _SYMBOL_NAME_RE = re.compile(r"^\s*([A-Za-z0-9]+)\s+(.+?)\s*$")
+# 富邦等：名稱(代號)，例如「精誠(6214)」
+_NAME_PAREN_SYMBOL_RE = re.compile(r"^\s*(.+?)\s*\(([A-Za-z0-9]+)\)\s*$")
 
 
 def parse_decimal(text: str, field_name: str) -> Decimal:
@@ -65,10 +67,14 @@ def parse_trade_date(text: str, formats: list[str]) -> date:
 
 
 def split_symbol_and_name(text: str) -> tuple[str, str | None]:
+    """拆解商品欄：``代號 名稱``（群益）或 ``名稱(代號)``（富邦）。"""
     raw = text.strip()
     match = _SYMBOL_NAME_RE.match(raw)
     if match:
         return match.group(1), match.group(2)
+    paren = _NAME_PAREN_SYMBOL_RE.match(raw)
+    if paren:
+        return paren.group(2), paren.group(1)
     # 只有代號
     if re.fullmatch(r"[A-Za-z0-9]+", raw):
         return raw, None
@@ -121,6 +127,37 @@ def normalize_mapped_row(
             exclude_reason=exclude_reason,
         )
 
+    side_raw_early = mapped.get("side_raw", "").strip()
+    trade_date_early = mapped.get("trade_date", "").strip()
+    # 副表頭／空列：無成交日且無交易類別，且無交易特徵 → 排除。
+    # 若仍有商品／股數／價金／單價等特徵 → 不得靜默排除，交後續 ERROR／驗證。
+    if not side_raw_early and not trade_date_early:
+        trade_signal = (
+            (mapped.get("symbol_and_name") or mapped.get("symbol") or "").strip()
+            or (mapped.get("quantity") or "").strip()
+            or (mapped.get("gross_amount") or "").strip()
+            or (mapped.get("unit_price") or "").strip()
+        )
+        if not trade_signal:
+            return NormalizedCandidate(
+                symbol="",
+                name=None,
+                trade_date=date.min,
+                side="",
+                trade_type="CASH",
+                currency="",
+                quantity=0,
+                unit_price=Decimal(0),
+                gross_amount=Decimal(0),
+                commission=Decimal(0),
+                tax=Decimal(0),
+                interest=Decimal(0),
+                net_settlement=None,
+                raw=dict(original_cells),
+                excluded=True,
+                exclude_reason="排除列：無成交日與交易類別",
+            )
+
     try:
         symbol_src = mapped.get("symbol_and_name") or mapped.get("symbol") or ""
         if "symbol_and_name" in mapped:
@@ -131,7 +168,7 @@ def normalize_mapped_row(
             if not symbol:
                 raise ValidationError("缺少股票代號")
 
-        side_raw = mapped.get("side_raw", "").strip()
+        side_raw = side_raw_early
         unsupported_code = profile.unsupported_sides.get(side_raw)
         if unsupported_code:
             return NormalizedCandidate(
