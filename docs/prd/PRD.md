@@ -151,7 +151,7 @@
 - 預設有阻擋性例外不產生「已核對完成」正式版；可用 `--allow-partial` 產生標示 `DRAFT` 的明細報表及完整例外報告。
 
 ### FR-09：本機 CLI（P0）與可選介面（P1）
-- `db init`、`import preview`、`import apply`、`match fifo`、`report detail`、`audit`、`db backup`、`export trades`、`export template` 等 CLI 子命令。
+- `db init`、`import preview`、`import apply`、`match fifo`、`report detail`、`report annual`（FR-12）、`audit`、`db backup`、`export trades`、`export template`、`workflow` 等 CLI 子命令。
 - CLI 可指定券商、帳戶、mapping profile、資料庫路徑、來源檔、日期區間、輸出資料夾、dry-run。
 - 第二階段可使用免費本機 Streamlit 介面；**V1 無需 FastAPI、React、Docker、PostgreSQL 或遠端服務**。
 
@@ -173,6 +173,28 @@
 - 使用者關閉自動歸檔為設定跳過（非失敗）；真正歸檔失敗或任一檔 ERROR／跳過時 Exit Code ≠ 0；已提交交易不回滾。
 - 拒絕以正式 `data/trading.db` 作為批次寫入目標；私人預設設定不得提交 Git。
 - 不修改全域去重契約；VP-TR-009 維持 PENDING；不新增 GUI／Migration。
+
+### FR-12：年度 FIFO 交易明細報表（P0；分階段）
+
+產品流程：**交易匯入 → FIFO 配對 → 配對結果入庫 → 年度資料查詢與投影 → Excel 報表**。FIFO 配對與報表匯出為**獨立產品責任**；報表**不得**執行或靜默觸發 FIFO（含唯讀重算、失敗後自動重算）。
+
+**Stage 1（報表引擎＋非互動 CLI；本契約凍結範圍）**
+
+- 重用已歸檔且**有效**的 `AllocationRun`／`FifoAllocation`／`TradeRow`／`OpeningLotRow`／`ReconciliationIssueRow` 與既有未售重建、`project_detail_rows`、`report_finance`、`DETAIL_FIELDS`／`write_detail_xlsx`。
+- **固定年度截止日**：歷史年度預設該年最後一天；目前年度預設今天；允許指定同年度較早截止日；**禁止**未來日期或未來年度。
+- 各選定帳戶：取**最新** run → 檢查演算法版本、狀態、`input_fingerprint` 與完整性 → 依 SELL 日過濾截止日內 allocation → 僅納截止日前已存在之 BUY／opening 重建未售 → 既有投影／財務 → **最後**依 BUY 日過濾歸屬年度 → 明細＋摘要 → XLSX。
+- **禁止**先按買入年篩選再配對；**禁止**以全歷史 DetailRow 年過濾取代截止日投影；不跨帳戶配對。
+- 部分結清：截止日內已配對片段計損益；未結清保留成本、損益／賣出欄／報酬率**真正留白**（不得以 0、0%、字串或錯誤值代替）。
+- 已結清／未結清依**實際配對狀態**區分，不得僅以 `profit is None` 判斷。
+- 支援單一帳戶、指定券商、全部帳戶；合併報表須有帳戶追溯資訊，**不**改 A～W 23 欄。
+- 年度摘要：同一 XLSX **獨立工作表**；明細 sheet **無**底部合計。多幣別分別計算、不得無匯率直加。
+- 不強制每次附 FIFO trace／audit／conservation 全套；須保留配對來源、截止日與完整性必要資訊。
+- **零 DB 寫入**（含 trades、allocations、runs、issues、`ReportRun`）。預設拒絕不完整或適用 blocking；**不**新增年報 DRAFT／`--allow-partial`（既有 `report detail` 契約不變）。
+- 缺失／過期／不完整／版本不符：明確拒絕並提示建議配對更新；**不得**回退較舊 run、不得自動 `match fifo`。
+- **不**改 schema／Migration；**不**新增 `LotRemaining` 或年度快照表；**不**改 FIFO 演算法或費用落點公式。
+- Stage 1 **不**改 `workflow menu`、`report detail`、匯入流程。
+
+**Stage 2（另案授權）**：於既有 `workflow menu` 整合 FIFO 配對更新與年度報表入口；沿用 B1-A UX；不另建主選單；CLI 層不實作 FIFO／財務／年度投影。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
@@ -251,7 +273,8 @@
 - **P0 / Milestone 1 — 資料層**：原始檔格式偵測、券商 mapping profile、正規化、SQLite schema、去重及驗證。
 - **P0 / Milestone 2 — 配對層**：Opening lots 政策、FIFO 演算法、費用一次性落點、完整稽核與例外管理。
 - **P0 / Milestone 3 — 報表層**：按舊紀錄表 23 欄產生**純明細 XLSX**，型別驗證、無總計列、CLI 與完整測試。
-- **P1 — 統計層與介面**：獨立統計報表、Streamlit 本機介面、更多券商 profile。
+- **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。
+- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12 年度明細≠P1 統計報表。**
 
 ## 11. 未確認的業務決策（Agent 不得自行假定）
 
@@ -261,6 +284,7 @@
 4. `實際報酬率`、`大盤連動性` 原先的明確算法？**預設留空，不臆測。**
 5. 其他交易類型、股數單位（股／張）、手續費折抵、特殊稅費？**已定案：自動處理明確可辨識的現股（CASH）與現沖（DAY_TRADE）；融資／融券／配股等其餘類型列例外，不自行擴張。**
 6. 如同一檔不同匯入檔重複包含實際相同成交，需依來源交易 ID 或人工核准建立合併關係。
+7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；年報無 DRAFT；完全零 DB 寫入。細節以 SPEC 為準。
 
 ## 12. V1 不做的事
 

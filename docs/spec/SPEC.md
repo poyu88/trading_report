@@ -625,6 +625,57 @@ class DetailRow:
 - P1 才加入 `report stats`，讀取 `trades / allocations` 並輸出另一個 Excel `交易統計_時間.xlsx`（尚未實作）。
 - 統計維度：期間、帳戶、券商、股票代號與幣別。已實現損益、未實現持股數與費用應清楚定義；不能拿各個分段報表列的金額做隱含加總來代替正式的交易稽核。
 - 不跨幣別無匯率加總；統計報表可以有合計列，**但明細報表嚴格沒有**。
+- **FR-12 年度 FIFO 交易明細**（§9.1）屬 P0 明細系譜：依**已歸檔**配對做截止日投影後再依買入年過濾；**不是** P1 `report stats`，亦**不得**改寫 §8 明細無底部合計契約。
+
+### 9.1 年度 FIFO 交易明細報表（FR-12；契約凍結）
+
+產品責任分離：`match fifo` 負責寫入版本化配對；`report annual` 只做**查詢與投影匯出**。報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`（含唯讀重算或失敗後自動重算）。
+
+#### 9.1.1 截止日與歸屬
+
+| 規則 | 契約 |
+|---|---|
+| 截止日政策 | **固定 as-of**（非「回填最新結清進買入年」） |
+| 歷史年度預設 | 該年最後一天（`YYYY-12-31`） |
+| 目前年度預設 | **今天**（執行日） |
+| 允許 | 指定**同年度**且 ≤ 預設截止日的較早 `as_of` |
+| 禁止 | 未來日期；報表年度為未來年；`as_of` 落在報表年度之外 |
+| 年度歸屬 | 原始 BUY（或 opening lot）之買入日曆年；**不得**依 SELL／匯入／配對／檔案日 |
+
+#### 9.1.2 有效 AllocationRun 與資料快照
+
+對每一選定帳戶：
+
+1. 只取該帳戶**最新** `AllocationRun`（`started_at_utc` 降序第一筆）；**禁止**回退較舊 run。
+2. 於**同一讀取快照**內完成：載入 run、其 `FifoAllocation`、相關 `TradeRow`／`OpeningLotRow`（approved）、`ReconciliationIssueRow`，並以**同一批** trades／opening 重算 `input_fingerprint` 與 run 內存指紋比對。
+3. 阻擋條件（拒絕匯出、說明原因、建議手動 `match fifo`，**不**自動執行）：run 缺失；fingerprint 不一致（過期）；`algorithm_version` 與現行 `ALGORITHM_VERSION` 不符；完整性／數量守恆檢查失敗；存在**對該截止日視角適用**之 blocking issues。
+4. Blocking 適用性：不得把截止日**之後**才發生之問題無條件算成歷史年度缺陷。若既有資料無法可靠判定 issue 的歷史適用範圍 → **保守阻擋**並說明，不得冒充完整報表。
+5. Stage 1 **不**提供年報 `--allow-partial`／DRAFT；既有 `report detail` 之 DRAFT 契約**不變**。
+
+#### 9.1.3 截止日投影步驟（不得替換）
+
+1. 取得並驗證有效最新 run（§9.1.2）。
+2. `alloc_asof`＝該 run 中 SELL.`trade_date` ≤ `as_of` 之 `FifoAllocation`。
+3. 僅納 `buy_date`／BUY.`trade_date` ≤ `as_of` 之 opening／BUY，以與 `_compute_unsold` **相同語意**重建 `unsold_asof`（扣減僅計 `alloc_asof`）。
+4. 呼叫既有 `project_detail_rows`／`report_finance`（費用落點與公式不變）。
+5. **最後**保留 `buy_date.year == report_year` 之明細列。
+6. 產生年度摘要工作表並寫入 XLSX。
+
+**禁止**：先依買入年篩選原始交易再（或未）配對；**禁止**對全歷史已完成投影的 DetailRow 僅做年度過濾以取代步驟 2–4；**禁止**新增 LotRemaining／年度快照表或 Migration。
+
+部分結清：截止日內已配對片段計算收入／損益／獲利率；未結清片段保留成本，賣出資訊／收入／損益／獲利率／實際報酬率依 §7.3／§8 **真正留白**。已結清 vs 未結清依**配對狀態**（截止日內是否存在對應 allocation 片段），**不得**僅以 `profit is None` 推斷。
+
+#### 9.1.4 多帳戶、摘要、輸出與副作用
+
+| 規則 | 契約 |
+|---|---|
+| 範圍 | Stage 1：單一帳戶、指定券商下帳戶、或全部帳戶；各帳戶**獨立**驗證 run 與投影；**不**跨戶配對 |
+| 合併報表 | 允許單一 XLSX；帳戶追溯放在**年度摘要**工作表及／或檔案層中繼資訊；**不**新增 A～W 第 24 欄、不改 canonical 欄義 |
+| 明細 sheet | 沿用 §8.1／`DETAIL_FIELDS` 23 欄；**無**底部合計列（REP-02） |
+| 摘要 sheet | 同一活頁簿獨立工作表；重用既有成本／收入／費用落點；區分買入總成本、已結清成本、未結清成本、已結清收入、已實現損益、已結清整體獲利率、費用；**按幣別分別**合計，禁止無匯率跨幣別直加；未結清成本**不得**計為虧損 |
+| 配套檔 | 不強制每次輸出 FIFO trace／audit／conservation 全套；輸出須能辨識配對 `run_id`、演算法版本、`as_of`、報表年與完整性結論 |
+| DB 寫入 | **完全零寫入**：不寫 trades、allocations、allocation_runs、reconciliation_issues、`ReportRun` |
+| Schema | 不改 DB Schema；不 Migration |
 
 ## 10. CLI 介面約定
 
@@ -735,6 +786,25 @@ $env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
 uv run python -m backend.cli --db data\uat\b1a\trading.db workflow apply-batch --input-dir data\uat\b1a\input
 ```
 
+### 10.5 年度 FIFO 交易明細（FR-12 Stage 1；契約凍結，實作前）
+
+| 規則 | 契約 |
+|---|---|
+| 命令 | `report annual`（隸屬既有 `report` 子命令；**不**改變 `report detail` 行為） |
+| 必要 | `--year YYYY`；帳戶範圍（單一 `--account`，或指定 `--broker`，或全部帳戶之明確旗標／約定，實作時與本表一致） |
+| 可選 | `--as-of YYYY-MM-DD`（須符合 §9.1.1）；`--output-dir` |
+| 禁止 | 報表路徑執行 FIFO；年報 `--allow-partial`；寫入任何業務表／`ReportRun` |
+| 失敗 | 缺失／過期／版本不符／不完整／適用 blocking／非法截止日 → Exit ≠ 0，訊息含原因與建議 `match fifo` |
+| 成功 | 寫入 XLSX（明細＋摘要）；防覆寫（`unique_output_path` 語意）；stdout 顯示完整路徑 |
+
+```powershell
+# 契約示意（隔離 DB；實作後以 --help 為準）
+uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --account "main" --output-dir output/uat_example
+uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --as-of 2025-06-30 --account "main" --output-dir output/uat_example
+```
+
+**Stage 2（另案）**：於 `workflow menu` 整合配對更新與年度報表；不在選單層重實作投影／財務／FIFO。
+
 ## 11. ACID、備份與資料保護
 
 - 啟動每個 SQLite connection 設 `PRAGMA foreign_keys = ON`；開啟 WAL（若檔案系統相容），設定合理的 `busy_timeout`。
@@ -794,6 +864,26 @@ uv run python -m backend.cli --db data\uat\b1a\trading.db workflow apply-batch -
 | AUD-04 | 未配對賣出殘量 | 配套明細標 `UNMATCHED_SELL`；exceptions／audit 含 matched/unmatched qty／gross；未配對無虛構損益 |
 | AUD-05 | 部分配對 W 備註 | 第一片段註記費用全額落點與殘量；本列損益非完整原始交易損益 |
 | AUD-06 | 價金超容許差 | exceptions／audit 含 `AMOUNT_CONSERVATION_OUT_OF_TOLERANCE` 必填欄；守恆表輸出原始／截斷合計／difference／調整／最終／逐筆結果 |
+| ANN-01 | 歸屬年＝BUY 年 | 列之買入日曆年＝`--year`；不受 SELL 年單獨決定歸屬 |
+| ANN-02 | 截止日投影 | 2025 買、部分 2025 賣、其餘 2026 賣 → `as_of=2025-12-31` 僅見已結清片段＋未結清；2026 賣不視為 2025 年底已結清 |
+| ANN-03 | 禁止先篩再配 | 測試／實作不得以「先濾買入年交易再 FIFO」產生年報 |
+| ANN-04 | 歸檔投影≡截止日 FIFO | TEST_ONLY 隔離：as-of 過濾歸檔 allocation 之投影，與「僅用 ≤as_of 交易執行 FIFO」結果等價；**僅測試可跑 FIFO**，正式 `report annual` 路徑不得呼叫 FIFO |
+| ANN-05 | 跨年 SELL 費用落點 | as-of 片段集合下買／賣費用落點符合 §7；與全歷史投影後年過濾之差異須被測試鎖定為截止日語意 |
+| ANN-06 | 年底未售數量／成本 | unsold 股數與成本守恆可獨立核對 |
+| ANN-07 | 同日 Two-Pass | 年報列不改變 `SAME_DAY_RECONCILED`／Pass 語意 |
+| ANN-08 | 多帳戶隔離 | 兩帳戶同代號不互相消耗；合併輸出可追溯帳戶 |
+| ANN-09 | 多幣別摘要 | 各幣別分開合計；無匯率不得跨幣別加總 |
+| ANN-10 | 過期／缺失 run | fingerprint 不符或無 run → 拒絕；訊息含建議配對更新 |
+| ANN-11 | 不回退舊 run | 最新 run 無效時不得改用較舊 run 出表 |
+| ANN-12 | blocking 截止日語意 | 截止日後問題不無條件汙染歷史年；無法判定則保守阻擋 |
+| ANN-13 | 讀取一致性 | 指紋檢查與投影使用同一資料快照 |
+| ANN-14 | 不呼叫 FIFO 引擎 | 年報程式路徑不得 import／呼叫 `run_fifo`／`match_fifo_for_account`（契約測／靜態或注入哨兵） |
+| ANN-15 | 零 DB 寫入 | 匯出前後 trades／allocations／runs／issues／report_runs 計數與指紋不變 |
+| ANN-16 | 重複匯出 | 兩次成功匯出不新增 `AllocationRun` |
+| ANN-17 | `report detail` 回歸 | 既有 detail 行為與 DRAFT 契約不被年報改動 |
+| ANN-18 | 未結清儲存格留白 | 賣方／損益／報酬率為 Excel 真正空白，非 0／字串 |
+| ANN-19 | 無該年列 | 僅明細表頭（可加空摘要）；不造假資料列 |
+| ANN-20 | 非法 as_of／未來年 | 拒絕匯出 |
 
 ### 12.1 必要測試隔離
 
@@ -823,12 +913,24 @@ uv run python -m backend.cli --db data\uat\b1a\trading.db workflow apply-batch -
 3. 列數／數值型別／日期型別／不含合計列／報表雜湊／例外報告通過。
 4. 實際可透過 CLI 一次處理「匯入 → 配對 → 報表」；錯誤回滾或產 DRAFT。
 
+### Milestone C2 — Annual FIFO Detail（FR-12 Stage 1）
+
+1. 有效最新 `AllocationRun` 檢查（指紋／版本／完整性／適用 blocking）。
+2. 截止日 allocation 過濾、未售重建、既有 `project_detail_rows`、買入年過濾。
+3. 明細＋摘要同一 XLSX；`report annual` CLI；完全零 DB 寫入；不呼叫 FIFO。
+4. ANN-01～ANN-20 與既有 REP／FIFO 回歸；等價性僅 TEST_ONLY。
+
+### Milestone C3 — Annual Report Menu（FR-12 Stage 2；另案授權）
+
+1. `workflow menu` 整合配對更新與年度報表；重用 Stage 1 服務。
+2. 不改 Stage 1 業務契約；B1-A UX 回歸。
+
 ### Milestone D（P1）— Stats / UI
 
 1. 與明細完全分開的 stats projector／stats.xlsx。
 2. 如需 GUI，加入 Streamlit 本機 UI，不改變核心領域模型。
 
-**Done Definition**：P0 所有測試通過、同資料重跑不重複入庫、FIFO 數量與來源費用守恆、明細無合計列且全列符合型別、重要異常清楚報告、原始檔未修改、離線免費可執行。Agent 在開始 coding 前應先列出未決政策並將不可判定情境安全列例外。
+**Done Definition**：P0 所有測試通過、同資料重跑不重複入庫、FIFO 數量與來源費用守恆、明細無合計列且全列符合型別、重要異常清楚報告、原始檔未修改、離線免費可執行。Agent 在開始 coding 前應先列出未決政策並將不可判定情境安全列例外。FR-12 Stage 1 另須滿足 §9.1／ANN 矩陣與零寫入／不呼叫 FIFO。
 
 交付至 `master` 時另須遵守 [`docs/DEVELOPMENT_WORKFLOW.md`](../DEVELOPMENT_WORKFLOW.md)：TDD／本機 REGRESSION、GitHub CI（`.github/workflows/pytest.yml`）、Code Review、適用時的人工 UAT，以及使用者明確授權後才 Merge。技術 Done ≠ 流程完成。
 
