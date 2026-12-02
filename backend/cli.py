@@ -51,6 +51,15 @@ from backend.services.import_service import (
 from backend.services.reconciliation import build_audit
 from backend.services.report_service import generate_detail_report
 from backend.services.standard_trade_csv import STANDARD_TRADE_PROFILE_ID
+from backend.services.workflow_stage2_service import (
+    build_year_catalog,
+    execute_annual_reports_for_years,
+    execute_fifo_match_for_accounts,
+    list_brokers_and_accounts,
+    preview_fifo_match_scope,
+    resolve_stage2_accounts,
+    summarize_fifo_batch,
+)
 from backend.services.workflow_ux import (
     apply_file_selection_command,
     ask_strict_yn,
@@ -946,6 +955,391 @@ def _menu_pick_export_destination(settings, *, default_stem: str) -> Path | None
     return dest
 
 
+def _menu_pick_account_scope(db_path: Path) -> tuple[str | None, str | None, bool] | None:
+    """回傳 (account_label, broker_name, all_accounts)；None＝返回。"""
+    while True:
+        print()
+        print("帳戶範圍")
+        print()
+        print("1. 全部券商及帳戶")
+        print("2. 指定券商")
+        print("3. 指定帳戶")
+        print("0. 返回上一層")
+        print()
+        c = input("請輸入選項：").strip()
+        if c == "0":
+            return None
+        session = _session(db_path)
+        try:
+            brokers, accounts = list_brokers_and_accounts(session)
+            if c == "1":
+                return None, None, True
+            if c == "2":
+                if not brokers:
+                    print("目前沒有可選券商。")
+                    continue
+                print()
+                for i, b in enumerate(brokers, start=1):
+                    print(f" [{i}] {b.name}")
+                print("0. 返回上一層")
+                print()
+                p = input("> ").strip()
+                if p == "0" or not p.isdigit() or not (1 <= int(p) <= len(brokers)):
+                    continue
+                return None, brokers[int(p) - 1].name, False
+            if c == "3":
+                if not accounts:
+                    print("目前沒有可選帳戶。")
+                    continue
+                print()
+                for i, a in enumerate(accounts, start=1):
+                    print(f" [{i}] {a.broker.name}／{a.account_label}")
+                print("0. 返回上一層")
+                print()
+                p = input("> ").strip()
+                if p == "0" or not p.isdigit() or not (1 <= int(p) <= len(accounts)):
+                    continue
+                acct = accounts[int(p) - 1]
+                return acct.account_label, None, False
+            print("輸入無效。請輸入 0～3。")
+        finally:
+            session.close()
+
+
+def _menu_pick_output_directory(settings) -> Path | None:
+    """選年報輸出資料夾（預設 settings.output_dir；防逃逸）。"""
+    out_dir = Path(settings.output_dir).expanduser().resolve()
+    approved = [out_dir, (PROJECT_ROOT / "output").resolve()]
+    print()
+    print(f"預設輸出資料夾：{shorten_display_path(out_dir, project_root=PROJECT_ROOT)}")
+    print("直接按 Enter 使用預設；可輸入子資料夾名稱或核准範圍內完整路徑。輸入 0 返回。")
+    print()
+    raw = input("> ").strip().strip('"')
+    if raw == "0":
+        return None
+    if not raw:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir
+    try:
+        # 借檔名解析政策：空 stem 以目錄為目標
+        probe = resolve_export_output_path(
+            raw if raw.lower().endswith((".xlsx", ".csv")) else str(Path(raw) / "_probe.csv"),
+            output_dir=out_dir,
+            default_stem="annual_probe",
+            approved_roots=approved,
+        )
+        dest = probe.parent if raw.lower().endswith((".xlsx", ".csv")) else (
+            probe.parent if probe.name == "_probe.csv" else probe
+        )
+        # 相對子資料夾：resolve_export 會放到 output 下
+        if not raw.lower().endswith((".xlsx", ".csv")) and not (
+            len(raw) >= 2 and raw[0].isalpha() and raw[1] == ":"
+        ) and not raw.startswith(("/", "\\")):
+            dest = (out_dir / raw).resolve()
+            if not any(
+                dest == root or root in dest.parents for root in approved
+            ):
+                raise TradingReportError("輸出路徑須位於核准的 output 範圍內")
+        dest.mkdir(parents=True, exist_ok=True)
+        return dest
+    except TradingReportError as exc:
+        print(f"路徑錯誤：{exc}")
+        return None
+
+
+def _menu_fifo_match_update(db_path: Path, settings) -> None:
+    """主選單：FIFO 配對更新（Preview→確認→逐戶 match_fifo_for_account）。"""
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        return
+    scope = _menu_pick_account_scope(db_path)
+    if scope is None:
+        return
+    account_label, broker_name, all_accounts = scope
+    session = _session(db_path)
+    try:
+        previews = preview_fifo_match_scope(
+            session,
+            account_label=account_label,
+            broker_name=broker_name,
+            all_accounts=all_accounts,
+        )
+        if not previews:
+            print("選定範圍內沒有帳戶。")
+            return
+        print()
+        print("—— FIFO 配對更新 Preview ——")
+        print()
+        scope_txt = (
+            "全部券商及帳戶"
+            if all_accounts
+            else (f"券商={broker_name}" if broker_name else f"帳戶={account_label}")
+        )
+        print(f"選定範圍：{scope_txt}")
+        print(f"帳戶數量：{format_display_number(len(previews))}")
+        print()
+        for row in previews:
+            print(
+                f" · {row.broker_name}／{row.account_label}｜"
+                f"狀態={row.freshness}｜run={row.run_status or '（無）'}｜{row.detail}"
+            )
+        print()
+        print("即將對上列帳戶各自獨立執行 FIFO 配對並歸檔（不跨戶）。")
+        print()
+        if not ask_strict_yn("是否確認執行配對更新？(y/n)："):
+            print("已取消；未寫入任何配對結果。")
+            return
+        accounts = resolve_stage2_accounts(
+            session,
+            account_label=account_label,
+            broker_name=broker_name,
+            all_accounts=all_accounts,
+        )
+        results = execute_fifo_match_for_accounts(session, accounts)
+        counts = summarize_fifo_batch(results)
+        print()
+        print("—— 配對結果 ——")
+        print()
+        for row in results:
+            print(
+                f" · {row.broker_name}／{row.account_label}｜"
+                f"結果={row.outcome}｜run_status={row.run_status or '—'}｜"
+                f"issues={format_display_number(row.issue_count)}"
+                + (f"｜錯誤={row.error}" if row.error else "")
+            )
+        print()
+        print(
+            "摘要："
+            f"成功 {format_display_number(counts['success'])}｜"
+            f"完成但有 reconciliation issues {format_display_number(counts['completed_with_issues'])}｜"
+            f"失敗 {format_display_number(counts['failed'])}｜"
+            f"未執行 {format_display_number(counts['skipped'])}"
+        )
+        print("（completed_with_issues 不等同配對失敗）")
+        print()
+    finally:
+        session.close()
+    input("按 Enter 返回主選單…")
+
+
+def _menu_annual_fifo_report(db_path: Path, settings) -> None:
+    """主選單：年度 FIFO 交易報表（重用 Stage 1 generate_annual_detail_report）。"""
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        return
+
+    # 預設全部帳戶
+    account_label: str | None = None
+    broker_name: str | None = None
+    all_accounts = True
+    while True:
+        print()
+        print("年度報表帳戶範圍（預設：全部券商及帳戶）")
+        print()
+        print("1. 使用預設（全部）")
+        print("2. 變更範圍")
+        print("0. 返回上一層")
+        print()
+        c = input("請輸入選項：").strip()
+        if c == "0":
+            return
+        if c == "1":
+            break
+        if c == "2":
+            scope = _menu_pick_account_scope(db_path)
+            if scope is None:
+                continue
+            account_label, broker_name, all_accounts = scope
+            break
+        print("輸入無效。請輸入 0～2。")
+
+    session = _session(db_path)
+    try:
+        accounts = resolve_stage2_accounts(
+            session,
+            account_label=account_label,
+            broker_name=broker_name,
+            all_accounts=all_accounts,
+        )
+        catalog = build_year_catalog(session, accounts)
+        years = list(catalog.buy_attribution_years)
+        if not years:
+            print()
+            print("選定範圍內沒有可從 Trade／OpeningLot 推得的買入歸屬年度。")
+            print(
+                f"（交易涉及年度：{', '.join(str(y) for y in catalog.trade_involved_years) or '無'}）"
+            )
+            return
+        print()
+        print("—— 年度清單 ——")
+        print()
+        print(
+            "交易涉及年度："
+            + (", ".join(str(y) for y in catalog.trade_involved_years) or "無")
+        )
+        print(
+            "買入歸屬年度（報表候選）："
+            + (", ".join(str(y) for y in catalog.buy_attribution_years) or "無")
+        )
+        print()
+        print("請選擇要匯出的買入歸屬年度（數字切換、逗號多選、a 全選、n 清空、Enter 繼續、0 返回）：")
+        for i, y in enumerate(years, start=1):
+            print(f" [{i}] {y}")
+        selected: set[int] = set(range(len(years)))
+        while True:
+            print()
+            marks = "、".join(
+                str(years[i]) for i in sorted(selected)
+            ) or "（尚未選取）"
+            print(f"目前選取：{marks}")
+            raw = input("> ").strip()
+            try:
+                selected, action = apply_file_selection_command(
+                    raw,
+                    selected,
+                    total=len(years),
+                    auto_indices=set(range(len(years))),
+                )
+            except ValueError as exc:
+                print(str(exc))
+                continue
+            if action == "back":
+                return
+            if action == "continue":
+                if not selected:
+                    print("請至少選取一個年度。")
+                    continue
+                break
+
+        chosen_years = [years[i] for i in sorted(selected)]
+
+        print()
+        print("報表模式")
+        print()
+        print("1. 完整模式（適用 blocking 時阻擋）")
+        print("2. Allow Partial（DRAFT；不虛構成本／損益）")
+        print("0. 返回上一層")
+        print()
+        mode_c = input("請輸入選項：").strip()
+        if mode_c == "0":
+            return
+        if mode_c not in {"1", "2"}:
+            print("輸入無效，已返回。")
+            return
+        allow_partial = mode_c == "2"
+
+        output_dir = _menu_pick_output_directory(settings)
+        if output_dir is None:
+            return
+
+        scope_txt = (
+            "全部券商及帳戶"
+            if all_accounts
+            else (f"券商={broker_name}" if broker_name else f"帳戶={account_label}")
+        )
+        print()
+        print("—— 年度報表 Preview ——")
+        print()
+        print(f"年度：{', '.join(str(y) for y in chosen_years)}")
+        print(f"帳戶範圍：{scope_txt}")
+        print(f"模式：{'Allow Partial（DRAFT）' if allow_partial else '完整'}")
+        print(f"輸出資料夾：{output_dir.resolve()}")
+        print("報表不會執行 FIFO；完全零 DB 寫入。")
+        print()
+        if not ask_strict_yn("是否確認匯出？(y/n)："):
+            print("已取消；未寫入報表。")
+            return
+
+        results, stop = execute_annual_reports_for_years(
+            session,
+            years=chosen_years,
+            output_dir=output_dir,
+            account_label=account_label,
+            broker_name=broker_name,
+            all_accounts=all_accounts,
+            allow_partial=allow_partial,
+        )
+
+        # 完整模式被 blocking 擋住時，可明確改選 Allow Partial（不得靜默切換）
+        if not allow_partial:
+            retried: list = []
+            for row in results:
+                if row.status != "blocked" or not row.error:
+                    continue
+                if (
+                    "allow-partial" not in row.error
+                    and "Allow Partial" not in row.error
+                    and "blocking" not in row.error
+                ):
+                    continue
+                print()
+                print(f"年度 {row.report_year} 完整模式被阻擋：{row.error}")
+                print("可改以 Allow Partial 產 DRAFT，或略過／取消剩餘。")
+                if ask_strict_yn(f"是否對 {row.report_year} 改用 Allow Partial？(y/n)："):
+                    one, one_stop = execute_annual_reports_for_years(
+                        session,
+                        years=[row.report_year],
+                        output_dir=output_dir,
+                        account_label=account_label,
+                        broker_name=broker_name,
+                        all_accounts=all_accounts,
+                        allow_partial=True,
+                    )
+                    retried.extend(one)
+                    if one_stop == "global_blocker":
+                        stop = one_stop
+                        break
+                else:
+                    retried.append(row)
+            # 以重試結果取代同年度 blocked
+            if retried:
+                by_year = {r.report_year: r for r in results}
+                for r in retried:
+                    by_year[r.report_year] = r
+                results = [by_year[y] for y in chosen_years if y in by_year]
+
+        print()
+        print("—— 匯出結果 ——")
+        print()
+        ok_n = 0
+        for row in results:
+            if row.status == "success":
+                ok_n += 1
+                print(
+                    f" · {row.report_year}｜截止日={row.as_of}｜"
+                    f"{'DRAFT' if row.draft else '完整'}｜成功｜"
+                    f"明細={format_display_number(row.detail_rows or 0)}｜"
+                    f"例外={format_display_number(row.exception_rows or 0)}｜"
+                    f"{row.output_path}"
+                )
+            else:
+                print(
+                    f" · {row.report_year}｜{row.status}｜原因={row.error}"
+                )
+                if row.status == "blocked" and row.error and (
+                    "過期" in row.error or "缺少有效 AllocationRun" in row.error
+                ):
+                    print("   → 請先至主選單「8. FIFO 配對更新」後再匯出。")
+        print()
+        print(
+            f"成功 {format_display_number(ok_n)}／"
+            f"合計 {format_display_number(len(results))} 年度"
+            + ("｜已因全域問題停止" if stop == "global_blocker" else "")
+        )
+        if ok_n != len(results):
+            print("（部分成功不得冒充全部成功）")
+        print()
+        if ok_n and ask_strict_yn("是否開啟輸出資料夾？(y/n)："):
+            _open_folder(output_dir)
+    finally:
+        session.close()
+    input("按 Enter 返回主選單…")
+
+
 def _run_workflow_menu(db_path: Path) -> int:
     settings = load_workflow_settings()
     while True:
@@ -966,6 +1360,8 @@ def _run_workflow_menu(db_path: Path) -> int:
         print("5. 查詢匯入來源追溯")
         print("6. 設定預設值")
         print("7. 顯示完整路徑")
+        print("8. FIFO 配對更新")
+        print("9. 年度 FIFO 交易報表")
         print("0. 離開程式")
         print()
         choice = input("請輸入選項：").strip()
@@ -998,7 +1394,13 @@ def _run_workflow_menu(db_path: Path) -> int:
         if choice == "6":
             _menu_settings(settings)
             continue
-        print("輸入無效。請輸入 0～7 的選項編號。")
+        if choice == "8":
+            _menu_fifo_match_update(db_path, settings)
+            continue
+        if choice == "9":
+            _menu_annual_fifo_report(db_path, settings)
+            continue
+        print("輸入無效。請輸入 0～9 的選項編號。")
 
 
 def _menu_batch_import(db_path: Path, settings) -> None:

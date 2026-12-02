@@ -178,7 +178,7 @@
 
 產品流程：**交易匯入 → FIFO 配對 → 配對結果入庫 → 年度資料查詢與投影 → Excel 報表**。FIFO 配對與報表匯出為**獨立產品責任**；報表**不得**執行或靜默觸發 FIFO（含唯讀重算、失敗後自動重算）。
 
-**Stage 1（報表引擎＋非互動 CLI；Contract Frozen；Owner UAT PASS；Allow Partial 已納入；Final Acceptance／Merge 見 TDD_STATUS §1.49；Stage 1＝CLOSED WITH NOTES；完整歷史 all-accounts＝PENDING；Stage 2 未實作／NOT_STARTED）**
+**Stage 1（報表引擎＋非互動 CLI；Contract Frozen；Owner UAT PASS；Allow Partial 已納入；Final Acceptance／Merge 見 TDD_STATUS §1.49；Stage 1＝CLOSED WITH NOTES；完整歷史 all-accounts＝PENDING）**
 
 - 重用已歸檔且**有效**的 `AllocationRun`／`FifoAllocation`／`TradeRow`／`OpeningLotRow`／`ReconciliationIssueRow` 與既有未售重建、`project_detail_rows`、`report_finance`、`DETAIL_FIELDS`，以及明細列寫入 helper（`write_detail_row_cells`；年度簿冊另以 `annual_writer` 組裝摘要 sheet，**不**整檔呼叫 `write_detail_xlsx`）。
 - **固定年度截止日**：歷史年度預設該年最後一天；目前年度預設今天；允許指定同年度較早截止日；**禁止**未來日期或未來年度。
@@ -194,7 +194,7 @@
 - **不**改 schema／Migration；**不**新增 `LotRemaining` 或年度快照表；**不**改 FIFO 演算法或費用落點公式。
 - Stage 1 **不**改 `workflow menu`、`report detail`、匯入流程。
 
-**Stage 2（另案授權）**：於既有 `workflow menu` 整合 FIFO 配對更新與年度報表入口；沿用 B1-A UX；不另建主選單；CLI 層不實作 FIFO／財務／年度投影。
+**Stage 2（Owner UAT PASS；Final Acceptance／Delivery 見 TDD_STATUS §1.51；交付完成後＝CLOSED WITH NOTES）**：於既有 `workflow menu` 選項 8／9 整合 FIFO 配對更新與年度報表入口；沿用 B1-A UX；不另建主選單；選單／orchestration 層重用 Stage 1 服務與 `match_fifo_for_account`，**不**重實作 FIFO／財務／年度投影／Writer。Stage 1＝**CLOSED WITH NOTES**。完整歷史 all-accounts／Two-Pass 真實驗收仍 **PENDING**（非阻擋）。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
