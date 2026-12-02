@@ -709,7 +709,8 @@
 | Merge Commit | `06ea676` — `Merge pull request #24 from poyu88/feature/annual-fifo-detail-report-stage1` |
 | master 同步（Merge 當下） | Merge 後 tip＝`06ea676`（`git pull --ff-only`） |
 | Closeout 文件 Commit | `9bd282a` — `doc：完成 FR-12 Stage 1 Merge 後 Closeout 紀錄`（Merge **之後**；僅文件） |
-| master tip（現況） | 本機／`origin/master`＝`9bd282a`（含 Closeout 文件；**≠** Merge SHA） |
+| Closeout Review Notes 修正 | `17c6ab2` — `doc：修正 FR-12 Stage 1 Closeout tip 與 CI 紀錄`（僅文件；對齊 Independent Review NOTES） |
+| master tip 說明 | tip **≥** Notes 修正 `17c6ab2`；**≠** Merge `06ea676`。後續若再有純文件 tip 前進，不改寫上列不可變 SHA |
 | GitHub CI（master／Merge） | **PASS** — [run 46798055343](https://github.com/poyu88/trading_report/actions/runs/46798055343)（head `06ea676`；ruff／pytest） |
 | GitHub CI（master／Closeout docs） | **PASS** — [run 46798903776](https://github.com/poyu88/trading_report/actions/runs/46798903776)（head `9bd282a`；ruff／pytest） |
 | Stage 1 Closeout | **CLOSED WITH NOTES** |
@@ -1031,4 +1032,4 @@ uv run pytest -v --tb=line
 | 2026-12-02 | **`fr12_annual_stage1_candidate_freeze_v1`**：Owner UAT PASS（Allow Partial 合併 Excel 親檢）；產品 Commit `ad3c681`；Candidate **LOCKED**（分支 `feature/annual-fifo-detail-report-stage1`）；凍結後 ruff Exit 0；pytest **425 passed／1 skipped**／134.97s；CR-N01～N07／OR-N01～N03 **CLOSED**；完整歷史 all-accounts／Two-Pass 真實覆蓋維持 **PENDING（非阻擋）**；Incident **OPEN**；VP-TR-005 **PAUSED**；Push／PR／Merge／Stage 2 **未**執行。 |
 | 2026-12-02 | **`fr12_annual_stage1_final_acceptance_v1`**：Owner 接受 Candidate Freeze & Independent CR Report；Final Acceptance 登錄 §1.49；授權 Push／PR／CI／Merge／Closeout；Stage 2 **NOT_STARTED**；Closeout／Merge SHA **待本輪實際交付後補登**（完成前不得宣稱 CLOSED／已 Merge）。 |
 | 2026-12-02 | **`fr12_annual_stage1_delivery_closeout_v1`**：Push 功能分支；PR [#24](https://github.com/poyu88/trading_report/pull/24) MERGED（Head `8065aad`；Merge `06ea676`）；PR CI [46797879308](https://github.com/poyu88/trading_report/actions/runs/46797879308) PASS；master Merge CI [46798055343](https://github.com/poyu88/trading_report/actions/runs/46798055343) PASS；Closeout 文件 Commit `9bd282a` 後 tip＝`9bd282a`（Merge 當下曾為 `06ea676`）；Closeout docs CI [46798903776](https://github.com/poyu88/trading_report/actions/runs/46798903776) PASS；Stage 1 **CLOSED WITH NOTES**；FR-12 母功能未完整 CLOSED；Stage 2 **NOT_STARTED**；PENDING／Incident／VP-TR-005 維持；功能分支保留；私人 `data/`／`input/`／`output/` 未提交、未清理；正式 DB 未存取。 |
-| 2026-12-02 | **`fr12_annual_stage1_closeout_review_notes_v1`**：Independent Closeout Review **PASS WITH NOTES**；修正 §1.49 master tip（Merge `06ea676` vs tip `9bd282a`）、補登 Closeout CI `46798903776`、澄清 VP-TR-005＝流程 PAUSED／工程 PENDING；僅文件；未改產品碼／未 Push。 |
+| 2026-12-02 | **`fr12_annual_stage1_closeout_review_notes_v1`**：Independent Closeout Review **PASS WITH NOTES**；修正 §1.49（Merge `06ea676`／Closeout `9bd282a`／Notes `17c6ab2`）、補登 Closeout CI `46798903776`、澄清 VP-TR-005＝流程 PAUSED／工程 PENDING；僅文件；未改產品碼／未 Push。 |
