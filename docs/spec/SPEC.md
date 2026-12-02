@@ -627,9 +627,9 @@ class DetailRow:
 - 不跨幣別無匯率加總；統計報表可以有合計列，**但明細報表嚴格沒有**。
 - **FR-12 年度 FIFO 交易明細**（§9.1）屬 P0 明細系譜：依**已歸檔**配對做截止日投影後再依買入年過濾；**不是** P1 `report stats`，亦**不得**改寫 §8 明細無底部合計契約。
 
-### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 Final Acceptance／Delivery）
+### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 CLOSED WITH NOTES）
 
-> **狀態（2026-12-02）**：業務契約 J-01～J-13／ANN-01～ANN-21 **Contract Frozen**（`b00bd5c`＋Allow Partial 補裁）。Stage 1 **Owner Final Acceptance**（見 `TDD_STATUS` §1.49）；Owner UAT／Allow Partial UAT **PASS**；Independent CR **PASS WITH NOTES**；Candidate `ad3c681`。完整歷史資料 all-accounts 正式檔驗收＝**PENDING**（非阻擋）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**。Stage 1 Closeout 待 Merge＋master 同步後標 **CLOSED WITH NOTES**；Stage 2 **NOT_STARTED**。不得將 Final Acceptance 誤寫成完整歷史資料驗收通過，亦不得提前宣稱已 Merge／已 Closeout。
+> **狀態（2026-12-02）**：業務契約 J-01～J-13／ANN-01～ANN-21 **Contract Frozen**（`b00bd5c`＋Allow Partial 補裁）。Stage 1 **Owner Final Acceptance**；PR [#24](https://github.com/poyu88/trading_report/pull/24) **MERGED**（`06ea676`）；Closeout＝**CLOSED WITH NOTES**（見 `TDD_STATUS` §1.49）。Owner UAT／Allow Partial UAT **PASS**；Independent CR **PASS WITH NOTES**；Candidate `ad3c681`。完整歷史資料 all-accounts 正式檔驗收＝**PENDING**（非阻擋）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**。Stage 2 **NOT_STARTED**。不得將 Stage 1 Closeout 解讀為完整歷史資料驗收通過、正式 DB 恢復安全，或 FR-12 母功能完整 CLOSED。
 
 產品責任分離：`match fifo` 負責寫入版本化配對；`report annual` 只做**查詢與投影匯出**。報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`（含唯讀重算或失敗後自動重算）。
 
@@ -788,7 +788,7 @@ $env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
 uv run python -m backend.cli --db data\uat\b1a\trading.db workflow apply-batch --input-dir data\uat\b1a\input
 ```
 
-### 10.5 年度 FIFO 交易明細（FR-12 Stage 1；Contract Frozen；Owner UAT PASS／Candidate Freeze）
+### 10.5 年度 FIFO 交易明細（FR-12 Stage 1；CLOSED WITH NOTES；見 §9.1／TDD_STATUS §1.49）
 
 | 規則 | 契約 |
 |---|---|
@@ -917,12 +917,12 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 3. 列數／數值型別／日期型別／不含合計列／報表雜湊／例外報告通過。
 4. 實際可透過 CLI 一次處理「匯入 → 配對 → 報表」；錯誤回滾或產 DRAFT。
 
-### Milestone C2 — Annual FIFO Detail（FR-12 Stage 1）
+### Milestone C2 — Annual FIFO Detail（FR-12 Stage 1；CLOSED WITH NOTES）
 
 1. 有效最新 `AllocationRun` 檢查（指紋／版本／完整性／適用 blocking）。
 2. 截止日 allocation 過濾、未售重建、既有 `project_detail_rows`、買入年過濾。
-3. 明細＋摘要同一 XLSX；`report annual` CLI；完全零 DB 寫入；不呼叫 FIFO。
-4. ANN-01～ANN-20 與既有 REP／FIFO 回歸；等價性僅 TEST_ONLY。
+3. 明細＋摘要同一 XLSX；`report annual` CLI（含 `--allow-partial`）；完全零 DB 寫入；不呼叫 FIFO。
+4. ANN-01～ANN-21 與既有 REP／FIFO 回歸；等價性僅 TEST_ONLY。交付見 PR #24／`06ea676`。
 
 ### Milestone C3 — Annual Report Menu（FR-12 Stage 2；另案授權）
 
