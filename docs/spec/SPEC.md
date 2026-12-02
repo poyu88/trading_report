@@ -627,7 +627,7 @@ class DetailRow:
 - 不跨幣別無匯率加總；統計報表可以有合計列，**但明細報表嚴格沒有**。
 - **FR-12 年度 FIFO 交易明細**（§9.1）屬 P0 明細系譜：依**已歸檔**配對做截止日投影後再依買入年過濾；**不是** P1 `report stats`，亦**不得**改寫 §8 明細無底部合計契約。
 
-### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 Development Completed／Candidate 尚未 Freeze）
+### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 Owner UAT PASS／Candidate Freeze）
 
 > **狀態（2026-12-02）**：業務契約 J-01～J-13／ANN-01～ANN-21 **Contract Frozen**（`b00bd5c`＋Allow Partial 補裁）。Stage 1 產品功能 **Owner UAT PASS**；Allow Partial UAT **PASS**；**Candidate Freeze**（產品 Commit 見 `TDD_STATUS` §1.48）。完整歷史資料 all-accounts 正式檔驗收＝**PENDING**（非阻擋）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**。Stage 2 **未實作**。不得將 Owner Acceptance 誤寫成完整歷史資料驗收通過或 Merge 完成。
 
