@@ -1,0 +1,481 @@
+"""FR-12 Stage 2：workflow menu orchestration（重用 Stage 1／FIFO 服務；不重算財務）。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+from openpyxl import load_workbook
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from backend.config import ALGORITHM_VERSION
+from backend.db.models import Account, Broker, OpeningLotRow, TradeRow
+from backend.db.repositories import latest_allocation_run
+from backend.domain.exceptions import TradingReportError
+from backend.services.allocation_service import match_fifo_for_account
+from backend.services.annual_report_service import (
+    _fingerprint_inputs,
+    _load_trade_rows_ordered,
+    _opening_lot_rows,
+    generate_annual_detail_report,
+    resolve_account_scope,
+    resolve_annual_as_of,
+)
+
+MatchOutcome = Literal[
+    "success",
+    "completed_with_issues",
+    "failed",
+    "skipped",
+]
+
+RunFreshness = Literal[
+    "missing",
+    "current",
+    "stale",
+    "version_mismatch",
+    "has_reconciliation_issues",
+]
+
+YearBatchStopReason = Literal["none", "global_blocker"]
+
+# 年報錯誤分類（集中；不另建 Exception Framework）
+AnnualErrorKind = Literal["business_block", "global_block", "unknown"]
+
+# A. 帳戶／報表業務條件（可續跑其他年度；Allow Partial 仍不得繞過缺 run／過期／版本不符）
+_BUSINESS_BLOCK_MARKERS: tuple[str, ...] = (
+    "缺少有效 AllocationRun",
+    "已過期",
+    "演算法版本不符",
+    "blocking 例外",
+    "無法判定 blocking",
+    "請重新執行 match fifo",
+    "請先執行",
+    "數量守恆／完整性檢查失敗",
+    "禁止未來報表年度",
+    "禁止未來截止日",
+    "截止日必須落在報表年度",
+    "沒有可匯出的帳戶",
+    "找不到帳戶",
+    "券商下無帳戶",
+    "帳戶範圍請擇一",
+    "配對缺少賣出交易",
+)
+
+# B. 資料庫安全／結構損壞等真正全域阻擋
+_GLOBAL_BLOCK_MARKERS: tuple[str, ...] = (
+    "結構損壞",
+    "無法開啟",
+    "readonly",
+    "permission",
+    "database is locked",
+    "sqlite3.",
+    "OperationalError",
+    "disk i/o",
+    "schema",
+)
+
+
+@dataclass(frozen=True)
+class FifoAccountPreview:
+    """單一帳戶配對現況（Preview；不寫入）。"""
+
+    account_id: str
+    broker_name: str
+    account_label: str
+    freshness: RunFreshness
+    run_id: str | None
+    run_status: str | None
+    detail: str
+
+
+@dataclass(frozen=True)
+class FifoMatchAccountResult:
+    """單一帳戶配對執行結果。"""
+
+    account_id: str
+    broker_name: str
+    account_label: str
+    outcome: MatchOutcome
+    run_id: str | None
+    run_status: str | None
+    blocking: bool
+    issue_count: int
+    error: str | None
+
+
+@dataclass(frozen=True)
+class YearCatalog:
+    """交易涉及年度 vs 買入歸屬候選年度（不硬編碼）。"""
+
+    trade_involved_years: tuple[int, ...]
+    buy_attribution_years: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class AnnualYearExportResult:
+    """單一年度匯出結果列。"""
+
+    report_year: int
+    as_of: date | None
+    mode: Literal["complete", "allow_partial"]
+    status: Literal["success", "blocked", "failed_global", "not_run"]
+    draft: bool
+    detail_rows: int | None
+    exception_rows: int | None
+    output_path: Path | None
+    error: str | None
+    error_kind: AnnualErrorKind | None = None
+
+
+def resolve_stage2_accounts(
+    session: Session,
+    *,
+    account_label: str | None = None,
+    broker_name: str | None = None,
+    all_accounts: bool = False,
+) -> list[Account]:
+    """解析 Stage 2 帳戶範圍（單一／券商／全部；互斥）。"""
+    return resolve_account_scope(
+        session,
+        account=account_label,
+        broker=broker_name,
+        all_accounts=all_accounts,
+    )
+
+
+def inspect_account_match_status(session: Session, account: Account) -> FifoAccountPreview:
+    """檢查最新 AllocationRun 是否缺失／過期／版本不符／有 reconciliation issues。"""
+    broker_name = account.broker.name if account.broker is not None else ""
+    run = latest_allocation_run(session, account.id)
+    if run is None:
+        return FifoAccountPreview(
+            account_id=account.id,
+            broker_name=broker_name,
+            account_label=account.account_label,
+            freshness="missing",
+            run_id=None,
+            run_status=None,
+            detail="缺少配對結果；請先執行 FIFO 配對更新",
+        )
+
+    trade_pairs = _load_trade_rows_ordered(session, account.id)
+    opening_rows = _opening_lot_rows(session, account.id)
+    if run.algorithm_version != ALGORITHM_VERSION:
+        return FifoAccountPreview(
+            account_id=account.id,
+            broker_name=broker_name,
+            account_label=account.account_label,
+            freshness="version_mismatch",
+            run_id=run.id,
+            run_status=run.status,
+            detail=(
+                f"演算法版本不符：run={run.algorithm_version} 現行={ALGORITHM_VERSION}"
+            ),
+        )
+
+    expected_fp = _fingerprint_inputs(trade_pairs, opening_rows)
+    if run.input_fingerprint != expected_fp:
+        return FifoAccountPreview(
+            account_id=account.id,
+            broker_name=broker_name,
+            account_label=account.account_label,
+            freshness="stale",
+            run_id=run.id,
+            run_status=run.status,
+            detail="配對已過期（input_fingerprint 與目前 trades／opening lots 不一致）",
+        )
+
+    if run.status in {"completed_with_issues", "completed_with_warnings"}:
+        return FifoAccountPreview(
+            account_id=account.id,
+            broker_name=broker_name,
+            account_label=account.account_label,
+            freshness="has_reconciliation_issues",
+            run_id=run.id,
+            run_status=run.status,
+            detail=f"現有配對狀態：{run.status}（非等同配對失敗）",
+        )
+
+    return FifoAccountPreview(
+        account_id=account.id,
+        broker_name=broker_name,
+        account_label=account.account_label,
+        freshness="current",
+        run_id=run.id,
+        run_status=run.status,
+        detail=f"現有配對狀態：{run.status or 'completed'}",
+    )
+
+
+def preview_fifo_match_scope(
+    session: Session,
+    *,
+    account_label: str | None = None,
+    broker_name: str | None = None,
+    all_accounts: bool = False,
+) -> list[FifoAccountPreview]:
+    """Preview 選定範圍各帳戶配對現況（不寫入）。"""
+    accounts = resolve_stage2_accounts(
+        session,
+        account_label=account_label,
+        broker_name=broker_name,
+        all_accounts=all_accounts,
+    )
+    return [inspect_account_match_status(session, acct) for acct in accounts]
+
+
+def execute_fifo_match_for_accounts(
+    session: Session,
+    accounts: list[Account],
+    *,
+    commit_each: bool = True,
+) -> list[FifoMatchAccountResult]:
+    """逐帳戶呼叫 ``match_fifo_for_account``；各帳戶獨立交易邊界。
+
+    ``completed_with_issues`` 標為 outcome=completed_with_issues，**不得**等同 failed。
+    """
+    results: list[FifoMatchAccountResult] = []
+    for acct in accounts:
+        broker_name = acct.broker.name if acct.broker is not None else ""
+        try:
+            run, match = match_fifo_for_account(session, acct.id)
+            if commit_each:
+                session.commit()
+            issue_count = len(match.issues)
+            if match.blocking or run.status == "completed_with_issues":
+                outcome: MatchOutcome = "completed_with_issues"
+            else:
+                outcome = "success"
+            results.append(
+                FifoMatchAccountResult(
+                    account_id=acct.id,
+                    broker_name=broker_name,
+                    account_label=acct.account_label,
+                    outcome=outcome,
+                    run_id=run.id,
+                    run_status=run.status,
+                    blocking=bool(match.blocking),
+                    issue_count=issue_count,
+                    error=None,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 — 批次須揭露單戶失敗，不中斷其他帳戶
+            if commit_each:
+                session.rollback()
+            results.append(
+                FifoMatchAccountResult(
+                    account_id=acct.id,
+                    broker_name=broker_name,
+                    account_label=acct.account_label,
+                    outcome="failed",
+                    run_id=None,
+                    run_status=None,
+                    blocking=False,
+                    issue_count=0,
+                    error=str(exc),
+                )
+            )
+    return results
+
+
+def build_year_catalog(session: Session, accounts: list[Account]) -> YearCatalog:
+    """自 Trade／OpeningLot 取得涉及年度（不硬編碼）。
+
+    - trade_involved_years：任何成交日年度
+    - buy_attribution_years：買進成交日＋期初庫存買入日（報表歸屬候選）
+    """
+    if not accounts:
+        return YearCatalog(trade_involved_years=(), buy_attribution_years=())
+    ids = [a.id for a in accounts]
+    trade_years: set[int] = set()
+    buy_years: set[int] = set()
+    for row in session.scalars(select(TradeRow).where(TradeRow.account_id.in_(ids))):
+        year = int(row.trade_date[0:4])
+        trade_years.add(year)
+        if row.side == "BUY":
+            buy_years.add(year)
+    for lot in session.scalars(
+        select(OpeningLotRow).where(OpeningLotRow.account_id.in_(ids))
+    ):
+        buy_years.add(int(lot.buy_date[0:4]))
+        trade_years.add(int(lot.buy_date[0:4]))
+    return YearCatalog(
+        trade_involved_years=tuple(sorted(trade_years)),
+        buy_attribution_years=tuple(sorted(buy_years)),
+    )
+
+
+def classify_annual_export_error(exc: BaseException) -> AnnualErrorKind:
+    """將年報例外分為業務阻擋／全域阻擋／未知（未知視同須停止）。
+
+    演算法版本不符、AllocationRun 缺失／過期等屬業務阻擋（可續跑其他年度），
+    **不得**被誤判為全域停止；亦不得因此允許無效 run 匯出。
+    """
+    if not isinstance(exc, TradingReportError):
+        return "unknown"
+    msg = str(exc)
+    if any(marker in msg for marker in _BUSINESS_BLOCK_MARKERS):
+        return "business_block"
+    msg_l = msg.lower()
+    if any(
+        (marker.lower() in msg_l) if marker.isascii() else (marker in msg)
+        for marker in _GLOBAL_BLOCK_MARKERS
+    ):
+        return "global_block"
+    return "unknown"
+
+
+def _is_global_blocker(message: str) -> bool:
+    """相容舊呼叫；請優先使用 ``classify_annual_export_error``。"""
+    return classify_annual_export_error(TradingReportError(message)) == "global_block"
+
+
+def execute_annual_reports_for_years(
+    session: Session,
+    *,
+    years: list[int],
+    output_dir: Path,
+    account_label: str | None = None,
+    broker_name: str | None = None,
+    all_accounts: bool = False,
+    allow_partial: bool = False,
+    today: date | None = None,
+) -> tuple[list[AnnualYearExportResult], YearBatchStopReason]:
+    """逐年呼叫 Stage 1 ``generate_annual_detail_report``；業務阻擋可續跑，全域／未知停止。"""
+    results: list[AnnualYearExportResult] = []
+    stop: YearBatchStopReason = "none"
+    mode: Literal["complete", "allow_partial"] = (
+        "allow_partial" if allow_partial else "complete"
+    )
+    labels = [account_label] if account_label else None
+    remaining = list(years)
+    while remaining:
+        year = remaining.pop(0)
+        as_of_preview: date | None = None
+        try:
+            as_of_preview = resolve_annual_as_of(
+                year, None, today=today or date.today()
+            )
+            path = generate_annual_detail_report(
+                session,
+                report_year=year,
+                output_dir=output_dir,
+                today=today,
+                account_labels=labels,
+                broker_name=broker_name,
+                all_accounts=all_accounts,
+                allow_partial=allow_partial,
+            )
+            session.rollback()  # Stage 1 契約：強制零寫入
+            draft = "DRAFT" in path.name.upper()
+            detail_rows = 0
+            exception_rows = 0
+            wb = load_workbook(path, read_only=True, data_only=False)
+            try:
+                if "交易明細" in wb.sheetnames:
+                    detail_rows = max((wb["交易明細"].max_row or 1) - 1, 0)
+                if "FIFO例外明細" in wb.sheetnames:
+                    exception_rows = max((wb["FIFO例外明細"].max_row or 1) - 1, 0)
+            finally:
+                wb.close()
+            results.append(
+                AnnualYearExportResult(
+                    report_year=year,
+                    as_of=as_of_preview,
+                    mode=mode,
+                    status="success",
+                    draft=draft,
+                    detail_rows=detail_rows,
+                    exception_rows=exception_rows,
+                    output_path=path,
+                    error=None,
+                    error_kind=None,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 — 需分類未知錯誤
+            session.rollback()
+            kind = classify_annual_export_error(exc)
+            msg = str(exc)
+            if kind == "business_block":
+                results.append(
+                    AnnualYearExportResult(
+                        report_year=year,
+                        as_of=as_of_preview,
+                        mode=mode,
+                        status="blocked",
+                        draft=False,
+                        detail_rows=None,
+                        exception_rows=None,
+                        output_path=None,
+                        error=msg,
+                        error_kind=kind,
+                    )
+                )
+                continue
+            # global_block 或 unknown → 停止；後續年度標 not_run
+            results.append(
+                AnnualYearExportResult(
+                    report_year=year,
+                    as_of=as_of_preview,
+                    mode=mode,
+                    status="failed_global",
+                    draft=False,
+                    detail_rows=None,
+                    exception_rows=None,
+                    output_path=None,
+                    error=msg,
+                    error_kind=kind,
+                )
+            )
+            stop = "global_blocker"
+            for skipped_year in remaining:
+                results.append(
+                    AnnualYearExportResult(
+                        report_year=skipped_year,
+                        as_of=None,
+                        mode=mode,
+                        status="not_run",
+                        draft=False,
+                        detail_rows=None,
+                        exception_rows=None,
+                        output_path=None,
+                        error="先前年度發生全域／未知阻擋，未執行",
+                        error_kind=kind,
+                    )
+                )
+            remaining.clear()
+            break
+    return results, stop
+
+
+def summarize_fifo_batch(results: list[FifoMatchAccountResult]) -> dict[str, int]:
+    """彙總配對批次結果計數（不得把 completed_with_issues 併入 failed）。"""
+    counts = {
+        "success": 0,
+        "completed_with_issues": 0,
+        "failed": 0,
+        "skipped": 0,
+    }
+    for row in results:
+        counts[row.outcome] = counts.get(row.outcome, 0) + 1
+    return counts
+
+
+def list_brokers_and_accounts(
+    session: Session,
+) -> tuple[list[Broker], list[Account]]:
+    """選單列舉用。"""
+    brokers = list(session.scalars(select(Broker).order_by(Broker.name)).all())
+    accounts = list(
+        session.scalars(
+            select(Account)
+            .join(Broker)
+            .options(joinedload(Account.broker))
+            .order_by(Broker.name, Account.account_label)
+        ).all()
+    )
+    return brokers, accounts
