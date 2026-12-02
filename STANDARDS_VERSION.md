@@ -34,6 +34,7 @@
 | Single Source of Truth／權威表 | Workflow 文件表；[`AGENTS.md`](AGENTS.md) | Rules 僅精簡指針 |
 | Standards Versioning | 本檔 | 追蹤母版 Tag／SHA |
 | 備份與產物分類 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) | 通用政策；私人路徑不入 Git |
+| Temporary Artifact Lifecycle（**Local Extension**） | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7；Workflow §5.1；[`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) EB-TR-001 | **非**母版新版本；Upstream Integration **DEFERRED**；不提高本表 Adopted template tag |
 | Agent 入口 | [`AGENTS.md`](AGENTS.md) | 精簡入口，非第二套完整規範 |
 
 ## 產品專屬規範（保留；母版不得覆蓋）
