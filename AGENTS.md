@@ -15,7 +15,8 @@
 | TDD 方法 | [`docs/test/TDD.md`](docs/test/TDD.md) |
 | 驗收誠信／四態／anti-gaming | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
 | 待驗證登記（產品沿用擴充） | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
-| 備份／產物分類 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) |
+| 備份／產物分類／暫存生命週期 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（含 **Local Extension: Temporary Artifact Lifecycle**） |
+| 工程待辦／DEFERRED 整合 | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
 | 產品需求 | [`docs/prd/PRD.md`](docs/prd/PRD.md) |
 | 技術／財務契約（含 FIFO／SQLite／報表） | [`docs/spec/SPEC.md`](docs/spec/SPEC.md) |
 | 工具與依賴 | `pyproject.toml`／`uv.lock` |
@@ -38,6 +39,7 @@ Cursor Rules（`.cursor/rules/*.mdc`）僅為精簡指針。
 10. **禁止**以自我檢查冒充 Independent CR；禁止新建 Overall PASS 聚合器；禁止盲目全庫替換狀態字串。
 11. **禁止**覆蓋產品專屬契約（PRD／SPEC／FIFO／Golden／UAT 裁決器）或以母版通用內容削弱之。
 12. 缺規則／資料／環境／權限時標 `PENDING` 並登記 [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md)；不停止其他可完成工作。
+13. **暫存產物**：任務開始優先重用環境、避免無必要 Clean Clone／重複 venv／大型備份；Closeout 清理**本輪自建**且可重建、無保存義務者。持續性清理授權**不得**擴張為清理歷史私人備份／正式資料／他專案。細節與授權分層見 [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7（Local Extension；Upstream Integration DEFERRED）。
 
 ## 衝突處理
 

@@ -42,7 +42,7 @@
 - **產品 `data/backups` 不構成第二個工程 Backup Root**，但其內容可能具資料保全價值，刪除／搬移須依 SPEC／Owner 授權。
 - **已有相同 SHA-256 的資料，不重複備份。**
 - **歷史證據永久保留；可重新生成的環境不永久保存。**
-- **任何搬移與刪除，必須有路徑對照及 Owner 授權。**
+- **任何搬移與刪除，必須有路徑對照及適用授權**（見 §7.1：持續性暫存清理 ≠ 歷史私人／受保護資料通用刪除權）。
 - **禁止**搬移、刪除或重新分類既有私人備份實體檔案（除非 Owner 明確授權本任務）。
 
 ## 3. 命名與索引
@@ -76,3 +76,54 @@
 4. 不得以整理為由改寫歷史報告結論。
 5. Commit／Push／清理權限仍分別授權。
 6. 不得修改私人 Handoff 或備份索引（除非 Owner 明確授權本任務）。
+
+---
+
+## 7. Temporary Artifact Lifecycle（Local Extension）
+
+> **Local Extension:** Temporary Artifact Lifecycle  
+> **Upstream Integration:** DEFERRED  
+> **Target:** `python-engineering-template`  
+> 本節為 **trading_report** 本地補充；**不**變更母版 standards 版本號；跨專案統一整合見 [`ENGINEERING_BACKLOG.md`](ENGINEERING_BACKLOG.md)。
+
+### 7.1 授權分層（不得混用）
+
+| 授權類型 | 適用範圍 | 預設 |
+|---|---|---|
+| **持續性暫存清理** | Agent **本輪自行建立**、已完成用途、可安全重建、且無 Evidence／Incident／獨有內容保存義務的暫存產物 | 任務 Closeout 時**應**清理；無需另問 Owner |
+| **歷史私人資料清理** | Owner 歷史備份、歷史 UAT DB、私人副本、用途不明資料、他專案資料 | **禁止**擴張持續性授權；須 **Owner 另行明確授權** |
+| **永久工程備份** | Backup Root Canonical Evidence、`BACKUP_INDEX`、歷史 FAIL | **禁止**刪除；僅可依授權更新 INDEX 狀態欄 |
+
+**持續性授權僅適用** Agent 自行建立、已完成用途、可安全重建且無保存義務的暫存產物。  
+該條款**不覆寫** §4／§6 對歷史私人資料、受保護備份、正式資料、Incident 及其他須獨立授權刪除之限制；**亦不得**將 §4「適用授權」或 §7.1 誤讀為通用刪除權。  
+持續性授權**不得**解讀為可任意清理使用者歷史私人資料或共用父目錄（Temp／Backup 父層可能含其他專案）。
+
+### 7.2 任務開始時（強制）
+
+1. **優先重用**既有安全且適用的工作目錄／venv／隔離環境。
+2. **避免**無必要的 Clean Clone、重複 `.venv`、大型完整備份。
+3. **記錄**本輪將新增的重要暫存路徑與用途（可寫私人筆記或 Completion Report；**不得**把私人絕對路徑寫進公開 Git）。
+4. **預先區分**可丟棄產物 vs 必要 Evidence／Candidate／下一階段測資。
+
+### 7.3 任務完成／暫停／交接時（Development／CR／UAT／Handoff／Closeout）
+
+1. 執行 **Temporary Artifact Review**：檢查本輪產生的暫存資料。
+2. 清理符合 §7.1 持續性授權者（含本輪 Clean Clone 的 `.venv`、可重建 cache、已歸檔後多餘的 Temp 工作副本）。
+3. **保留**下一階段 Candidate、必要測資、Owner UAT／Independent CR／歷史 FAIL Evidence。
+4. **不得**為保存少量 Evidence 而永久保留整個 Clean Clone 或虛擬環境；Evidence 應歸檔至 Backup Root（或既有正式 UAT 路徑）後再丟可重建環境。
+5. 若清理已於 `BACKUP_INDEX` 登記的 Temp 來源，須更新 INDEX：原用途、可重建來源、清理原因、日期、刪除／部分保留狀態；**不得**中斷追溯或刪除 Canonical。
+6. Completion Report 須含 **Temporary Artifact Cleanup** 區段（見 Workflow）；無適用項標 `N/A`。
+
+### 7.4 容量與報告誠實性
+
+- 區分：**邏輯檔案大小**、**目錄容量差**、**OS 實際剩餘容量變化**。
+- NTFS hardlink／junction／symlink 可能使「刪除邏輯 MB」遠大於「實際釋放 GB」；**禁止**將邏輯減少冒充 OS 釋放量。
+- 父子目錄容量**不得**重複加總後宣稱可釋放空間。
+
+### 7.5 禁止操作（清理場景）
+
+- `git clean`；無差別刪除整個 Temp／Backup 父目錄或整個 `data/`／`input/`／`output/`。
+- 刪除整個 Backup Root；擅自清理 Cursor AppData、共用 uv cache、其他專案。
+- `git gc`／改寫 Git 歷史／強制刪功能分支（分支保留政策另遵 Workflow）。
+- 開啟、查詢、Hash、複製或修改正式 DB；執行未授權 Migration。
+- 為清理而建立無必要的大型完整備份。

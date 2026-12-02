@@ -10,7 +10,8 @@
 | `docs/DEVELOPMENT_WORKFLOW.md`（本檔） | PRD→TDD→Commit→Push→PR→CI→Review→UAT→Merge；風險導向隔離驗收 |
 | `docs/AGENT_INTEGRITY.md` | 驗收誠信、四態、anti-gaming、反過度工程 |
 | `docs/test/PENDING_DATA_VALIDATION.md` | 持久化待驗證事項（產品沿用擴充；含資料與工程治理 PENDING） |
-| `docs/BACKUP_AND_ARTIFACT_POLICY.md` | 永久備份／暫存產物分類與 INDEX |
+| `docs/BACKUP_AND_ARTIFACT_POLICY.md` | 永久備份／暫存產物分類與 INDEX；**Local Extension: Temporary Artifact Lifecycle** |
+| `docs/ENGINEERING_BACKLOG.md` | 工程 DEFERRED／跨專案整合待辦（非產品需求清單） |
 | `docs/CODING_STANDARDS.md` | Python 風格、Docstring、Type Hints、Ruff 策略（唯一風格權威） |
 | `docs/prd/PRD.md` | 產品需求、業務規則、驗收案例 |
 | `docs/spec/SPEC.md` | 技術規格、schema、FIFO／費用／報表契約、驗證矩陣 |
@@ -284,6 +285,7 @@ Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執�
 - `git diff` 空僅證明所涵蓋 Git 路徑未異動，**不代表**正式 DB 或私人備份內容完整性已驗證。
 - 驗收前檢查：外部路徑、環境變數、私人測資位置、獨立 venv、DB／產出路徑是否指向隔離位置。
 - 缺環境或權限時，相關驗收項標 **`PENDING`**，登記於 [`test/PENDING_DATA_VALIDATION.md`](test/PENDING_DATA_VALIDATION.md)；不停止其他已具備條件的工作。
+- 隔離環境用畢後：依 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) §7 清理**本輪自建**可重建產物；Evidence 歸檔後再丟整棵 Clean Clone／venv；**不必**等整個大型專案結束才清理。
 
 ---
 
@@ -302,6 +304,8 @@ Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執�
 | 讀寫正式 DB／真實對帳單／覆寫歷史 UAT 輸出 | **禁止** | 使用者明確的本機手動驗收指示 |
 | 啟動 DEFERRED／強制新增 NOT_ADOPTED 工具 | **禁止** | Owner 明確授權 |
 | 自行建立 Git Tag／冒充 Independent CR | **禁止** | Owner 明確授權（CR 另指派） |
+| 清理本輪自建可重建暫存（Backup Policy §7.1 持續性） | **允許／應執行** | Closeout 義務；見 §5.1 |
+| 清理歷史私人備份／歷史 UAT DB／他專案／Backup Root Canonical | **禁止** | Owner **另行**明確授權本任務 |
 
 ---
 
@@ -343,6 +347,26 @@ Pytest／Regression 證據強制：
 11. [ ] Code Review：`PASS`／`PASS WITH NOTES`／`FAIL`（Independent；非實作自檢）
 12. [ ] UAT／私人驗收（適用時）通過且證據可追溯；隔離路徑符合 §2.8／§2.10
 13. [ ] 使用者授權後才 Merge；合併後核對 master／CI
+14. [ ] **Temporary Artifact Cleanup**：本輪自建可重建暫存已清理或標 `N/A`；必要 Evidence 已保留（見 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) §7）
+
+### 5.1 Completion Report — Temporary Artifact Cleanup（固定區段）
+
+後續工程 Completion Report（含 Development／CR／UAT／Handoff／Closeout）**須**包含：
+
+```text
+Temporary Artifact Cleanup：
+- 本輪新增的暫存產物
+- 實際刪除項目及路徑（公開報告避免私人敏感細節；細節可留私人 INDEX／日誌）
+- 邏輯容量減少
+- 實際磁碟剩餘容量變化（不得以邏輯 MB 冒充 OS 釋放）
+- 保留項目及原因
+- 延後清理條件
+- 尚需 Owner 授權的項目
+```
+
+無適用項目時標 **`N/A`**。有暫存但未清理須說明原因。**不得**未執行即宣稱已完成。
+
+授權提醒：Closeout 持續性清理僅限 Agent 本輪自建且符合 Backup Policy §7 者；歷史私人備份／UAT DB／Incident 資料須 **另行授權**。
 
 ---
 
