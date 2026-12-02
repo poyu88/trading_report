@@ -715,7 +715,7 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 46798903776](https://github.com/poyu88/trading_report/actions/runs/46798903776)（head `9bd282a`；ruff／pytest） |
 | Stage 1 Closeout | **CLOSED WITH NOTES** |
 | FR-12 母功能 | **不得**標完整 CLOSED（Stage 2 未完成） |
-| Stage 2 | **IN_DEVELOPMENT**（分支 `feature/annual-fifo-detail-report-stage2`；見 §1.50；**不**重開 Stage 1） |
+| Stage 2 | **CLOSED WITH NOTES**（見 §1.50／§1.51；**不**重開 Stage 1） |
 | 正式 DB Incident／VP-TR-005 | Incident **OPEN**；VP-TR-005 流程標 **PAUSED**、工程四態仍 **PENDING**（見 `PENDING_DATA_VALIDATION`；不因交付解除） |
 | 功能分支 | 本機及遠端 **保留**（未刪除） |
 | Independent Closeout Review | **PASS WITH NOTES**（2026-12-02）：交付證據核對通過；NOTES＝本節 tip／Closeout CI 紀錄落後（本輪文件修正）＋VP-TR-005 雙軌用語澄清 |
