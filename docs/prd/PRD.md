@@ -178,9 +178,9 @@
 
 產品流程：**交易匯入 → FIFO 配對 → 配對結果入庫 → 年度資料查詢與投影 → Excel 報表**。FIFO 配對與報表匯出為**獨立產品責任**；報表**不得**執行或靜默觸發 FIFO（含唯讀重算、失敗後自動重算）。
 
-**Stage 1（報表引擎＋非互動 CLI；本契約凍結範圍）**
+**Stage 1（報表引擎＋非互動 CLI；Contract Frozen；Owner UAT PASS；Allow Partial 已納入；Candidate Freeze 見 TDD_STATUS §1.48；完整歷史 all-accounts＝PENDING；Stage 2 未實作）**
 
-- 重用已歸檔且**有效**的 `AllocationRun`／`FifoAllocation`／`TradeRow`／`OpeningLotRow`／`ReconciliationIssueRow` 與既有未售重建、`project_detail_rows`、`report_finance`、`DETAIL_FIELDS`／`write_detail_xlsx`。
+- 重用已歸檔且**有效**的 `AllocationRun`／`FifoAllocation`／`TradeRow`／`OpeningLotRow`／`ReconciliationIssueRow` 與既有未售重建、`project_detail_rows`、`report_finance`、`DETAIL_FIELDS`，以及明細列寫入 helper（`write_detail_row_cells`；年度簿冊另以 `annual_writer` 組裝摘要 sheet，**不**整檔呼叫 `write_detail_xlsx`）。
 - **固定年度截止日**：歷史年度預設該年最後一天；目前年度預設今天；允許指定同年度較早截止日；**禁止**未來日期或未來年度。
 - 各選定帳戶：取**最新** run → 檢查演算法版本、狀態、`input_fingerprint` 與完整性 → 依 SELL 日過濾截止日內 allocation → 僅納截止日前已存在之 BUY／opening 重建未售 → 既有投影／財務 → **最後**依 BUY 日過濾歸屬年度 → 明細＋摘要 → XLSX。
 - **禁止**先按買入年篩選再配對；**禁止**以全歷史 DetailRow 年過濾取代截止日投影；不跨帳戶配對。
@@ -189,8 +189,8 @@
 - 支援單一帳戶、指定券商、全部帳戶；合併報表須有帳戶追溯資訊，**不**改 A～W 23 欄。
 - 年度摘要：同一 XLSX **獨立工作表**；明細 sheet **無**底部合計。多幣別分別計算、不得無匯率直加。
 - 不強制每次附 FIFO trace／audit／conservation 全套；須保留配對來源、截止日與完整性必要資訊。
-- **零 DB 寫入**（含 trades、allocations、runs、issues、`ReportRun`）。預設拒絕不完整或適用 blocking；**不**新增年報 DRAFT／`--allow-partial`（既有 `report detail` 契約不變）。
-- 缺失／過期／不完整／版本不符：明確拒絕並提示建議配對更新；**不得**回退較舊 run、不得自動 `match fifo`。
+- **零 DB 寫入**（含 trades、allocations、runs、issues、`ReportRun`）。預設完整模式拒絕截止日適用之 blocking；可用 `report annual --allow-partial` 產 **DRAFT**（語意對齊 `report detail --allow-partial`：保留已配對／未售，未配對賣出獨立例外說明，不虛構買入成本／損益）。
+- 缺失／過期／真正數量守恆失敗／版本不符：即使 `--allow-partial` 仍明確拒絕並提示建議配對更新；**不得**回退較舊 run、不得自動 `match fifo`。
 - **不**改 schema／Migration；**不**新增 `LotRemaining` 或年度快照表；**不**改 FIFO 演算法或費用落點公式。
 - Stage 1 **不**改 `workflow menu`、`report detail`、匯入流程。
 
@@ -284,7 +284,7 @@
 4. `實際報酬率`、`大盤連動性` 原先的明確算法？**預設留空，不臆測。**
 5. 其他交易類型、股數單位（股／張）、手續費折抵、特殊稅費？**已定案：自動處理明確可辨識的現股（CASH）與現沖（DAY_TRADE）；融資／融券／配股等其餘類型列例外，不自行擴張。**
 6. 如同一檔不同匯入檔重複包含實際相同成交，需依來源交易 ID 或人工核准建立合併關係。
-7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；年報無 DRAFT；完全零 DB 寫入。細節以 SPEC 為準。
+7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
 
 ## 12. V1 不做的事
 

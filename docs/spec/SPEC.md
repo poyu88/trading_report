@@ -627,7 +627,9 @@ class DetailRow:
 - 不跨幣別無匯率加總；統計報表可以有合計列，**但明細報表嚴格沒有**。
 - **FR-12 年度 FIFO 交易明細**（§9.1）屬 P0 明細系譜：依**已歸檔**配對做截止日投影後再依買入年過濾；**不是** P1 `report stats`，亦**不得**改寫 §8 明細無底部合計契約。
 
-### 9.1 年度 FIFO 交易明細報表（FR-12；契約凍結）
+### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 Development Completed／Candidate 尚未 Freeze）
+
+> **狀態（2026-12-02）**：業務契約 J-01～J-13／ANN-01～ANN-21 **Contract Frozen**（`b00bd5c`＋Allow Partial 補裁）。Stage 1 產品功能 **Owner UAT PASS**；Allow Partial UAT **PASS**；**Candidate Freeze**（產品 Commit 見 `TDD_STATUS` §1.48）。完整歷史資料 all-accounts 正式檔驗收＝**PENDING**（非阻擋）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**。Stage 2 **未實作**。不得將 Owner Acceptance 誤寫成完整歷史資料驗收通過或 Merge 完成。
 
 產品責任分離：`match fifo` 負責寫入版本化配對；`report annual` 只做**查詢與投影匯出**。報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`（含唯讀重算或失敗後自動重算）。
 
@@ -648,9 +650,9 @@ class DetailRow:
 
 1. 只取該帳戶**最新** `AllocationRun`（`started_at_utc` 降序第一筆）；**禁止**回退較舊 run。
 2. 於**同一讀取快照**內完成：載入 run、其 `FifoAllocation`、相關 `TradeRow`／`OpeningLotRow`（approved）、`ReconciliationIssueRow`，並以**同一批** trades／opening 重算 `input_fingerprint` 與 run 內存指紋比對。
-3. 阻擋條件（拒絕匯出、說明原因、建議手動 `match fifo`，**不**自動執行）：run 缺失；fingerprint 不一致（過期）；`algorithm_version` 與現行 `ALGORITHM_VERSION` 不符；完整性／數量守恆檢查失敗；存在**對該截止日視角適用**之 blocking issues。
+3. 阻擋條件（拒絕匯出、說明原因、建議手動 `match fifo`，**不**自動執行）：run 缺失；fingerprint 不一致（過期）；`algorithm_version` 與現行 `ALGORITHM_VERSION` 不符；真正數量守恆／結構損壞（超配等）。
 4. Blocking 適用性：不得把截止日**之後**才發生之問題無條件算成歷史年度缺陷。若既有資料無法可靠判定 issue 的歷史適用範圍 → **保守阻擋**並說明，不得冒充完整報表。
-5. Stage 1 **不**提供年報 `--allow-partial`／DRAFT；既有 `report detail` 之 DRAFT 契約**不變**。
+5. **完整模式**（預設）：存在**對該截止日視角適用**之 blocking issues → 拒絕正式匯出。**部分模式**（`report annual --allow-partial`）：語意對齊 `report detail --allow-partial`——仍驗證 run／指紋／版本／真正守恆；允許 `completed_with_issues` 等有效 run；主明細僅含已配對／未售買進；未配對賣出進「FIFO例外明細」；檔名標 `DRAFT`；摘要標資料不完整。不得以 force／ignore-errors 繞過缺失／過期／版本不符／真正守恆失敗／隔離閘門。既有 `report detail` DRAFT 契約**不變**。
 
 #### 9.1.3 截止日投影步驟（不得替換）
 
@@ -673,7 +675,7 @@ class DetailRow:
 | 合併報表 | 允許單一 XLSX；帳戶追溯放在**年度摘要**工作表及／或檔案層中繼資訊；**不**新增 A～W 第 24 欄、不改 canonical 欄義 |
 | 明細 sheet | 沿用 §8.1／`DETAIL_FIELDS` 23 欄；**無**底部合計列（REP-02） |
 | 摘要 sheet | 同一活頁簿獨立工作表；重用既有成本／收入／費用落點；區分買入總成本、已結清成本、未結清成本、已結清收入、已實現損益、已結清整體獲利率、費用；**按幣別分別**合計，禁止無匯率跨幣別直加；未結清成本**不得**計為虧損 |
-| 配套檔 | 不強制每次輸出 FIFO trace／audit／conservation 全套；輸出須能辨識配對 `run_id`、演算法版本、`as_of`、報表年與完整性結論 |
+| 配套檔 | 同一 XLSX 含年度明細、年度摘要、FIFO例外明細；不強制另附 detail 全套 trace／audit／conservation；輸出須能辨識配對 `run_id`、演算法版本、`as_of`、報表年與完整性／DRAFT 結論 |
 | DB 寫入 | **完全零寫入**：不寫 trades、allocations、allocation_runs、reconciliation_issues、`ReportRun` |
 | Schema | 不改 DB Schema；不 Migration |
 
@@ -786,21 +788,22 @@ $env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
 uv run python -m backend.cli --db data\uat\b1a\trading.db workflow apply-batch --input-dir data\uat\b1a\input
 ```
 
-### 10.5 年度 FIFO 交易明細（FR-12 Stage 1；契約凍結，實作前）
+### 10.5 年度 FIFO 交易明細（FR-12 Stage 1；Contract Frozen；Owner UAT PASS／Candidate Freeze）
 
 | 規則 | 契約 |
 |---|---|
 | 命令 | `report annual`（隸屬既有 `report` 子命令；**不**改變 `report detail` 行為） |
 | 必要 | `--year YYYY`；帳戶範圍（單一 `--account`，或指定 `--broker`，或全部帳戶之明確旗標／約定，實作時與本表一致） |
-| 可選 | `--as-of YYYY-MM-DD`（須符合 §9.1.1）；`--output-dir` |
-| 禁止 | 報表路徑執行 FIFO；年報 `--allow-partial`；寫入任何業務表／`ReportRun` |
-| 失敗 | 缺失／過期／版本不符／不完整／適用 blocking／非法截止日 → Exit ≠ 0，訊息含原因與建議 `match fifo` |
-| 成功 | 寫入 XLSX（明細＋摘要）；防覆寫（`unique_output_path` 語意）；stdout 顯示完整路徑 |
+| 可選 | `--as-of YYYY-MM-DD`（須符合 §9.1.1）；`--output-dir`；`--allow-partial`（DRAFT；對齊 detail） |
+| 禁止 | 報表路徑執行 FIFO；寫入任何業務表／`ReportRun`；通用 force／ignore-errors |
+| 失敗 | 缺失／過期／版本不符／真正守恆失敗／完整模式下適用 blocking／非法截止日／範圍互斥 → Exit ≠ 0，訊息含原因與建議 |
+| 成功 | 寫入 XLSX（明細＋摘要＋例外）；有適用 blocking 且 `--allow-partial` 時檔名含 `DRAFT`；防覆寫；stdout 顯示完整路徑 |
 
 ```powershell
 # 契約示意（隔離 DB；實作後以 --help 為準）
 uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --account "main" --output-dir output/uat_example
 uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --as-of 2025-06-30 --account "main" --output-dir output/uat_example
+uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --all-accounts --allow-partial --output-dir output/uat_example
 ```
 
 **Stage 2（另案）**：於 `workflow menu` 整合配對更新與年度報表；不在選單層重實作投影／財務／FIFO。
@@ -875,7 +878,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 | ANN-09 | 多幣別摘要 | 各幣別分開合計；無匯率不得跨幣別加總 |
 | ANN-10 | 過期／缺失 run | fingerprint 不符或無 run → 拒絕；訊息含建議配對更新 |
 | ANN-11 | 不回退舊 run | 最新 run 無效時不得改用較舊 run 出表 |
-| ANN-12 | blocking 截止日語意 | 截止日後問題不無條件汙染歷史年；無法判定則保守阻擋 |
+| ANN-12 | blocking 截止日語意 | 截止日後問題不無條件汙染歷史年；無法判定則保守阻擋；**完整模式**擋適用 blocking |
 | ANN-13 | 讀取一致性 | 指紋檢查與投影使用同一資料快照 |
 | ANN-14 | 不呼叫 FIFO 引擎 | 年報程式路徑不得 import／呼叫 `run_fifo`／`match_fifo_for_account`（契約測／靜態或注入哨兵） |
 | ANN-15 | 零 DB 寫入 | 匯出前後 trades／allocations／runs／issues／report_runs 計數與指紋不變 |
@@ -884,6 +887,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 | ANN-18 | 未結清儲存格留白 | 賣方／損益／報酬率為 Excel 真正空白，非 0／字串 |
 | ANN-19 | 無該年列 | 僅明細表頭（可加空摘要）；不造假資料列 |
 | ANN-20 | 非法 as_of／未來年 | 拒絕匯出 |
+| ANN-21 | 年報 `--allow-partial` | 完整模式仍擋適用 blocking；部分模式產 DRAFT＋FIFO例外明細、保留正常配對／未售；未配對 SELL 不虛構買入年；過期／缺失 run 仍拒；零寫入／不呼叫 FIFO |
 
 ### 12.1 必要測試隔離
 

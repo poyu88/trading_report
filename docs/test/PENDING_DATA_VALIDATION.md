@@ -309,4 +309,6 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 | B3-REAL-RT | 標準交易 CSV 以真實券商隔離 Source→Export→ADD→Target Round-trip | **PENDING_DATA**（2026-11-29：僅 TEST ONLY UAT `20261129T213000Z_standard_trade_b3`；待 Owner 指定真實來源） |
 | CR-06B／06C | 原始九筆 Excel／Trace／獨立 C 第一片段費用落點已驗；**非零利息真實樣本**仍缺 | 見 `PR12_ORIGINAL_CR_WRITEOFF.md`；占位 `test_cr06c_nonzero_interest_first_fragment_pending_data`（skip）；稽核見 `PR12_TEST_DATA_SOURCE_AUDIT.md` |
 | 真實帳戶副本 UAT 重跑 | Round-4 checklist；完整帳戶一致性隔離 UAT | **PENDING_DATA**（環境／資料；非原始 CR 程式 OPEN） |
+| FR-12-REAL-ALL-ACCOUNTS | 全券商／全帳戶**完整模式正式檔**合併年報；缺期初致 blocking | **PENDING_DATA（非阻擋）**（2026-12-02 Owner UAT PASS 係針對 Allow Partial DRAFT／產品功能；`--allow-partial` Evidence：`output/uat_fr12_annual_real/20261202T090000_plus_0800_allow_partial/`；**不得**將 Owner Acceptance 解讀為完整歷史 all-accounts 正式檔通過） |
+| FR-12-REAL-TWOPASS-CROSSYEAR | 真實資料上同日 Two-Pass／跨年舊庫存優先之年報代表案例 | **PENDING_DATA（非阻擋）**（Allow Partial 合併 DRAFT 已交付；嚴格 Two-Pass／跨年代表覆蓋仍待更完整歷史樣本） |
 | Manifest Pydantic／mypy／Hypothesis／Mutation／完整稅務引擎 | 獨立評估 | DEFERRED |

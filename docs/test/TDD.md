@@ -154,6 +154,6 @@ uv run pytest tests/test_tdd_cli_contract.py::test_10_fifo_never_matches_buys_fr
 
 業務驗收條件以 `docs/spec/SPEC.md` §12 驗證矩陣為準。本檔規範「如何用 TDD 交付」；覆蓋缺口與實際通過狀態以 `TDD_STATUS.md` 為準，不得在狀態檔虛構通過。
 
-**FR-12（年度 FIFO 明細）**：產品／技術契約以 `docs/prd/PRD.md` FR-12 與 `docs/spec/SPEC.md` §9.1／§10.5／ANN-01～ANN-20 為準；生命週期登錄 `TDD_STATUS.md` 之 `fr12_annual_fifo_detail_v1`。Contract Freeze ≠ 已實作；授權 Development 後須先 RED。ANN-04 等價性僅允許在經授權之 TEST_ONLY 隔離測試中執行 FIFO，**不得**納入正式 `report annual` 路徑。
+**FR-12（年度 FIFO 明細）**：產品／技術契約以 `docs/prd/PRD.md` FR-12 與 `docs/spec/SPEC.md` §9.1／§10.5／ANN-01～ANN-21 為準；生命週期登錄 `TDD_STATUS.md` 之 `fr12_annual_fifo_detail_v1`。含完整模式與 `report annual --allow-partial`（DRAFT；對齊 `report detail`）。ANN-04 等價性僅允許在經授權之 TEST_ONLY 隔離測試中執行 FIFO，**不得**納入正式 `report annual` 路徑。Owner UAT／Candidate 狀態以 `TDD_STATUS.md` §1.48 為準（完整歷史 all-accounts 正式檔仍可 PENDING）。
 
 本機 REGRESSION（`uv run pytest`）通過後，仍須依 `docs/DEVELOPMENT_WORKFLOW.md` 完成 GitHub CI、Code Review 與（適用時）人工 UAT，才可合併。**本機 pytest ≠ GitHub CI ≠ 人工 UAT。**
