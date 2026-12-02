@@ -194,7 +194,7 @@
 - **不**改 schema／Migration；**不**新增 `LotRemaining` 或年度快照表；**不**改 FIFO 演算法或費用落點公式。
 - Stage 1 **不**改 `workflow menu`、`report detail`、匯入流程。
 
-**Stage 2（Owner UAT PASS；Final Acceptance／Delivery 見 TDD_STATUS §1.51；交付完成後＝CLOSED WITH NOTES）**：於既有 `workflow menu` 選項 8／9 整合 FIFO 配對更新與年度報表入口；沿用 B1-A UX；不另建主選單；選單／orchestration 層重用 Stage 1 服務與 `match_fifo_for_account`，**不**重實作 FIFO／財務／年度投影／Writer。Stage 1＝**CLOSED WITH NOTES**。完整歷史 all-accounts／Two-Pass 真實驗收仍 **PENDING**（非阻擋）。
+**Stage 2（CLOSED WITH NOTES；Owner UAT PASS；PR #25／Merge 見 TDD_STATUS §1.51）**：於既有 `workflow menu` 選項 8／9 整合 FIFO 配對更新與年度報表入口；沿用 B1-A UX；不另建主選單；選單／orchestration 層重用 Stage 1 服務與 `match_fifo_for_account`，**不**重實作 FIFO／財務／年度投影／Writer。Stage 1＝**CLOSED WITH NOTES**。FR-12 母功能＝**CLOSED WITH NOTES**。完整歷史 all-accounts／Two-Pass 真實驗收仍 **PENDING**（非阻擋）。Closeout ≠ 正式 DB 恢復安全。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 

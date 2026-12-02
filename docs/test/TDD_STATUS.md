@@ -758,11 +758,17 @@
 | Product Candidate | **`e58d994`** — `add：完成 FR-12 年度報表及 FIFO 配對 CLI 整合`（6 檔；不含 data／input／output） |
 | Candidate Freeze | **LOCKED** @ `e58d994`（至 Tip 僅允許純文件） |
 | Independent CR（凍結版） | **PASS WITH NOTES**（CR-N06／路徑複雜度 Note；無阻擋缺陷） |
-| Push／PR／Merge | （交付執行後於 Closeout 補登；不預寫） |
+| Push | **完成**（`feature/annual-fifo-detail-report-stage2` → origin） |
+| PR | [#25](https://github.com/poyu88/trading_report/pull/25) **MERGED**（Head `90a9bc6`＝Candidate＋Freeze 文件） |
+| GitHub CI（PR） | **PASS** — [run 46814362449](https://github.com/poyu88/trading_report/actions/runs/46814362449)（ruff／pytest） |
+| Merge Commit | `fd59c6e` — `Merge pull request #25 from poyu88/feature/annual-fifo-detail-report-stage2` |
+| GitHub CI（master／Merge） | **PASS** — [run 46814479440](https://github.com/poyu88/trading_report/actions/runs/46814479440) |
+| master 同步 | Merge 後 tip＝`fd59c6e`（本機／`origin/master`）；後續 Closeout 文件 Commit tip **≥** 本 Merge，不改寫上列不可變 SHA |
 | Stage 1 | 維持 **CLOSED WITH NOTES** |
-| Stage 2 Closeout | 交付完成後標 **CLOSED WITH NOTES** |
-| FR-12 母功能 | 交付完成後標 **CLOSED WITH NOTES** |
+| Stage 2 Closeout | **CLOSED WITH NOTES** |
+| FR-12 母功能 | **CLOSED WITH NOTES**（REAL-*／Incident 非阻擋保留） |
 | 維持 PENDING／Incident | FR-12-REAL-* PENDING；Incident OPEN；VP-TR-005 PAUSED／PENDING |
+| 功能分支 | 本機及遠端 **保留** |
 
 #### Independent CR 重點（Candidate `e58d994`；自檢記錄，交付後可另由 Reviewer 複審）
 
@@ -978,7 +984,7 @@
 | `sinopac_import_a3_b2_v1` | 永豐 XLSX：Profile＋現買／現賣；應付／應收推導淨收付；合計排除；同檔去重 | 2026-11-29；`test_sinopac_import_a3_b2` **4 failed**（缺 profile） | 2026-11-29；`sinopac_xlsx_v1`＋normalizer 最小擴充；工作區尚未 commit | 無 | **330 passed／1 skipped**／107.45s | Fresh UAT run `20261129T200500Z_sinopac_a3b2`；DAY_TRADE 真實覆蓋 PENDING；Commit 待授權 |
 | `standard_trade_export_import_v1` | B3：標準 CSV 匯出／空白模板／REFERENCE／ADD 匯入／Round-trip／去重／錯誤 | 2026-11-29；收集期缺 `export_service` → ImportError | 2026-11-29；export_service＋profile＋normalizer／import／CLI；CR 修正（ADD 必填先驗、row_action 半填、broker/account mismatch） | 無獨立 restruct | **363 passed／1 skipped**／86.29s | Fresh UAT `20261129T213000Z_standard_trade_b3`（TEST ONLY）；真實來源 Round-trip PENDING；Commit 待授權 |
 | `fr12_annual_fifo_detail_v1` | FR-12 Stage 1：歸檔 Allocation 截止日投影、買入年歸屬、摘要／例外、`report annual`（含 `--allow-partial`）、零 DB 寫入、不呼叫 FIFO | 2026-12-01～02；ANN-03／07／14／15／21 等 | 2026-12-02；年報引擎＋CLI＋Allow Partial；年報測 **20 passed**；Owner UAT PASS；產品 Commit `ad3c681` | CR-N05：`write_detail_row_cells` | 凍結後 **425 passed／1 skipped**／134.97s；ruff Exit 0；PR／master CI PASS | Stage 1 **CLOSED WITH NOTES**（§1.49；Merge `06ea676`／PR #24）；完整歷史 all-accounts **PENDING** |
-| `fr12_stage2_workflow_menu_v1` | FR-12 Stage 2：workflow menu 8／9；FIFO 批次＋年度多選；重用 Stage 1；錯誤分類 | 2026-12-02；CR-N01～N08 | 產品 Commit `e58d994`；Owner UAT PASS | CR rem 分類／取消／多年度 | 凍結後 **449 passed／1 skipped**／257.02s；ruff Exit 0 | Candidate **LOCKED** `e58d994`；Delivery／Closeout 見 §1.51 |
+| `fr12_stage2_workflow_menu_v1` | FR-12 Stage 2：workflow menu 8／9；FIFO 批次＋年度多選；重用 Stage 1；錯誤分類 | 2026-12-02；CR-N01～N08 | 產品 Commit `e58d994`；Owner UAT PASS | CR rem 分類／取消／多年度 | 凍結後 **449 passed／1 skipped**／257.02s；ruff Exit 0；PR／master CI PASS | Stage 2 **CLOSED WITH NOTES**（§1.51；Merge `fd59c6e`／PR #25）；FR-12 母功能 **CLOSED WITH NOTES**；REAL-* **PENDING** |
 
 **記錄欄位最低要求**
 
@@ -1105,3 +1111,4 @@ uv run pytest -v --tb=line
 | 2026-12-02 | **`fr12_annual_stage2_workflow_integration_v1`**：分支 `feature/annual-fifo-detail-report-stage2`；menu 8／9＋`workflow_stage2_service`；測 **14**；全量 **439 passed／1 skipped**／161.17s；ruff Exit 0；隔離 TEST_ONLY Evidence `output/uat_fr12_stage2/20261202_stage2_orch/`；Development CR PASS WITH NOTES；**未**產品 Commit／Push／PR／Merge；Stage 1 不重開。 |
 | 2026-12-02 | **`fr12_annual_stage2_cr_remediation_v1`**：CR-N01～N08；`classify_annual_export_error`；CLI 取消／Allow Partial 互動測；多年度部分成功＋全域 `not_run`；Stage2 測 **24**；Owner UAT DB `data/uat/fr12_stage2/stage2_owner_uat.db`；**未** Commit／Push；origin/master 仍 `9bd282a`（Notes `17c6ab2`／`feb7e80` 未 Push）。 |
 | 2026-12-02 | **`fr12_stage2_candidate_freeze_v1`**：Owner UAT PASS；產品 Commit `e58d994`；Candidate **LOCKED**；凍結後 ruff Exit 0；pytest **449 passed／1 skipped**／257.02s；Independent CR **PASS WITH NOTES**；CR-N06／路徑 Note 接受；Push／PR／Merge 待本輪交付。 |
+| 2026-12-02 | **`fr12_stage2_delivery_closeout_v1`**：Push；PR [#25](https://github.com/poyu88/trading_report/pull/25) MERGED（Head `90a9bc6`；Merge `fd59c6e`）；PR CI [46814362449](https://github.com/poyu88/trading_report/actions/runs/46814362449) PASS；master CI [46814479440](https://github.com/poyu88/trading_report/actions/runs/46814479440) PASS；Stage 2／FR-12 母功能 **CLOSED WITH NOTES**；Stage 1 維持；REAL-*／Incident／VP-TR-005 維持；功能分支保留；含 Stage 1 Notes `17c6ab2`／`feb7e80` 一併入 master。 |

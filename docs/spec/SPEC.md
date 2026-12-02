@@ -629,7 +629,7 @@ class DetailRow:
 
 ### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 CLOSED WITH NOTES）
 
-> **狀態（2026-12-02）**：業務契約 J-01～J-13／ANN-01～ANN-21 **Contract Frozen**（`b00bd5c`＋Allow Partial 補裁）。Stage 1 Closeout＝**CLOSED WITH NOTES**（PR #24／`06ea676`；Candidate `ad3c681`）。Stage 2 Owner UAT **PASS**；CR-N01～N08 Remediation 已接受；Final Acceptance／Delivery／Closeout 見 `TDD_STATUS` §1.51（交付完成後 Stage 2 與 FR-12 母功能＝**CLOSED WITH NOTES**）。完整歷史 all-accounts／Two-Pass＝**PENDING**（非阻擋）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／工程 **PENDING**。不得解讀為完整歷史資料驗收通過或正式 DB 恢復安全。
+> **狀態（2026-12-02）**：業務契約 J-01～J-13／ANN-01～ANN-21 **Contract Frozen**。Stage 1＝**CLOSED WITH NOTES**（PR #24／`06ea676`；Candidate `ad3c681`）。Stage 2＝**CLOSED WITH NOTES**（Owner UAT PASS；Candidate `e58d994`；PR [#25](https://github.com/poyu88/trading_report/pull/25)／Merge `fd59c6e`；見 `TDD_STATUS` §1.51）。FR-12 母功能＝**CLOSED WITH NOTES**。完整歷史 all-accounts／Two-Pass＝**PENDING**（非阻擋）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／工程 **PENDING**。Closeout ≠ 完整歷史驗收通過或正式 DB 恢復安全。
 
 產品責任分離：`match fifo` 負責寫入版本化配對；`report annual` 只做**查詢與投影匯出**。報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`（含唯讀重算或失敗後自動重算）。
 
@@ -806,7 +806,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --all-accounts --allow-partial --output-dir output/uat_example
 ```
 
-**Stage 2（Owner UAT PASS；Delivery／Closeout 見 §1.51）**：於既有 `workflow menu` 新增選項 8／9（保留既有 0～7 編號）；重用 `match_fifo_for_account`／`generate_annual_detail_report`；支援範圍 Preview＋嚴格 y/Y／n/N 確認、多年度批次（逐年呼叫 Stage 1 服務）、完整／Allow Partial 明確選擇、輸出資料夾與防覆寫、完成後可開資料夾。選單層**不**重實作投影／財務／FIFO／Writer。錯誤分類：帳戶配對業務條件（含演算法版本不符／缺 run／過期）可續跑其他年度；資料庫安全／未知錯誤停止並標未執行。不得靜默切換 Allow Partial；不得暗中執行 FIFO；不得以 Allow Partial 繞過缺 run／過期／版本不符。
+**Stage 2（CLOSED WITH NOTES；見 §1.51）**：於既有 `workflow menu` 新增選項 8／9（保留既有 0～7 編號）；重用 `match_fifo_for_account`／`generate_annual_detail_report`；支援範圍 Preview＋嚴格 y/Y／n/N 確認、多年度批次、完整／Allow Partial、輸出資料夾與防覆寫。選單層**不**重實作投影／財務／FIFO／Writer。業務阻擋可續跑；全域／未知停止。不得靜默切換 Allow Partial；不得暗中執行 FIFO。
 
 ## 11. ACID、備份與資料保護
 
@@ -924,11 +924,11 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 3. 明細＋摘要同一 XLSX；`report annual` CLI（含 `--allow-partial`）；完全零 DB 寫入；不呼叫 FIFO。
 4. ANN-01～ANN-21 與既有 REP／FIFO 回歸；等價性僅 TEST_ONLY。交付見 PR #24／`06ea676`。
 
-### Milestone C3 — Annual Report Menu（FR-12 Stage 2；Owner UAT PASS；Closeout 見 §1.51）
+### Milestone C3 — Annual Report Menu（FR-12 Stage 2；CLOSED WITH NOTES）
 
 1. `workflow menu` 整合配對更新與年度報表；重用 Stage 1 服務。
 2. 不改 Stage 1 業務契約；B1-A UX 回歸。
-3. 交付完成後 Stage 2／FR-12 母功能＝**CLOSED WITH NOTES**（REAL-* 仍 PENDING）。
+3. 交付：PR #25／Merge `fd59c6e`；REAL-* 仍 PENDING。
 
 ### Milestone D（P1）— Stats / UI
 
