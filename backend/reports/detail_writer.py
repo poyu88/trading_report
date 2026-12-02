@@ -64,7 +64,7 @@ def write_detail_xlsx(
         cell.font = Font(bold=True)
 
     for r_idx, row in enumerate(rows, start=2):
-        _write_row(ws, r_idx, row)
+        write_detail_row_cells(ws, r_idx, row)
 
     ws.auto_filter.ref = f"A1:W{max(1, len(rows) + 1)}"
     ws.freeze_panes = "A2"
@@ -77,7 +77,8 @@ def write_detail_xlsx(
     return final_path
 
 
-def _write_row(ws: Worksheet, r_idx: int, row: DetailRow) -> None:
+def write_detail_row_cells(ws: Worksheet, r_idx: int, row: DetailRow) -> None:
+    """寫入 A～W 明細列（含型別／格式）；供 detail 與 annual writer 共用。"""
     values: list[object | None] = [
         row.buy_date,
         row.sell_date,
@@ -113,6 +114,10 @@ def _write_row(ws: Worksheet, r_idx: int, row: DetailRow) -> None:
             cell.number_format = "#,##0.00"
         if c_idx in (19, 20) and value is not None:
             cell.number_format = "0.00%"
+
+
+# 向後相容
+_write_row = write_detail_row_cells
 
 
 def _set_column_widths(ws: Worksheet) -> None:

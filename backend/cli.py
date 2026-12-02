@@ -117,6 +117,25 @@ def _build_parser() -> argparse.ArgumentParser:
     p_detail.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
     p_detail.add_argument("--allow-partial", action="store_true")
 
+    p_annual = report_sub.add_parser("annual", help="年度 FIFO 交易明細（FR-12）", parents=[db_parent])
+    p_annual.add_argument("--year", type=int, required=True, help="報表歸屬年度（買入年）")
+    p_annual.add_argument("--as-of", default=None, dest="as_of", help="截止日 YYYY-MM-DD")
+    p_annual.add_argument("--account", default=None, help="單一帳戶標籤")
+    p_annual.add_argument("--broker", default=None, help="指定券商名稱下全部帳戶")
+    p_annual.add_argument(
+        "--all-accounts",
+        action="store_true",
+        dest="all_accounts",
+        help="全部帳戶（各帳戶獨立投影後合併）",
+    )
+    p_annual.add_argument(
+        "--allow-partial",
+        action="store_true",
+        dest="allow_partial",
+        help="有截止日適用 blocking 時產 DRAFT（語意對齊 report detail --allow-partial）",
+    )
+    p_annual.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+
     p_audit = sub.add_parser("audit", help="稽核摘要", parents=[db_parent])
     p_audit.add_argument("--account", required=True)
 
@@ -353,6 +372,8 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
 
 
 def _cmd_report(args: argparse.Namespace, db_path: Path) -> int:
+    if args.report_command == "annual":
+        return _cmd_report_annual(args, db_path)
     if args.report_command != "detail":
         return 2
     session = _session(db_path)
@@ -370,6 +391,67 @@ def _cmd_report(args: argparse.Namespace, db_path: Path) -> int:
         print(f"例外檔：{exc}")
         return 0
     except BlockingExceptionError as exc:
+        session.rollback()
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 1
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def _cmd_report_annual(args: argparse.Namespace, db_path: Path) -> int:
+    from datetime import date as date_cls
+
+    from backend.services.annual_report_service import (
+        generate_annual_detail_report,
+        validate_account_scope_flags,
+    )
+    from backend.services.batch_workflow_service import assert_isolated_db_path
+
+    # 參數互斥盡量在開啟 DB 前完成
+    try:
+        validate_account_scope_flags(
+            account=getattr(args, "account", None),
+            broker=getattr(args, "broker", None),
+            all_accounts=bool(getattr(args, "all_accounts", False)),
+        )
+    except TradingReportError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 2
+
+    as_of = None
+    if getattr(args, "as_of", None):
+        try:
+            as_of = date_cls.fromisoformat(args.as_of)
+        except ValueError:
+            print(f"錯誤：無效截止日 {args.as_of!r}（需 YYYY-MM-DD）", file=sys.stderr)
+            return 2
+
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 1
+
+    session = _session(db_path)
+    try:
+        path = generate_annual_detail_report(
+            session,
+            report_year=int(args.year),
+            as_of=as_of,
+            output_dir=Path(args.output_dir),
+            account_labels=[args.account] if args.account else None,
+            broker_name=args.broker,
+            all_accounts=bool(args.all_accounts),
+            allow_partial=bool(getattr(args, "allow_partial", False)),
+        )
+        # 契約：零 DB 寫入 — 明確 rollback，避免意外 flush
+        session.rollback()
+        print(f"年度明細報表：{path.resolve()}")
+        return 0
+    except TradingReportError as exc:
         session.rollback()
         print(f"錯誤：{exc}", file=sys.stderr)
         return 1
