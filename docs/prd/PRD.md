@@ -196,6 +196,26 @@
 
 **Stage 2（CLOSED WITH NOTES；Owner UAT PASS；PR #25／Merge 見 TDD_STATUS §1.51）**：於既有 `workflow menu` 選項 8／9 整合 FIFO 配對更新與年度報表入口；沿用 B1-A UX；不另建主選單；選單／orchestration 層重用 Stage 1 服務與 `match_fifo_for_account`，**不**重實作 FIFO／財務／年度投影／Writer。Stage 1＝**CLOSED WITH NOTES**。FR-12 母功能＝**CLOSED WITH NOTES**。完整歷史 all-accounts／Two-Pass 真實驗收仍 **PENDING**（非阻擋）。Closeout ≠ 正式 DB 恢復安全。
 
+### FR-13：個股全歷史交易報表（P0；分階段）
+
+產品目的：以**單一股票識別**為中心，整合全部歷史年度、券商與帳戶之原始交易與已歸檔 FIFO 結果，供後續查詢、匯出與投資檢討。與 **FR-12（買入年度分類）** 為不同產品功能；**不得**重開已結案 FR-12。
+
+產品流程：**既有匯入 → 既有 FIFO 入庫 → 個股唯讀關聯查詢 →（後續 Stage）報表模型／Excel／CLI**。查詢與報表路徑**不得**執行或靜默觸發 FIFO；**不得**寫入交易 DB；**不得**另建平行 FIFO／財務引擎。
+
+**與其他產品邊界**：本功能之未結清股數／剩餘成本屬個股交易明細必要欄位，**不**解除「庫存與持股成本報表」之 DEFERRED；**不**等同 FR-07 統計報表、獨立未實現損益產品、績效分析或 Dashboard。未實現損益本產品 Stage 內**留白**；不提供手動評價價、行情 API 或 K 線整合（Future／DEFERRED）。
+
+**Stage 1（本輪授權；Existing Data Contract & Stock History Query）**
+
+- 確認正式 FR＝**FR-13**；Stage ID＝`fr13_stage1_stock_history_query`。
+- 盤點並重用既有 `TradeRow`／`OpeningLotRow`／`AllocationRun`／`FifoAllocation`／`ReconciliationIssueRow` 與帳戶／券商關聯；股票代號／名稱以交易列字串為準（保留前導零）；**無**獨立股票主檔時不得虛構產業／市場。
+- 交付最小可用**唯讀**個股歷史查詢：依代號查詢、（資料允許時）名稱搜尋與同名歧義回報、全歷史年度、跨券商／帳戶整合顯示且保留來源與交易 ID、確定性排序、空結果處理。
+- 原始交易與 FIFO 配對以**分離集合**關聯（禁止一對多 JOIN 造成原始交易／費用／股數重複累加）；回傳相關 issues；以中性集合標示「無 FIFO 連結」之交易 ID（**≠**未結清；部分結清／剩餘部位屬 Stage 3）。
+- 暴露所用 `AllocationRun` 追溯欄位；**不**於 Stage 1 驗證 fingerprint／版本／完整性；不得冒充 FR-12 等級正式報表。
+- **禁止**本 Stage：新增／修改持久化 Schema、Migration、存取正式 DB、變更 FIFO／財務公式、Excel Writer、CLI 選單、自動 FIFO 更新。
+- Stage 2～6（主檔／報表核心／Excel／CLI／整合交付）與 Future K 線階段須**另行授權**。
+
+**Stage 2（契約方向已裁示；實作未授權）**：建立 `stock_master`，以 **`stock_id` TEXT＝既有 `symbol` 為自然主鍵**（拒絕 `security_id`／UUID）；`stock_name`／`industry`（可空）；邏輯關聯 `trades.symbol`；歷史 `trades.name` 不覆寫；報表查詢不寫主檔。細節見 SPEC §9.2.4。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |
@@ -273,8 +293,10 @@
 - **P0 / Milestone 1 — 資料層**：原始檔格式偵測、券商 mapping profile、正規化、SQLite schema、去重及驗證。
 - **P0 / Milestone 2 — 配對層**：Opening lots 政策、FIFO 演算法、費用一次性落點、完整稽核與例外管理。
 - **P0 / Milestone 3 — 報表層**：按舊紀錄表 23 欄產生**純明細 XLSX**，型別驗證、無總計列、CLI 與完整測試。
-- **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。
-- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12 年度明細≠P1 統計報表。**
+- **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
+- **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
+- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13 ≠ P1 統計報表；≠ 獨立庫存報表。**
+- **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 
 ## 11. 未確認的業務決策（Agent 不得自行假定）
 
@@ -285,6 +307,8 @@
 5. 其他交易類型、股數單位（股／張）、手續費折抵、特殊稅費？**已定案：自動處理明確可辨識的現股（CASH）與現沖（DAY_TRADE）；融資／融券／配股等其餘類型列例外，不自行擴張。**
 6. 如同一檔不同匯入檔重複包含實際相同成交，需依來源交易 ID 或人工核准建立合併關係。
 7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
+8. 個股全歷史報表之未實現損益與評價價？**已定案（FR-13）：** 本產品不提供手動評價價、行情下載或外部 API；未結清損益欄位留白；保留剩餘股數／剩餘成本／已有合法費用。K 線關聯屬 Future／DEFERRED。
+9. 個股報表是否新增持久化股票主檔／Schema？**Stage 1 不授權**；若既有交易列不足再於 Stage 2 提設計供 Owner 核准。
 
 ## 12. V1 不做的事
 

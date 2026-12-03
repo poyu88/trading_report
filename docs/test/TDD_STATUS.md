@@ -794,6 +794,43 @@
 | CR-N06 | **NOTE（非阻擋）** | Stage 2 仍依賴 `_fingerprint_inputs` 等私有 helper；本輪不重開 Stage 1 公開介面 |
 | CR-N07／N08 | **FIXED／NOTE** | 互動測覆蓋 8／9 取消、Allow Partial 明確接受／拒絕；輸出路徑選擇保留現況（無安全缺陷） |
 
+### 1.52 FR-13 Stage 1 — Stock History Query Development
+
+| 項目 | 結果 |
+|---|---|
+| 正式 FR | **FR-13**（既有 FR-01～FR-12 之後；無衝突） |
+| Stage ID | `fr13_stage1_stock_history_query` |
+| 分支 | `feature/individual-stock-history-stage1`（自 master `09dbb17`） |
+| 範圍 | 唯讀個股歷史查詢＋PRD／SPEC 登錄；**無** Schema／Migration／Excel／CLI 選單 |
+| 模組 | `backend/services/stock_history_query.py` |
+| 測試 | `tests/test_fr13_stock_history_query.py`（SH-01／05～07／16～18／20／29／31／32＋無 run 未連結） |
+| TDD 備註 | 測試與實作同輪撰寫；首次可執行失敗為 fixture 適配（`make_session_factory` 誤傳 Path）；修正後目標測一次通過。**據實**非經典「先 RED 業務失敗再 GREEN」；不虛構 RED 歷史 |
+| Targeted | `uv run pytest tests/test_fr13_stock_history_query.py -q` → **10 passed**（2026-12-02） |
+| Ruff | `uv run --locked ruff check backend/services/stock_history_query.py tests/test_fr13_stock_history_query.py` → Exit **0** |
+| REGRESSION | `uv run --locked pytest -q` → **459 passed／1 skipped**／385.61s；Exit **0**（2026-12-02；不得冒充歷史 449） |
+| 正式 DB | **未**開啟／查詢／Hash／複製／修改 |
+| Schema／Migration | **未**變更 |
+| FR-12 | **未**重開 |
+| 狀態 | Development Completed（見 §1.53 Review Resolution／Candidate Freeze） |
+
+### 1.53 FR-13 Stage 1 — Review Resolution／Local Commit／Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | Development ACCEPT WITH NOTES；Dev CR PASS WITH NOTES；主檔方向 ACCEPT；`stock_id` 自然主鍵 ACCEPT；`security_id`／UUID REJECTED |
+| Independent CR | 對話 [`0d03c70e-…`](0d03c70e-fb4f-47f0-8f1f-138cc15041de)：**PASS WITH NOTES**；受審＝未 Commit 工作區＠`09dbb17`（PRD／SPEC／TDD_STATUS／`stock_history_query.py`／`test_fr13_*.py`）；CR **未改碼** |
+| N01 TDD | **ACCEPTED**；不補造 RED |
+| N02 fingerprint | **ACCEPTED／澄清**：新增 `allocation_runs` 追溯；Stage 1 **不**驗證有效性；正式驗證屬 Stage 3／重用 FR-12 |
+| N03 名稱／主檔 | **ACCEPTED** → Stage 2；§9.2.4 契約提案 |
+| N04 CLI timeout | **ACCEPTED NOTE**：成功全量 459／1 skip；另次回合 458 passed／1 failed／1 skipped＝`test_10_fifo_never_matches_buys_from_different_accounts` import apply 逾時 60s；重跑 1 passed≈10s；**未**宣稱根因；**不**改 timeout／FIFO |
+| N05 無 FIFO 連結語意 | **FIXED（最小）**：`unlinked_trade_ids`→`trades_without_fifo_link_ids`；文件／測試澄清 ≠ 未結清 |
+| N06 Independent CR 一致性 | 受審內容＝Resolution **前**工作區；本輪有程式／文件 delta → **不得**宣稱原 CR 自動適用最終 Candidate；已做 Development Delta Review；補充 Independent Delta CR＝**Owner 可選** |
+| N07 暫存 | 確認 `Temp\pytest-of-billh`；清理前約 12.8 MB；誤於全量進行中清理致 `test_06_…` FileNotFound（環境干擾，非 FR-13）；全量重跑後再清 |
+| Targeted（Resolution 後） | `pytest tests/test_fr13_stock_history_query.py -q` → **10 passed**；ruff Exit 0 |
+| REGRESSION（Resolution 後） | 重跑 `pytest -q` → **459 passed／1 skipped**／141.10s；Exit **0**（干擾回合 458／1 fail／1 skip 據實保留，不改寫為 PASS） |
+| Candidate Freeze | 產品 Commit 後以短 SHA **LOCKED**（見 Freeze 補登） |
+| 禁止 | Push／PR／Merge／Owner UAT／Final Acceptance／Stage 2 Schema 實作 |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -985,6 +1022,7 @@
 | `standard_trade_export_import_v1` | B3：標準 CSV 匯出／空白模板／REFERENCE／ADD 匯入／Round-trip／去重／錯誤 | 2026-11-29；收集期缺 `export_service` → ImportError | 2026-11-29；export_service＋profile＋normalizer／import／CLI；CR 修正（ADD 必填先驗、row_action 半填、broker/account mismatch） | 無獨立 restruct | **363 passed／1 skipped**／86.29s | Fresh UAT `20261129T213000Z_standard_trade_b3`（TEST ONLY）；真實來源 Round-trip PENDING；Commit 待授權 |
 | `fr12_annual_fifo_detail_v1` | FR-12 Stage 1：歸檔 Allocation 截止日投影、買入年歸屬、摘要／例外、`report annual`（含 `--allow-partial`）、零 DB 寫入、不呼叫 FIFO | 2026-12-01～02；ANN-03／07／14／15／21 等 | 2026-12-02；年報引擎＋CLI＋Allow Partial；年報測 **20 passed**；Owner UAT PASS；產品 Commit `ad3c681` | CR-N05：`write_detail_row_cells` | 凍結後 **425 passed／1 skipped**／134.97s；ruff Exit 0；PR／master CI PASS | Stage 1 **CLOSED WITH NOTES**（§1.49；Merge `06ea676`／PR #24）；完整歷史 all-accounts **PENDING** |
 | `fr12_stage2_workflow_menu_v1` | FR-12 Stage 2：workflow menu 8／9；FIFO 批次＋年度多選；重用 Stage 1；錯誤分類 | 2026-12-02；CR-N01～N08 | 產品 Commit `e58d994`；Owner UAT PASS | CR rem 分類／取消／多年度 | 凍結後 **449 passed／1 skipped**／257.02s；ruff Exit 0；PR／master CI PASS | Stage 2 **CLOSED WITH NOTES**（§1.51；Merge `fd59c6e`／PR #25）；FR-12 母功能 **CLOSED WITH NOTES**；REAL-* **PENDING** |
+| `fr13_stage1_stock_history_query_v1` | FR-13 Stage 1：唯讀個股歷史查詢（代號／名稱、跨年／券商／帳戶、FIFO 分離連結、零寫入、不呼叫 FIFO） | 同輪：fixture Path 綁定失敗後修正；**未**單獨保存業務 RED 輸出（據實） | 2026-12-02；`stock_history_query`＋PRD／SPEC；目標 **10 passed** | 精簡 list_distinct 聚合 | **459 passed／1 skipped**／385.61s；ruff Exit 0 | Development Completed；Stage 2～6 未授權；無股票主檔；Incident／VP-TR-005 維持 |
 
 **記錄欄位最低要求**
 
@@ -1112,3 +1150,6 @@ uv run pytest -v --tb=line
 | 2026-12-02 | **`fr12_annual_stage2_cr_remediation_v1`**：CR-N01～N08；`classify_annual_export_error`；CLI 取消／Allow Partial 互動測；多年度部分成功＋全域 `not_run`；Stage2 測 **24**；Owner UAT DB `data/uat/fr12_stage2/stage2_owner_uat.db`；**未** Commit／Push；origin/master 仍 `9bd282a`（Notes `17c6ab2`／`feb7e80` 未 Push）。 |
 | 2026-12-02 | **`fr12_stage2_candidate_freeze_v1`**：Owner UAT PASS；產品 Commit `e58d994`；Candidate **LOCKED**；凍結後 ruff Exit 0；pytest **449 passed／1 skipped**／257.02s；Independent CR **PASS WITH NOTES**；CR-N06／路徑 Note 接受；Push／PR／Merge 待本輪交付。 |
 | 2026-12-02 | **`fr12_stage2_delivery_closeout_v1`**：Push；PR [#25](https://github.com/poyu88/trading_report/pull/25) MERGED（Head `90a9bc6`；Merge `fd59c6e`）；PR CI [46814362449](https://github.com/poyu88/trading_report/actions/runs/46814362449) PASS；master CI [46814479440](https://github.com/poyu88/trading_report/actions/runs/46814479440) PASS；Stage 2／FR-12 母功能 **CLOSED WITH NOTES**；Stage 1 維持；REAL-*／Incident／VP-TR-005 維持；功能分支保留；含 Stage 1 Notes `17c6ab2`／`feb7e80` 一併入 master。 |
+| 2026-12-02 | **`fr13_stage1_stock_history_query_v1`**：Owner 授權 FR-13 Stage 1；正式 FR＝FR-13；分支 `feature/individual-stock-history-stage1`；PRD／SPEC §9.2／SH 矩陣；`stock_history_query` 唯讀查詢；目標測 10 passed；全量見 §1.52 REGRESSION；**未** Schema／Migration／Excel／CLI；正式 DB 未存取；Commit／Push／PR／Merge 待 Owner。 |
+| 2026-12-02 | **Independent CR（FR-13 Stage 1）**：對話 `0d03c70e-…`；**PASS WITH NOTES**（CR-N01～N06）；受審未 Commit WT＠`09dbb17`；Targeted 10／全量 459／1 skip；另背景全量 458／1 fail／1 skip（`test_10_…` 逾時）→ 重跑 PASS；**未**改碼／Commit。 |
+| 2026-12-03 | **`fr13_stage1_review_resolution_v1`**：Owner Review Resolution；N05 改名中性語意＋`allocation_runs` 追溯；SPEC §9.2.4 Stage 2 `stock_id` 自然主鍵契約提案；修 Milestone C4 殘列；N04 timeout 史實登錄；本機 Commit／Candidate Freeze；**未** Push／PR／Merge／Stage 2 實作；正式 DB 未存取。 |

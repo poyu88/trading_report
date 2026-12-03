@@ -626,6 +626,7 @@ class DetailRow:
 - 統計維度：期間、帳戶、券商、股票代號與幣別。已實現損益、未實現持股數與費用應清楚定義；不能拿各個分段報表列的金額做隱含加總來代替正式的交易稽核。
 - 不跨幣別無匯率加總；統計報表可以有合計列，**但明細報表嚴格沒有**。
 - **FR-12 年度 FIFO 交易明細**（§9.1）屬 P0 明細系譜：依**已歸檔**配對做截止日投影後再依買入年過濾；**不是** P1 `report stats`，亦**不得**改寫 §8 明細無底部合計契約。
+- **FR-13 個股全歷史交易報表**（§9.2）屬 P0 明細系譜：以**股票代號／名稱識別**為主軸整合全歷史；**不是** FR-12 年度簿冊，亦**不是** P1 `report stats`／獨立庫存報表。
 
 ### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 CLOSED WITH NOTES）
 
@@ -678,6 +679,59 @@ class DetailRow:
 | 配套檔 | 同一 XLSX 含年度明細、年度摘要、FIFO例外明細；不強制另附 detail 全套 trace／audit／conservation；輸出須能辨識配對 `run_id`、演算法版本、`as_of`、報表年與完整性／DRAFT 結論 |
 | DB 寫入 | **完全零寫入**：不寫 trades、allocations、allocation_runs、reconciliation_issues、`ReportRun` |
 | Schema | 不改 DB Schema；不 Migration |
+
+### 9.2 個股全歷史交易報表（FR-13；Stage 1 契約）
+
+> **狀態（2026-12-03）**：Stage 1 Review Resolution／Candidate 進行中。Stage ID＝`fr13_stage1_stock_history_query`。Stage 2～6 實作與 K 線 Future **未授權**（Stage 2 僅契約提案）。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。
+
+產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**。查詢路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
+
+#### 9.2.1 Stage 1 查詢契約
+
+| 規則 | 契約 |
+|---|---|
+| 主軸 | 以 `trades.symbol`（字串）為股票識別；預設涵蓋**全部歷史年度**；與 FR-12「買入年分類」不同 |
+| 代號查詢 | 精確字串比對；保留前導零（如 `0050`、`006208`）；不得 `int` 化 |
+| 名稱查詢 | 以既有 `trades.name` 做不區分大小寫之包含比對；多個代號命中須標 **ambiguous**；不得把名稱當主鍵 |
+| 範圍 | 跨券商／跨帳戶**顯示整合**；仍以帳戶追溯欄位區分；**不**跨帳戶重新 FIFO |
+| 資料粒度 | **分離集合**：原始交易列、FIFO 配對連結列、相關 reconciliation issues、所用 `AllocationRun` 追溯；禁止單一扁平 JOIN 造成交易／費用／股數重複累加 |
+| FIFO 連結 | 以各帳戶**最新** `AllocationRun` 之 `FifoAllocation`，依 `buy_trade_id`／`sell_trade_id`／同代號 `opening_lot_id` 關聯；不重算 FIFO |
+| Run 追溯 | 回傳所用 run 之 `run_id`／`account_id`／`algorithm_version`／`input_fingerprint`／`status`；**不**於 Stage 1 驗證 fingerprint／版本／完整性；**不得**將查詢結果冒充已通過 FR-12 等級驗證之正式財務報表 |
+| 無 FIFO 連結 | 欄位 `trades_without_fifo_link_ids`：**中性**標示「未出現在任何回傳 FIFO 連結」之原始交易 ID。**不等於**未結清；部分結清 BUY 可有連結仍有剩餘；無連結 SELL 可能為缺歷史買進等例外，**不是**一般未結清多頭。剩餘股數／成本／部分結清屬 Stage 3 |
+| 缺漏／例外 | 回傳與選定代號相關且具 `trade_id` 之 issues；無 `trade_id` 之帳戶級 issue Stage 1 略過（避免跨股噪音；後續 Stage 另定） |
+| 排序 | 交易：`symbol, trade_date, trade_sequence nulls_last, trade_id`；配對：`symbol, account_id, sequence_no, allocation_id` |
+| 空結果 | 無符合代號／名稱時回傳空集合，不造假列 |
+| Schema | **不**新增股票主檔表、索引 Migration、衍生同步表（Stage 1） |
+| 財務 | Stage 1 **不**重算損益／費用落點；僅暴露既有交易與配對識別欄位供後續 Stage 重用 `report_finance` |
+
+#### 9.2.2 股票主檔現況（Stage 1 結論）
+
+- 系統**無**獨立股票主檔表；代號／名稱分散於 `trades`（`opening_lots` 僅有 `symbol`）。
+- 同代號可能出現多名；產業不可用時留白，不得虛構。
+- Owner（2026-12-02）核准 Stage 2 方向：以 **`stock_id`（TEXT＝既有 `symbol`）為自然主鍵**；**拒絕** `security_id`／UUID／無必要代理主鍵。契約見 §9.2.4；**實作另案授權**。
+
+#### 9.2.3 後續 Stage（未授權摘要）
+
+Stage 2 主檔／Schema（契約提案見 §9.2.4）→ Stage 3 報表核心（統一損益欄、Allow Partial、fingerprint／版本驗證、剩餘部位重建；優先重用 FR-12）→ Stage 4 Excel → Stage 5 CLI（建議於既有 0～9 之後新增；編號實作前再核對）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+
+#### 9.2.4 Stage 2 股票主檔契約提案（Owner 裁示；**本輪不實作 Schema／Migration**）
+
+| 項目 | 推薦方案 |
+|---|---|
+| 表名 | `stock_master`（對齊既有 snake_case） |
+| 自然主鍵 | `stock_id TEXT NOT NULL PRIMARY KEY`＝既有 `trades.symbol` 字串；保留前導零；**禁止** int 化 |
+| 核心欄 | `stock_name TEXT`（目前顯示名；可空）、`industry TEXT`（可空） |
+| 不採用 | `security_id`、UUID、流水代理鍵、市場／商品複合主鍵（現產品範圍無具體代號衝突證據；正式 DB 未驗證） |
+| 可選（預設不加） | `updated_at`／`source` 僅在實作更新機制時再議；`market`／`instrument_type`／`currency` 無明確產品需求前不加 |
+| 關聯 | 邏輯關聯 `trades.symbol = stock_master.stock_id`；**建議不建實體 FK**（避免匯入阻擋、歷史缺主檔、破壞既有 import）。報表／查詢用 OUTER／LEFT 語意，主檔缺漏不得吞交易 |
+| 名稱規則 | `trades.name` 永不覆寫；主檔 `stock_name`＝顯示名。初始：同 `stock_id` 取**最晚** `trade_date` 之非空白 name；同日多券商／多名 → 取字典序最小非空白（確定性，**不**宣稱官方最新名）。空白／缺漏 → `stock_name` 留空 |
+| 名稱搜尋 | Stage 2＋：主檔顯示名 ∪ 歷史 `trades.name`；同名多代號維持 ambiguous；同代號多名依 `stock_id` 整合 |
+| 初始／更新 | 獨立 upsert（`INSERT … ON CONFLICT(stock_id) DO UPDATE` 僅更新顯示名策略欄）；**不**在報表查詢時寫主檔；**不**重構券商匯入為主檔同步；產業無來源則留白 |
+| 索引 | PK 已覆蓋 `stock_id`；名稱搜尋若效能不足再加 `stock_name` 索引（實作時評估） |
+| Migration | Stage 2 授權後：Alembic＋Disposable DB；**禁止**正式 DB |
+| Future K 線 | 概念鍵 `(stock_id, trade_date)`；本輪不建表 |
+
+**唯一性確認範圍／限制**：合成／契約測與既有券商匯入均以 TEXT `symbol` 跨帳戶共用同一代號字串；產品範圍為台股現股／現沖／ETF 啟發式，**無**期貨／跨市場衝突之具體案例登錄。**不得**宣稱正式歷史 DB 已驗證無衝突（Incident OPEN，禁止存取）。若日後出現實際衝突，提交案例與最小方案供 Owner 決策，不得自行擴大識別架構。
 
 ## 10. CLI 介面約定
 
@@ -888,6 +942,19 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 | ANN-19 | 無該年列 | 僅明細表頭（可加空摘要）；不造假資料列 |
 | ANN-20 | 非法 as_of／未來年 | 拒絕匯出 |
 | ANN-21 | 年報 `--allow-partial` | 完整模式仍擋適用 blocking；部分模式產 DRAFT＋FIFO例外明細、保留正常配對／未售；未配對 SELL 不虛構買入年；過期／缺失 run 仍拒；零寫入／不呼叫 FIFO |
+| SH-01 | 單股單筆買賣 | 指定代號回傳該買賣交易；可關聯 FIFO allocation |
+| SH-05 | 跨年度 | 同代號跨年交易皆回傳（不依買入年先篩） |
+| SH-06 | 跨券商 | 同代號不同券商帳戶交易皆回傳且可追溯 broker |
+| SH-07 | 跨帳戶 | 同代號多帳戶整合顯示；不合併為跨戶配對 |
+| SH-16 | 前導零 | `0050` 等代號字串完整保留 |
+| SH-17 | 名稱搜尋 | 以 name 子字串命中對應代號 |
+| SH-18 | 同名歧義 | 多名對應多代號時 `is_ambiguous=True` |
+| SH-20 | 去重 | 交易集合內 `trade_id` 唯一；不因 FIFO 一對多而重複 |
+| SH-29 | 空資料 | 無符合代號／名稱 → 空結果 |
+| SH-31 | 不重跑 FIFO | 查詢路徑不呼叫 `run_fifo`／`match_fifo_for_account` |
+| SH-32 | 零寫入 | 查詢前後 trades／allocations／runs／issues 計數與指紋不變 |
+
+> Stage 1 僅強制上表與本輪實作對應之 SH 案例；SH-02～04／08～15／19／21～28／30／33～37 屬後續 Stage，**不得**標 PASS。
 
 ### 12.1 必要測試隔離
 
@@ -926,9 +993,18 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 
 ### Milestone C3 — Annual Report Menu（FR-12 Stage 2；CLOSED WITH NOTES）
 
-1. `workflow menu` 整合配對更新與年度報表；重用 Stage 1 服務。
-2. 不改 Stage 1 業務契約；B1-A UX 回歸。
-3. 交付：PR #25／Merge `fd59c6e`；REAL-* 仍 PENDING。
+（已交付；見 §9.1／TDD_STATUS。）
+
+### Milestone C4 — Individual Stock History Query（FR-13 Stage 1）
+
+1. 凍結／登錄 FR-13 與 §9.2 Stage 1 契約（本節）。
+2. 實作唯讀 `stock_history_query`：代號／名稱解析、全歷史跨帳戶交易、FIFO 連結分離集合、issues／無 FIFO 連結中性標示、AllocationRun 追溯、零寫入／不呼叫 FIFO。
+3. SH-01／05／06／07／16／17／18／20／29／31／32 與既有回歸。
+4. **不** Migration、不 Excel、不 CLI 選單、不存取正式 DB。
+
+### Milestone C5 — Stock Master（FR-13 Stage 2；契約提案；實作未授權）
+
+見 §9.2.4。`stock_id` 自然主鍵；邏輯關聯 `trades.symbol`；Disposable DB Migration；報表唯讀。
 
 ### Milestone D（P1）— Stats / UI
 
