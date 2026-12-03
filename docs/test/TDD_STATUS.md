@@ -871,7 +871,9 @@
 | Product Candidate | **`d73f932`** — `add：完成 FR-13 Stage 2 股票基本資料與關聯查詢`（10 檔；不含 data／input／output） |
 | Candidate Freeze | **LOCKED** @ `d73f932`（Tip 僅允許純文件 Freeze／CR 紀錄） |
 | Formal DB Migration | **NOT RUN** |
-| Independent CR | 見本輪獨立工作階段結果（補登） |
+| Independent CR | 獨立工作階段 [`ce622a16-…`](ce622a16-c176-4fe2-b49c-86c72eece871)：**PASS WITH NOTES**；受審 Candidate `d73f932`；Freeze tip `f05b250`；Targeted **22 passed**；全量 **471 passed／1 skipped**／107.22s；Gate＝**ENTER_STAGE3_NOT_AUTHORIZED** |
+| IDCR-S2 Notes（非阻擋） | N01 Alembic／`TRADING_DB_PATH` 哨兵弱點（既有 env 行為）；N02 rollback 測未覆蓋 flush 後撤銷；N03 repository helpers 無呼叫端；N04 主檔-only 負向斷言可補；IDCR-N01～N04 **維持非 CLOSED** |
+| Remediation | **NOT REQUIRED**（無 Blocking；不為 Notes 擴大重構） |
 | 禁止 | Stage 3／Push／PR／Merge／Owner UAT／Final Acceptance／正式 DB |
 
 ---
