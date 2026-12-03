@@ -868,8 +868,10 @@
 | S2-N07 | 本節 Commit／Freeze／Independent CR |
 | Targeted（本輪） | FR-13 Stage1+2 相關 3 檔 → **22 passed**；ruff Exit 0（Temp Root 隔離） |
 | REGRESSION（本輪） | `pytest -q` → **471 passed／1 skipped**／150.20s；Exit **0**（Temp Root；不得冒充前輪歷史） |
-| Product Candidate | 見 Freeze 補登短 SHA |
+| Product Candidate | **`d73f932`** — `add：完成 FR-13 Stage 2 股票基本資料與關聯查詢`（10 檔；不含 data／input／output） |
+| Candidate Freeze | **LOCKED** @ `d73f932`（Tip 僅允許純文件 Freeze／CR 紀錄） |
 | Formal DB Migration | **NOT RUN** |
+| Independent CR | 見本輪獨立工作階段結果（補登） |
 | 禁止 | Stage 3／Push／PR／Merge／Owner UAT／Final Acceptance／正式 DB |
 
 ---
