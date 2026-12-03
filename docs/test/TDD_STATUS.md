@@ -828,7 +828,9 @@
 | N07 暫存 | 確認 `Temp\pytest-of-billh`；清理前約 12.8 MB；誤於全量進行中清理致 `test_06_…` FileNotFound（環境干擾，非 FR-13）；全量重跑後再清 |
 | Targeted（Resolution 後） | `pytest tests/test_fr13_stock_history_query.py -q` → **10 passed**；ruff Exit 0 |
 | REGRESSION（Resolution 後） | 重跑 `pytest -q` → **459 passed／1 skipped**／141.10s；Exit **0**（干擾回合 458／1 fail／1 skip 據實保留，不改寫為 PASS） |
-| Candidate Freeze | 產品 Commit 後以短 SHA **LOCKED**（見 Freeze 補登） |
+| Product Candidate | **`e27e421`** — `add：完成 FR-13 Stage 1 個股歷史唯讀查詢`（5 檔；不含 data／input／output） |
+| Candidate Freeze | **LOCKED** @ `e27e421`（至 Tip 僅允許純文件 Freeze／Closeout 紀錄；不含業務碼變更） |
+| Independent CR vs Candidate | 原 Independent CR 受審＝Resolution **前**未 Commit WT；Candidate `e27e421` 含 N05／N02／§9.2.4 等 delta → 原 CR **不自動適用**；Development Delta Review **PASS WITH NOTES**；補充 Independent Delta CR＝**Owner 可選／PENDING** |
 | 禁止 | Push／PR／Merge／Owner UAT／Final Acceptance／Stage 2 Schema 實作 |
 
 ---
