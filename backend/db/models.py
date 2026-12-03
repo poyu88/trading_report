@@ -85,6 +85,22 @@ class RawRow(Base):
     trade: Mapped[TradeRow | None] = relationship(back_populates="raw_row", uselist=False)
 
 
+class StockMaster(Base):
+    """股票基本資料（FR-13 Stage 2）。
+
+    自然主鍵 ``stock_id``＝既有 ``trades.symbol`` 字串；**無**實體 FK。
+    """
+
+    __tablename__ = "stock_master"
+    __table_args__ = (
+        CheckConstraint("stock_id <> ''", name="ck_stock_master_id_nonempty"),
+    )
+
+    stock_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    stock_name: Mapped[str | None] = mapped_column(Text)
+    industry: Mapped[str | None] = mapped_column(Text)
+
+
 class TradeRow(Base):
     __tablename__ = "trades"
     __table_args__ = (

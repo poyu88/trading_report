@@ -212,9 +212,9 @@
 - 原始交易與 FIFO 配對以**分離集合**關聯（禁止一對多 JOIN 造成原始交易／費用／股數重複累加）；回傳相關 issues；以中性集合標示「無 FIFO 連結」之交易 ID（**≠**未結清；部分結清／剩餘部位屬 Stage 3）。
 - 暴露所用 `AllocationRun` 追溯欄位；**不**於 Stage 1 驗證 fingerprint／版本／完整性；不得冒充 FR-12 等級正式報表。
 - **禁止**本 Stage：新增／修改持久化 Schema、Migration、存取正式 DB、變更 FIFO／財務公式、Excel Writer、CLI 選單、自動 FIFO 更新。
-- Stage 2～6（主檔／報表核心／Excel／CLI／整合交付）與 Future K 線階段須**另行授權**。
+- Stage 3～6（報表核心／Excel／CLI／整合交付）與 Future K 線階段須**另行授權**。
 
-**Stage 2（契約方向已裁示；實作未授權）**：建立 `stock_master`，以 **`stock_id` TEXT＝既有 `symbol` 為自然主鍵**（拒絕 `security_id`／UUID）；`stock_name`／`industry`（可空）；邏輯關聯 `trades.symbol`；歷史 `trades.name` 不覆寫；報表查詢不寫主檔。細節見 SPEC §9.2.4。
+**Stage 2（Owner 2026-12-03 授權實作；Development 進行中）**：建立 `stock_master`，以 **`stock_id` TEXT＝既有 `symbol` 為自然主鍵**（拒絕 `security_id`／UUID）；`stock_name`／`industry`（可空）；邏輯關聯 `trades.symbol`（**無**實體 FK）；歷史 `trades.name` 不覆寫；獨立 Upsert 同步；報表查詢唯讀且不寫主檔；名稱搜尋＝主檔 ∪ 歷史。細節見 SPEC §9.2.4。**Formal DB Migration 未授權／未執行**。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
@@ -308,7 +308,7 @@
 6. 如同一檔不同匯入檔重複包含實際相同成交，需依來源交易 ID 或人工核准建立合併關係。
 7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
 8. 個股全歷史報表之未實現損益與評價價？**已定案（FR-13）：** 本產品不提供手動評價價、行情下載或外部 API；未結清損益欄位留白；保留剩餘股數／剩餘成本／已有合法費用。K 線關聯屬 Future／DEFERRED。
-9. 個股報表是否新增持久化股票主檔／Schema？**Stage 1 不授權**；若既有交易列不足再於 Stage 2 提設計供 Owner 核准。
+9. 個股報表是否新增持久化股票主檔／Schema？**Stage 1 不授權**；**Stage 2（2026-12-03）已核准並授權實作** `stock_master`（`stock_id` 自然主鍵）；Formal DB Migration 另授權。
 
 ## 12. V1 不做的事
 

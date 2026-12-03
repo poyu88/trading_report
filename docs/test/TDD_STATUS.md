@@ -833,6 +833,45 @@
 | Independent CR vs Candidate | 原 Independent CR 受審＝Resolution **前**未 Commit WT；Candidate `e27e421` 含 N05／N02／§9.2.4 等 delta → 原 CR **不自動適用**；Development Delta Review **PASS WITH NOTES**；補充 Independent Delta CR＝**Owner 可選／PENDING** |
 | 禁止 | Push／PR／Merge／Owner UAT／Final Acceptance／Stage 2 Schema 實作 |
 
+### 1.54 FR-13 Stage 1 Independent Delta CR＋Stage 2 Stock Master Development
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-03（Stage 1 Freeze 接受；§9.2.4 APPROVED；Stage 2 實作授權；Formal DB Migration **未**授權） |
+| Independent Delta CR | 獨立工作階段 [`7884a0f3-…`](7884a0f3-5907-49ce-9096-12342ffefbc0)：**PASS WITH NOTES**；受審 Candidate `e27e421`＋Freeze tip `0c0cb99`；Gate＝**ENTER_STAGE2** |
+| IDCR Notes（非阻擋） | N01 `allocation_runs.status`／`account_id` 缺顯式斷言；N02 非空 issues 正向測仍缺；N03 Resolution／Independent N0x 編號交錯；N04 本 Delta 未重跑全量＠精確 e27e421 |
+| Baseline | master／origin `09dbb17`；分支 `feature/individual-stock-history-stage1`；Stage 1 Candidate **LOCKED** `e27e421`；Freeze tip `0c0cb99` |
+| RED | `tests/test_fr13_stage2_stock_master.py`／`tests/test_fr13_stock_master_migration.py`；初次收集 `ImportError: StockMaster`（業務尚未實作） |
+| GREEN | ORM `StockMaster`；Alembic `c3d4e5f6a7b8`；`stock_master_service.sync_stock_master_from_trades`；`resolve_symbols_by_name` 聯集主檔；`stock_profiles` LEFT 語意；repositories 讀取 helper |
+| Targeted | `pytest tests/test_fr13_stage2_stock_master.py tests/test_fr13_stock_master_migration.py tests/test_fr13_stock_history_query.py -q` → **22 passed**（本輪實測） |
+| Lint | `uv run --locked ruff check .` → Exit **0** |
+| REGRESSION | `uv run --locked pytest -q` → **471 passed／1 skipped**／105.77s；Exit **0**（本輪實測；不得沿用歷史 459／1 skip） |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改／Migration；Incident **OPEN**；VP-TR-005 **PAUSED／PENDING** |
+| Migration 狀態 | Code＝**IMPLEMENTED**（`c3d4e5f6a7b8`）；Disposable Verification＝**PASS**（targeted migration 測）；Formal＝**NOT RUN** |
+| Commit | 本輪產品 Commit／Candidate Freeze／Push／PR／Merge＝**未授權執行**（Working Tree 待 Owner Review） |
+| 禁止 | Stage 3／正式 DB Migration／Push／PR／Merge／Owner UAT／Final Acceptance |
+
+### 1.55 FR-13 Stage 2 — Review Resolution／Local Commit／Candidate Freeze／Independent CR
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-03（僅 Stage 2 Review／Commit／Freeze／Independent CR；**不**授權 Stage 3） |
+| Stage 1 Candidate | **LOCKED** `e27e421`（未改寫） |
+| Stage 1 Freeze tip | `0c0cb99` |
+| Stage 1 Independent Delta CR | **ACCEPTED** PASS WITH NOTES；IDCR-N01～N04 **保留非 CLOSED** |
+| S2-N01 | IDCR Notes 保留；Stage 2 不自動 CLOSED |
+| S2-N02 | ORM／Alembic／Service：`stock_id` TEXT PK、`<> ''`、無 security_id／FK；前置零字串 — **PASS／無碼改** |
+| S2-N03 | 聯集搜尋＋去重＋歧義；docstring／SPEC 澄清「主檔-only ≠ 交易歷史」— **ACCEPTED／最小文件** |
+| S2-N04 | RED＝收集期 `ImportError: StockMaster` — **ACCEPTED**；不補造 |
+| S2-N05 | Disposable＝`tmp_path`／Alembic URL 顯式 sqlite；路徑≠`data/trading.db`；**不以 mtime 為充分證據** |
+| S2-N06 | Temp Root 隔離測；pytest 共用目錄僅在確認歸屬後清理 |
+| S2-N07 | 本節 Commit／Freeze／Independent CR |
+| Targeted（本輪） | FR-13 Stage1+2 相關 3 檔 → **22 passed**；ruff Exit 0（Temp Root 隔離） |
+| REGRESSION（本輪） | `pytest -q` → **471 passed／1 skipped**／150.20s；Exit **0**（Temp Root；不得冒充前輪歷史） |
+| Product Candidate | 見 Freeze 補登短 SHA |
+| Formal DB Migration | **NOT RUN** |
+| 禁止 | Stage 3／Push／PR／Merge／Owner UAT／Final Acceptance／正式 DB |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -1155,3 +1194,4 @@ uv run pytest -v --tb=line
 | 2026-12-02 | **`fr13_stage1_stock_history_query_v1`**：Owner 授權 FR-13 Stage 1；正式 FR＝FR-13；分支 `feature/individual-stock-history-stage1`；PRD／SPEC §9.2／SH 矩陣；`stock_history_query` 唯讀查詢；目標測 10 passed；全量見 §1.52 REGRESSION；**未** Schema／Migration／Excel／CLI；正式 DB 未存取；Commit／Push／PR／Merge 待 Owner。 |
 | 2026-12-02 | **Independent CR（FR-13 Stage 1）**：對話 `0d03c70e-…`；**PASS WITH NOTES**（CR-N01～N06）；受審未 Commit WT＠`09dbb17`；Targeted 10／全量 459／1 skip；另背景全量 458／1 fail／1 skip（`test_10_…` 逾時）→ 重跑 PASS；**未**改碼／Commit。 |
 | 2026-12-03 | **`fr13_stage1_review_resolution_v1`**：Owner Review Resolution；N05 改名中性語意＋`allocation_runs` 追溯；SPEC §9.2.4 Stage 2 `stock_id` 自然主鍵契約提案；修 Milestone C4 殘列；N04 timeout 史實登錄；本機 Commit／Candidate Freeze；**未** Push／PR／Merge／Stage 2 實作；正式 DB 未存取。 |
+| 2026-12-03 | **`fr13_stage1_delta_cr_stage2_stock_master_v1`**：Independent Delta CR **PASS WITH NOTES**（`7884a0f3-…`；Gate ENTER_STAGE2）；Stage 2 `stock_master` ORM＋Alembic `c3d4e5f6a7b8`＋Upsert＋名稱聯集搜尋＋`stock_profiles`；Targeted **22 passed**；ruff Exit 0；全量 **471 passed／1 skipped**／105.77s；見 §1.54；Formal DB Migration／Push／PR／Merge／Stage 3／產品 Commit **未**執行。 |

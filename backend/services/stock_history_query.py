@@ -1,7 +1,7 @@
-"""FR-13 Stage 1：個股全歷史唯讀關聯查詢。
+"""FR-13：個股全歷史唯讀關聯查詢（Stage 1＋Stage 2 主檔聯集搜尋／顯示）。
 
-重用既有 trades／allocation_runs／fifo_allocations／reconciliation_issues。
-不呼叫 FIFO、不寫入 DB、不新增 Schema。
+重用既有 trades／allocation_runs／fifo_allocations／reconciliation_issues／stock_master。
+不呼叫 FIFO、不寫入 DB；主檔缺漏時仍回傳原始交易（LEFT JOIN 語意）。
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from backend.db.models import (
     FifoAllocation,
     OpeningLotRow,
     ReconciliationIssueRow,
+    StockMaster,
     TradeRow,
 )
 from backend.db.repositories import latest_allocation_run
@@ -130,6 +131,15 @@ class StockAllocationRunRef:
 
 
 @dataclass(frozen=True)
+class StockMasterProfile:
+    """查詢結果附帶之股票主檔摘要（邏輯關聯；可缺漏）。"""
+
+    stock_id: str
+    stock_name: str | None
+    industry: str | None
+
+
+@dataclass(frozen=True)
 class StockHistoryQueryResult:
     """個股歷史查詢結果：交易／配對／例外分離集合。
 
@@ -137,6 +147,9 @@ class StockHistoryQueryResult:
     回傳之 FIFO 連結列（中性資料標示）。**不等於**未結清部位：部分結清之
     BUY 可能已有連結但仍有剩餘股數；無連結之 SELL 可能是缺歷史買進等例外，
     亦非一般未結清多頭。剩餘股數／成本／部分結清狀態屬 Stage 3。
+
+    ``stock_profiles`` 為對應 ``stock_master`` 之 LEFT JOIN 語意結果；主檔缺漏
+    時為空 tuple，**不**吞交易。
     """
 
     symbols: tuple[str, ...]
@@ -145,6 +158,7 @@ class StockHistoryQueryResult:
     issues: tuple[StockHistoryIssueRecord, ...]
     allocation_runs: tuple[StockAllocationRunRef, ...]
     trades_without_fifo_link_ids: frozenset[str]
+    stock_profiles: tuple[StockMasterProfile, ...]
 
 
 def list_distinct_symbols(session: Session) -> list[StockSymbolInfo]:
@@ -187,6 +201,14 @@ def list_distinct_symbols(session: Session) -> list[StockSymbolInfo]:
 def resolve_symbols_by_name(session: Session, name_query: str) -> NameResolveResult:
     """依股票名稱子字串解析可能代號（不區分大小寫）。
 
+    搜尋範圍為 ``stock_master.stock_name`` ∪ 歷史 ``trades.name``；
+    同一 ``stock_id`` 去重；同名不同代號維持 ambiguous。
+
+    Note:
+        可能命中「僅有主檔、尚無交易」之 ``stock_id``（識別解析用途）。
+        **不**表示該代號具有交易歷史；具交易歷史之清單以
+        ``list_distinct_symbols``／``query_stock_history``（trades 範圍）為準。
+
     Args:
         session: SQLAlchemy session。
         name_query: 名稱關鍵字；空白視為無命中。
@@ -199,12 +221,21 @@ def resolve_symbols_by_name(session: Session, name_query: str) -> NameResolveRes
         return NameResolveResult(query=name_query, hits=(), is_ambiguous=False, is_empty=True)
 
     needle = query.casefold()
-    rows = session.scalars(select(TradeRow).where(TradeRow.name.is_not(None))).all()
     by_symbol: dict[str, set[str]] = {}
+
+    rows = session.scalars(select(TradeRow).where(TradeRow.name.is_not(None))).all()
     for trade in rows:
         name = trade.name or ""
         if needle in name.casefold():
             by_symbol.setdefault(trade.symbol, set()).add(name)
+
+    master_rows = session.scalars(
+        select(StockMaster).where(StockMaster.stock_name.is_not(None))
+    ).all()
+    for master in master_rows:
+        name = master.stock_name or ""
+        if needle in name.casefold():
+            by_symbol.setdefault(master.stock_id, set()).add(name)
 
     hits = tuple(
         NameResolveHit(symbol=symbol, matched_names=tuple(sorted(names)))
@@ -264,6 +295,7 @@ def query_stock_history(
     )
 
     if not trade_records and symbol_filter is not None:
+        profiles = _load_stock_profiles(session, tuple(sorted(symbol_filter)))
         return StockHistoryQueryResult(
             symbols=tuple(sorted(symbol_filter)),
             trades=(),
@@ -271,6 +303,7 @@ def query_stock_history(
             issues=(),
             allocation_runs=(),
             trades_without_fifo_link_ids=frozenset(),
+            stock_profiles=profiles,
         )
 
     result_symbols = tuple(sorted({t.symbol for t in trade_records}))
@@ -452,6 +485,27 @@ def query_stock_history(
         issues=issues_sorted,
         allocation_runs=allocation_run_refs,
         trades_without_fifo_link_ids=without_link,
+        stock_profiles=_load_stock_profiles(session, result_symbols),
+    )
+
+
+def _load_stock_profiles(
+    session: Session,
+    symbols: Sequence[str],
+) -> tuple[StockMasterProfile, ...]:
+    """以 stock_id IN symbols 載入主檔（LEFT JOIN 語意；缺漏不造假）。"""
+    if not symbols:
+        return ()
+    rows = list(
+        session.scalars(select(StockMaster).where(StockMaster.stock_id.in_(list(symbols)))).all()
+    )
+    return tuple(
+        StockMasterProfile(
+            stock_id=row.stock_id,
+            stock_name=row.stock_name,
+            industry=row.industry,
+        )
+        for row in sorted(rows, key=lambda item: item.stock_id)
     )
 
 

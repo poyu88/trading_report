@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.db.models import Account, AllocationRun, Broker, ImportBatch, TradeRow
+from backend.db.models import Account, AllocationRun, Broker, ImportBatch, StockMaster, TradeRow
 
 
 def get_or_create_broker(session: Session, broker_id: str, name: str) -> Broker:
@@ -82,3 +82,13 @@ def latest_allocation_run(session: Session, account_id: str) -> AllocationRun | 
 
 def find_account_by_label(session: Session, account_label: str) -> Account | None:
     return session.scalar(select(Account).where(Account.account_label == account_label))
+
+
+def get_stock_master(session: Session, stock_id: str) -> StockMaster | None:
+    """依自然主鍵讀取股票主檔（無實體 FK）。"""
+    return session.get(StockMaster, stock_id)
+
+
+def list_stock_masters(session: Session) -> list[StockMaster]:
+    """列出全部股票主檔（依 stock_id 排序）。"""
+    return list(session.scalars(select(StockMaster).order_by(StockMaster.stock_id)))
