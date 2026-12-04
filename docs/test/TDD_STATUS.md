@@ -1080,6 +1080,22 @@
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN** |
 | 禁止（Freeze 當下） | Independent CR／宣告 Owner UAT PASS／Final Acceptance／Push／PR／Merge／改寫 Stage 5 Candidate |
 
+### 1.67 FR-13 Stage 6 — UAT 錯誤訊息改善（Development）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-04（僅錯誤訊息易讀性＋Development CR；基準 HEAD `8d3b1d8`；**不** Freeze／Independent CR／Final Acceptance／Push／PR／Merge） |
+| 範圍 | 重用 `_PARTIAL_ALLOWED_ISSUE_CODES`／`_ISSUE_MESSAGE_ZH`；`report_error_presentation.format_report_user_error`；選單／CLI 分渠道提示；原則三行 |
+| 非範圍 | 不改業務契約、安全閘、Excel 布局、財務公式 |
+| RED／GREEN | `tests/test_fr13_stage6_error_presentation.py`（含選單整合）＋Stage6 UI 適配 |
+| Targeted | Stage6 錯誤＋UI＋Stage5 → **19 passed**；擴充 FR12-S2 等相關 **43 passed**；ruff Exit **0** |
+| REGRESSION | `uv run pytest -q` → **512 passed／1 skipped**／213.74s；Exit **0** |
+| 畫面證據 | Temp `fr13_s6_error_msg_20261204/after`（選單／CLI／過期無 Allow Partial／Live blocking） |
+| Development CR | **PASS WITH NOTES** |
+| UAT 環境 | **保留** `data/uat/fr13_stage6/`、`output/uat_fr13_stage6/`、`fr13_s6_owner_uat_prep_20261204` |
+| Formal DB | **未**觸碰；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN** |
+| 禁止 | Freeze／Independent CR／Final Acceptance／Push／PR／Merge |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -1276,6 +1292,8 @@
 | `fr13_stage4_stock_report_excel_v1` | FR-13 Stage 4：個股 Excel `per_stock`／`merged`；重用 Stage3／`write_detail_row_cells`／Stage1 原始交易；DRAFT／留白／防覆寫 | 2026-12-04；缺 export 模組 → **9 failed** | 2026-12-04；`stock_report_writer`＋`stock_report_export_service`＋§9.2.6；目標 **9 passed**；Candidate **`86c7cb1`** | Sheet 名合法化 | Dev **493／1**；IDCR **487／4**；ruff Exit 0 | Candidate **LOCKED**＠`86c7cb1`；Freeze `5a1a1ad`；Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（§1.61）；Stage 5／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage5_stock_cli_v1` | FR-13 Stage 5：`report stock`＋menu 10；選股／雙布局／Allow Partial；重用 Stage1～4；零寫入／不 FIFO | 2026-12-04；缺 CLI 模組／`stock` 子命令 → **10 failed** | 2026-12-04；`stock_report_cli_service`＋`cli.py`＋§9.2.7；目標 **10 passed**；Candidate **`6f12fb9`** | CLI 錯誤訊息改寫 annual→stock hint | Dev／WC **503／1**；IDCR 隔離 **497／4**；ruff Exit 0 | Candidate **LOCKED**＠`6f12fb9`；Freeze `94ab5e4`；Independent CR **PASS WITH NOTES**（§1.64；CR-N02 隔離補正）；Stage 6／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage6_uat_ui_fix_v1` | FR-13 Stage 6：主選單編號對齊；完整／Allow Partial 提示澄清；CR-N01 選單 annual→stock | 2026-12-04；`test_fr13_stage6_uat_ui` **4 failed** | 2026-12-04；`cli.py` 呈現 helper＋提示文案；目標 **4 passed**；Delta Candidate **`dc6b66a`** | 選單測試斷言適配對齊格式 | **507 passed／1 skipped**／262.25s；ruff Exit 0 | Delta Candidate **LOCKED**＠`dc6b66a`；Freeze 見 §1.66；Stage 5 `6f12fb9` 未改寫；Independent CR／Push **未**授權；UAT 環境保留；Incident／VP-TR-005 維持 |
+| `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過 | 過期 run 文案微調 | **512 passed／1 skipped**／213.74s；ruff Exit 0 | Development **PASS WITH NOTES**；Freeze／Push **未**執行；UAT 環境保留；Incident／VP-TR-005 維持 |
+| `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過 | 過期 run 文案微調 | **512 passed／1 skipped**／213.74s；ruff Exit 0 | Development **PASS WITH NOTES**；Freeze／Push **未**執行；UAT 環境保留；Incident／VP-TR-005 維持 |
 
 **記錄欄位最低要求**
 
@@ -1419,3 +1437,5 @@ uv run pytest -v --tb=line
 | 2026-12-04 | **`fr13_stage5_independent_cr_closeout_v1`**：Owner 接受 Independent CR **PASS WITH NOTES**；CR-N01／N03 非阻擋；CR-N02 Clean Clone＠`6f12fb9`：`uv sync --locked`／ruff／pytest → **497 passed／4 skipped**（PRIVATE_FIXTURE_UNAVAILABLE）；保留原 20／20 與 503／1；Evidence＝`fr13_s5_idcr_20261204`＋`fr13_s5_idcr_isolate_20261204`；documentation-only Commit；Stage 6／Owner UAT／Final Acceptance／Push／PR／Merge **未**執行；見 §1.64。 |
 | 2026-12-04 | **`fr13_stage6_uat_ui_fix_v1`**：Owner 授權 Stage 6 UAT UI；主選單對齊／模式提示／CR-N01；RED 4 failed → GREEN 4 passed；Targeted 47；ruff Exit 0；全量 **507 passed／1 skipped**／262.25s；證據 `fr13_s6_uat_ui_fix_20261204`；UAT 環境保留；Development CR **PASS WITH NOTES**；見 §1.65；Candidate／Freeze／Push／PR／Merge **未**執行；正式 DB 未存取。 |
 | 2026-12-04 | **`fr13_stage6_uat_ui_delta_freeze_v1`**：Owner 接受 Development PASS WITH NOTES；Delta Candidate **`dc6b66a`** LOCKED；Freeze tip 本列 Commit；Stage 5 `6f12fb9` 未改寫；Freeze 驗證 47 passed／ruff Exit 0；畫面／UAT 環境保留；Independent CR／Owner UAT PASS／Final Acceptance／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.66。 |
+| 2026-12-04 | **`fr13_stage6_error_msg_v1`**：Owner 要求錯誤訊息易讀性；`report_error_presentation`；選單／CLI 三行繁中；Allow Partial 僅 `_PARTIAL_ALLOWED_ISSUE_CODES`；Targeted 19／43；全量 **512 passed／1 skipped**；證據 `fr13_s6_error_msg_20261204`；UAT 環境保留；Development CR **PASS WITH NOTES**；見 §1.67；Freeze／Push／PR／Merge **未**執行；正式 DB 未存取。 |
+| 2026-12-04 | **`fr13_stage6_error_msg_v1`**：Owner 要求錯誤訊息易讀性；`report_error_presentation`；選單／CLI 三行繁中；Allow Partial 僅 `_PARTIAL_ALLOWED_ISSUE_CODES`；Targeted 19／43；全量 **512 passed／1 skipped**；證據 `fr13_s6_error_msg_20261204`；UAT 環境保留；Development CR **PASS WITH NOTES**；見 §1.67；Freeze／Push／PR／Merge **未**執行；正式 DB 未存取。 |

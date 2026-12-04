@@ -82,10 +82,24 @@ def _menu_option_label(num: int, title: str, *, width: int = 2) -> str:
 
 
 def _format_stock_cli_error(exc: BaseException) -> str:
-    """個股報表錯誤呈現：將 Stage 3 內建 annual 提示改寫為 stock（CR-N01）。"""
-    return str(exc).replace(
-        "report annual --allow-partial", "report stock --allow-partial"
-    )
+    """個股報表 CLI 錯誤呈現（簡潔繁中；重用 report_error_presentation）。"""
+    from backend.services.report_error_presentation import format_report_user_error
+
+    return format_report_user_error(exc, channel="cli", report_kind="stock")
+
+
+def _format_stock_menu_error(exc: BaseException) -> str:
+    """個股報表選單錯誤呈現（選單操作提示）。"""
+    from backend.services.report_error_presentation import format_report_user_error
+
+    return format_report_user_error(exc, channel="menu", report_kind="stock")
+
+
+def _format_annual_cli_error(exc: BaseException) -> str:
+    """年度報表 CLI 錯誤呈現。"""
+    from backend.services.report_error_presentation import format_report_user_error
+
+    return format_report_user_error(exc, channel="cli", report_kind="annual")
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -507,7 +521,7 @@ def _cmd_report_annual(args: argparse.Namespace, db_path: Path) -> int:
         return 0
     except TradingReportError as exc:
         session.rollback()
-        print(f"錯誤：{exc}", file=sys.stderr)
+        print(_format_annual_cli_error(exc), file=sys.stderr)
         return 1
     except Exception:
         session.rollback()
@@ -583,7 +597,7 @@ def _cmd_report_stock(args: argparse.Namespace, db_path: Path) -> int:
         return 0
     except TradingReportError as exc:
         session.rollback()
-        print(f"錯誤：{_format_stock_cli_error(exc)}", file=sys.stderr)
+        print(_format_stock_cli_error(exc), file=sys.stderr)
         return 1
     except Exception:
         session.rollback()
@@ -1637,7 +1651,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         session.rollback()
     except TradingReportError as exc:
         session.rollback()
-        print(f"錯誤：{_format_stock_cli_error(exc)}")
+        print(_format_stock_menu_error(exc))
         input("按 Enter 返回主選單…")
         return
     except Exception:

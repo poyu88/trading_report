@@ -150,17 +150,20 @@ def test_s6_cr_n01_menu_error_rewrites_annual_hint(tmp_path: Path, monkeypatch, 
     captured = capsys.readouterr().out
     assert "錯誤：" in captured
     assert "report annual" not in captured
-    assert "report stock --allow-partial" in captured or "allow-partial" in captured.lower()
+    assert "允許部分匯出" in captured or "report stock --allow-partial" in captured
+    assert "錯誤代碼：INSUFFICIENT_PRIOR_BUYS" in captured
     assert not list(out.glob("*.xlsx"))
 
 
 def test_s6_format_stock_cli_error_helper() -> None:
-    """共用錯誤改寫：annual → stock。"""
+    """共用錯誤改寫：選單／CLI 皆不殘留 annual 指令。"""
     from backend.cli import _format_stock_cli_error
 
     raw = TradingReportError(
-        "存在 blocking；或使用 report annual --allow-partial 產生 DRAFT"
+        "存在適用於截止日 2024-12-31 的 blocking 例外（INSUFFICIENT_PRIOR_BUYS）；"
+        "請處理後重新 match fifo，或使用 report annual --allow-partial 產生 DRAFT"
     )
     msg = _format_stock_cli_error(raw)
     assert "report annual" not in msg
     assert "report stock --allow-partial" in msg
+    assert "錯誤代碼：INSUFFICIENT_PRIOR_BUYS" in msg
