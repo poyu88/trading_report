@@ -682,7 +682,7 @@ class DetailRow:
 
 ### 9.2 個股全歷史交易報表（FR-13；Stage 1～5 契約）
 
-> **狀態（2026-12-04）**：Stage 1／2／3／4／5 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`／`6f12fb9`。Stage 5 Independent CR **PASS WITH NOTES**。Stage 6 UAT UI Delta Candidate **LOCKED**＠`dc6b66a`（僅 CLI 呈現；≠ 整體 Owner UAT／Final Acceptance）。K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
+> **狀態（2026-12-04）**：Stage 1／2／3／4／5 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`／`6f12fb9`。Stage 6 UAT UI Delta **LOCKED**＠`dc6b66a`；Error Presentation Delta **LOCKED**＠`ada6891`（僅 CLI／選單錯誤呈現；≠ 整體 Owner UAT／Final Acceptance）。K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
 
 產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**；Stage 3 **只做唯讀財務投影**（重用 FR-12 驗證／投影／`report_finance`）。查詢與報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
 
@@ -712,7 +712,7 @@ class DetailRow:
 
 #### 9.2.3 後續 Stage（摘要）
 
-Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`）→ Stage 5 CLI（§9.2.7；Candidate LOCKED＠`6f12fb9`）→ Stage 6 UAT UI Delta（CLI 呈現；Candidate LOCKED＠`dc6b66a`）→ 後續整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`）→ Stage 5 CLI（§9.2.7；Candidate LOCKED＠`6f12fb9`）→ Stage 6 UAT UI Delta（`dc6b66a`）→ Stage 6 Error Presentation Delta（`ada6891`）→ 後續整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
 
 #### 9.2.4 Stage 2 股票主檔契約（Owner APPROVED；實作授權 2026-12-03）
 
