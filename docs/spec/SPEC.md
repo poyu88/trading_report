@@ -680,9 +680,9 @@ class DetailRow:
 | DB 寫入 | **完全零寫入**：不寫 trades、allocations、allocation_runs、reconciliation_issues、`ReportRun` |
 | Schema | 不改 DB Schema；不 Migration |
 
-### 9.2 個股全歷史交易報表（FR-13；Stage 1～3 契約）
+### 9.2 個股全歷史交易報表（FR-13；Stage 1～5 契約）
 
-> **狀態（2026-12-04）**：Stage 1／2／3／4 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`。Stage 4 Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（≠ 整體 Owner UAT／Final Acceptance）。Stage 5～6 與 K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
+> **狀態（2026-12-04）**：Stage 1／2／3／4 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`。Stage 4 Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（≠ 整體 Owner UAT／Final Acceptance）。Stage 5 CLI＝**Owner 授權開發**（本輪；尚未 Candidate Freeze）。Stage 6 與 K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
 
 產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**；Stage 3 **只做唯讀財務投影**（重用 FR-12 驗證／投影／`report_finance`）。查詢與報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
 
@@ -712,7 +712,7 @@ class DetailRow:
 
 #### 9.2.3 後續 Stage（摘要）
 
-Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`；Independent CR PASS WITH NOTES；Owner Excel Preview ACCEPTED）→ Stage 5 CLI（建議於既有 0～9 之後新增；編號實作前再核對；**未授權**）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`；Independent CR PASS WITH NOTES；Owner Excel Preview ACCEPTED）→ Stage 5 CLI（§9.2.7；`report stock`＋workflow menu **10**；Owner 授權開發）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
 
 #### 9.2.4 Stage 2 股票主檔契約（Owner APPROVED；實作授權 2026-12-03）
 
@@ -760,6 +760,20 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 | 原始交易 | Stage 1 分離集合欄位（含券商／帳戶／原始名稱）；**不**因 FIFO 展開而重複 |
 | 檔名／Sheet | 合法化非法字元；Sheet 名 ≤31 且不重複；檔名 `unique_output_path` 防覆寫；DRAFT 時檔名含 `DRAFT` |
 | 副作用 | 完全零 DB 寫入；不寫主檔；不呼叫 FIFO；**本 Stage 不** CLI |
+
+#### 9.2.7 Stage 5 個股 CLI／選單（Owner 授權實作 2026-12-04）
+
+| 規則 | 契約 |
+|---|---|
+| 責任 | **僅編排**選股、參數與呼叫 Stage 4 `export_stock_report_xlsx`；**禁止**重跑 FIFO、重算財務、改已接受 Excel 布局、另建平行匯出引擎 |
+| CLI | `report stock`：擇一 `--symbol`（可重複多代號）、`--name`、`--all-symbols`；`--layout per_stock|merged`（預設 `per_stock`）；`--allow-partial`；`--as-of`；`--output-dir` |
+| 名稱 | 重用 `resolve_symbols_by_name`；無命中→明確錯誤／查無資料；多代號歧義→CLI 非互動拒絕並列出命中代號（請改用 `--symbol`）；選單可列示命中供選擇或取消 |
+| 代號 | 字串保留前導零（如 `0050`）；歷史名稱可經 `--name`／選單名稱模式命中 |
+| 全部 | `--all-symbols`／選單「全部有交易紀錄股票」→ `symbols=None` 交給 Stage 4（僅有交易代號；主檔-only 不造假） |
+| 模式 | 完整模式：適用 blocking 仍擋；Allow Partial：DRAFT 檔名／例外呈現語意對齊 Stage 3／4；須清楚顯示結果路徑與 DRAFT／例外狀態 |
+| 選單 | 於既有 `workflow menu` **新增選項 10**（保留既有 0～9）；互動：選股→布局→完整／Allow Partial→輸出目錄→嚴格 y/Y／n/N 確認；支援取消；錯誤輸入提示；**不得**暗中切換 Allow Partial 或執行 FIFO |
+| 安全閘 | 重用 `assert_isolated_db_path`；正式 DB 路徑拒絕；匯出路徑 rollback（零交易 DB 寫入） |
+| 非範圍 | 不改 Stage 1～4 Candidate；不改 FR-12 annual／detail／既有選單 1～9；Formal Migration／Stage 6／Owner UAT／Final Acceptance **未授權** |
 
 ## 10. CLI 介面約定
 
@@ -890,6 +904,23 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 
 **Stage 2（CLOSED WITH NOTES；見 §1.51）**：於既有 `workflow menu` 新增選項 8／9（保留既有 0～7 編號）；重用 `match_fifo_for_account`／`generate_annual_detail_report`；支援範圍 Preview＋嚴格 y/Y／n/N 確認、多年度批次、完整／Allow Partial、輸出資料夾與防覆寫。選單層**不**重實作投影／財務／FIFO／Writer。業務阻擋可續跑；全域／未知停止。不得靜默切換 Allow Partial；不得暗中執行 FIFO。
 
+### 10.6 個股全歷史報表（FR-13 Stage 5；見 §9.2.7）
+
+| 項目 | 契約 |
+|---|---|
+| 指令 | `report stock`（隔離 DB）；參數見 §9.2.7 |
+| 選單 | `workflow menu` 選項 **10**；重用 Stage 4 匯出 API；不重實作財務／FIFO／Writer |
+| 失敗 | 選股互斥／非法 layout／無效 as_of／名稱無命中或歧義（CLI）／隔離閘／完整模式 blocking → Exit ≠ 0 |
+| 成功 | 寫出 XLSX；stdout 列出路徑；Allow Partial 時可辨識 DRAFT；零 DB 寫入 |
+
+```powershell
+# 契約示意（隔離 DB；以 --help 為準）
+uv run python -m backend.cli --db data/uat/example/copy.db report stock --symbol 2330 --output-dir output/uat_example
+uv run python -m backend.cli --db data/uat/example/copy.db report stock --symbol 0050 --symbol 2330 --layout merged --output-dir output/uat_example
+uv run python -m backend.cli --db data/uat/example/copy.db report stock --name 台積 --allow-partial --output-dir output/uat_example
+uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-symbols --layout per_stock --output-dir output/uat_example
+```
+
 ## 11. ACID、備份與資料保護
 
 - 啟動每個 SQLite connection 設 `PRAGMA foreign_keys = ON`；開啟 WAL（若檔案系統相容），設定合理的 `busy_timeout`。
@@ -1007,8 +1038,16 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 | SH-35 | 防覆寫 | 同目錄連續匯出不覆蓋舊檔 |
 | SH-36 | 匯出零寫入／不 FIFO | 匯出路徑不呼叫 FIFO；DB 指紋不變 |
 | SH-37 | 多幣別呈現 | 摘要分幣別列；不得出現跨幣別合計列 |
+| SH-38 | CLI 代號選股 | `report stock --symbol` 單／多股匯出；保留前導零 |
+| SH-39 | CLI 名稱／歧義／空 | `--name` 唯一命中可匯出；歧義拒絕並列代號；無命中明確錯誤 |
+| SH-40 | CLI 全部有交易 | `--all-symbols` 匯出全部有交易代號 |
+| SH-41 | CLI 雙布局 | 預設 `per_stock`；`--layout merged` 合併一本 |
+| SH-42 | CLI Allow Partial | `--allow-partial` 產 DRAFT；完整模式仍擋適用 blocking |
+| SH-43 | 選單選項 10 | workflow menu 新增 10；保留 0～9；取消／錯誤輸入可退回 |
+| SH-44 | CLI 隔離閘 | 正式 `trading.db` 路徑拒絕 |
+| SH-45 | CLI 零寫入／不 FIFO | 匯出路徑不呼叫 FIFO；DB 指紋不變；既有 report annual／detail 不受影響 |
 
-> Stage 1：SH-01／05～07／16～18／20／29／31／32。Stage 3：SH-02～04／08～15／19／21～25。Stage 4：SH-26～28／30／33～37。其餘屬後續 Stage，**不得**標 PASS。
+> Stage 1：SH-01／05～07／16～18／20／29／31／32。Stage 3：SH-02～04／08～15／19／21～25。Stage 4：SH-26～28／30／33～37。Stage 5：SH-38～45。其餘屬後續 Stage，**不得**標 PASS。
 
 ### 12.1 必要測試隔離
 
@@ -1066,7 +1105,11 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 
 ### Milestone C7 — Individual Stock Excel Export（FR-13 Stage 4；Candidate LOCKED＠`86c7cb1`）
 
-見 §9.2.6／TDD_STATUS §1.59～1.61。Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**。CLI＝Stage 5（未授權）。
+見 §9.2.6／TDD_STATUS §1.59～1.61。Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**。
+
+### Milestone C8 — Individual Stock CLI（FR-13 Stage 5）
+
+見 §9.2.7／§10.6。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Candidate Freeze／Independent CR／Stage 6 另授權。
 
 ### Milestone D（P1）— Stats / UI
 

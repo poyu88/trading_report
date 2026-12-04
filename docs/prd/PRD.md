@@ -220,6 +220,8 @@
 
 **Stage 4（Candidate LOCKED＠`86c7cb1`；Independent CR PASS WITH NOTES；Owner Excel Preview ACCEPTED）**：個股 Excel 匯出。重用 Stage 3 模型與 FR-12 `write_detail_row_cells`／防覆寫；預設每股一本（摘要／原始交易／已結清／未結清／例外）；合併一本依個股分 Sheet；DRAFT／Allow Partial 呈現；代號前導零與名稱回退；**僅呈現、不重算財務、不重跑 FIFO、不寫 DB**；**不** CLI（Stage 5）。細節見 SPEC §9.2.6。Preview ≠ 整體 Owner UAT／Final Acceptance。
 
+**Stage 5（Owner 授權開發 2026-12-04）**：個股 CLI／選單。新增 `report stock` 與 `workflow menu` 選項 **10**；依代號／名稱／全部有交易選股；支援前導零、歷史名稱、同名歧義與查無資料；預設 `per_stock`、可選 `merged`；完整模式與 Allow Partial（DRAFT／例外呈現）；重用 Stage 1～4 查詢／財務／Excel API；**禁止**重算財務、重跑 FIFO、改已接受 Excel 布局、破壞既有 CLI。細節見 SPEC §9.2.7／§10.6。Stage 6／整體 Owner UAT／Final Acceptance **未授權**。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |
