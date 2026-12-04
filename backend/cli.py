@@ -76,6 +76,18 @@ from backend.services.workflow_ux import (
 )
 
 
+def _menu_option_label(num: int, title: str, *, width: int = 2) -> str:
+    """主選單選項標籤：編號靠右對齊固定寬度（0～9 前方一空格，與 10 對齊）。"""
+    return f"{str(num).rjust(width)}. {title}"
+
+
+def _format_stock_cli_error(exc: BaseException) -> str:
+    """個股報表錯誤呈現：將 Stage 3 內建 annual 提示改寫為 stock（CR-N01）。"""
+    return str(exc).replace(
+        "report annual --allow-partial", "report stock --allow-partial"
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-report", description="股票交易報表系統 CLI")
     # subparser 的 --db 必須用 SUPPRESS：若 default=None，會覆蓋 root 已指定的 --db，
@@ -571,10 +583,7 @@ def _cmd_report_stock(args: argparse.Namespace, db_path: Path) -> int:
         return 0
     except TradingReportError as exc:
         session.rollback()
-        msg = str(exc).replace(
-            "report annual --allow-partial", "report stock --allow-partial"
-        )
-        print(f"錯誤：{msg}", file=sys.stderr)
+        print(f"錯誤：{_format_stock_cli_error(exc)}", file=sys.stderr)
         return 1
     except Exception:
         session.rollback()
@@ -1332,8 +1341,15 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         print()
         print("報表模式")
         print()
-        print("1. 完整模式（適用 blocking 時阻擋）")
-        print("2. Allow Partial（DRAFT；不虛構成本／損益）")
+        print(
+            "1. 完整模式（FIFO 配對資料須有效且無適用阻擋例外；否則拒絕匯出）"
+        )
+        print(
+            "2. Allow Partial（有適用阻擋例外時仍匯出 DRAFT；不虛構成本／損益）"
+        )
+        print(
+            "   ※「完整」指 FIFO 資料有效性／阻擋例外，不是指持股是否已全部結清"
+        )
         print("0. 返回上一層")
         print()
         mode_c = input("請輸入選項：").strip()
@@ -1557,8 +1573,9 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
     print()
     print("報表模式")
     print()
-    print("1. 完整模式（適用 blocking 時阻擋）")
-    print("2. Allow Partial（DRAFT；不虛構成本／損益）")
+    print("1. 完整模式（FIFO 配對資料須有效且無適用阻擋例外；否則拒絕匯出）")
+    print("2. Allow Partial（有適用阻擋例外時仍匯出 DRAFT；不虛構成本／損益）")
+    print("   ※「完整」指 FIFO 資料有效性／阻擋例外，不是指持股是否已全部結清")
     print("0. 返回上一層")
     print()
     mode_c = input("請輸入選項：").strip()
@@ -1620,7 +1637,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         session.rollback()
     except TradingReportError as exc:
         session.rollback()
-        print(f"錯誤：{exc}")
+        print(f"錯誤：{_format_stock_cli_error(exc)}")
         input("按 Enter 返回主選單…")
         return
     except Exception:
@@ -1663,17 +1680,17 @@ def _run_workflow_menu(db_path: Path) -> int:
         print(f"輸出：{shorten_display_path(Path(settings.output_dir), project_root=PROJECT_ROOT)}")
         print("（完整路徑請選「7. 顯示完整路徑」）")
         print()
-        print("1. 批次匯入交易資料")
-        print("2. 單一檔案預覽（不入帳）")
-        print("3. 匯出交易資料")
-        print("4. 產生空白標準交易模板")
-        print("5. 查詢匯入來源追溯")
-        print("6. 設定預設值")
-        print("7. 顯示完整路徑")
-        print("8. FIFO 配對更新")
-        print("9. 年度 FIFO 交易報表")
-        print("10. 個股全歷史交易報表")
-        print("0. 離開程式")
+        print(_menu_option_label(1, "批次匯入交易資料"))
+        print(_menu_option_label(2, "單一檔案預覽（不入帳）"))
+        print(_menu_option_label(3, "匯出交易資料"))
+        print(_menu_option_label(4, "產生空白標準交易模板"))
+        print(_menu_option_label(5, "查詢匯入來源追溯"))
+        print(_menu_option_label(6, "設定預設值"))
+        print(_menu_option_label(7, "顯示完整路徑"))
+        print(_menu_option_label(8, "FIFO 配對更新"))
+        print(_menu_option_label(9, "年度 FIFO 交易報表"))
+        print(_menu_option_label(10, "個股全歷史交易報表"))
+        print(_menu_option_label(0, "離開程式"))
         print()
         choice = input("請輸入選項：").strip()
         if choice == "0":

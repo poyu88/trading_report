@@ -494,11 +494,11 @@ def test_sh43_menu_option_10_and_cancel_paths() -> None:
     from backend import cli as cli_mod
 
     src = inspect.getsource(cli_mod._run_workflow_menu)
-    assert "10." in src
+    assert "_menu_option_label(10," in src or "10." in src
     assert "個股" in src or "股票" in src
-    assert "9. 年度 FIFO 交易報表" in src
-    assert "8. FIFO 配對更新" in src
-    assert "0. 離開程式" in src
+    assert "年度 FIFO 交易報表" in src
+    assert "FIFO 配對更新" in src
+    assert "離開程式" in src
     assert "0～10" in src or "0-10" in src or "0～10" in src.replace(" ", "")
     menu_fn = getattr(cli_mod, "_menu_stock_history_report", None)
     assert callable(menu_fn)
