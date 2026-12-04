@@ -682,7 +682,7 @@ class DetailRow:
 
 ### 9.2 個股全歷史交易報表（FR-13；Stage 1～3 契約）
 
-> **狀態（2026-12-04）**：Stage 1／2／3 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`。Stage 4（`fr13_stage4_stock_report_excel`）Owner **授權實作進行中**。Stage 5～6 與 K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
+> **狀態（2026-12-04）**：Stage 1／2／3／4 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`。Stage 4 Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（≠ 整體 Owner UAT／Final Acceptance）。Stage 5～6 與 K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
 
 產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**；Stage 3 **只做唯讀財務投影**（重用 FR-12 驗證／投影／`report_finance`）。查詢與報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
 
@@ -712,7 +712,7 @@ class DetailRow:
 
 #### 9.2.3 後續 Stage（摘要）
 
-Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；實作授權 2026-12-04）→ Stage 5 CLI（建議於既有 0～9 之後新增；編號實作前再核對）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`；Independent CR PASS WITH NOTES；Owner Excel Preview ACCEPTED）→ Stage 5 CLI（建議於既有 0～9 之後新增；編號實作前再核對；**未授權**）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
 
 #### 9.2.4 Stage 2 股票主檔契約（Owner APPROVED；實作授權 2026-12-03）
 
@@ -1064,12 +1064,9 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 
 見 §9.2.5／TDD_STATUS §1.56～1.58。
 
-### Milestone C7 — Individual Stock Excel Export（FR-13 Stage 4；實作授權 2026-12-04）
+### Milestone C7 — Individual Stock Excel Export（FR-13 Stage 4；Candidate LOCKED＠`86c7cb1`）
 
-1. 凍結／登錄 §9.2.6。
-2. 實作 Excel 匯出：重用 Stage 3 模型、`write_detail_row_cells`／`unique_output_path`、Stage 1 原始交易查詢；`per_stock`／`merged` 兩布局；DRAFT／例外；檔名與 Sheet 合法化。
-3. SH-26～28／30／33～37 與既有回歸；驗證不破壞 FR-12 `report annual`。
-4. **不** CLI（Stage 5）、**不** Formal DB Migration、**不**存取正式 DB。
+見 §9.2.6／TDD_STATUS §1.59～1.61。Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**。CLI＝Stage 5（未授權）。
 
 ### Milestone D（P1）— Stats / UI
 

@@ -218,7 +218,7 @@
 
 **Stage 3（Candidate LOCKED＠`89d193a`）**：個股財務報表核心。重用 FR-12 有效 AllocationRun 驗證、未售重建、`project_detail_rows`／`report_finance`；單股／多股／全部有交易代號全歷史投影；已結清損益／未結清留白；Allow Partial；個股與幣別摘要；顯示名稱回退。細節見 SPEC §9.2.5。
 
-**Stage 4（Owner 2026-12-04 授權實作；Development 進行中）**：個股 Excel 匯出。重用 Stage 3 模型與 FR-12 `write_detail_row_cells`／防覆寫；預設每股一本（摘要／原始交易／已結清／未結清／例外）；合併一本依個股分 Sheet；DRAFT／Allow Partial 呈現；代號前導零與名稱回退；**僅呈現、不重算財務、不重跑 FIFO、不寫 DB**；**不** CLI（Stage 5）。細節見 SPEC §9.2.6。
+**Stage 4（Candidate LOCKED＠`86c7cb1`；Independent CR PASS WITH NOTES；Owner Excel Preview ACCEPTED）**：個股 Excel 匯出。重用 Stage 3 模型與 FR-12 `write_detail_row_cells`／防覆寫；預設每股一本（摘要／原始交易／已結清／未結清／例外）；合併一本依個股分 Sheet；DRAFT／Allow Partial 呈現；代號前導零與名稱回退；**僅呈現、不重算財務、不重跑 FIFO、不寫 DB**；**不** CLI（Stage 5）。細節見 SPEC §9.2.6。Preview ≠ 整體 Owner UAT／Final Acceptance。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
