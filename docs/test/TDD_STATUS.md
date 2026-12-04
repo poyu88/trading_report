@@ -1187,9 +1187,10 @@
 | Independent CR | Stage 1～5 及 Stage 6 兩次 Delta：**PASS WITH NOTES**（Notes 接受；Blocking **無**） |
 | 歷史路徑公開例外 | Stage 3 Freeze tip 歷史誤寫**已更正**（Closeout）；方案 A 接受公開例外；往後以 BACKUP／權威規範為準，**不**重複列本機絕對路徑、**不**新增規範 |
 | FA 文件 Commit | **`983e637`** — `doc：登錄 FR-13 Final Acceptance 與 GitHub 交付`（僅 docs） |
-| Push SHA／Head | **`983e637`**（`feature/individual-stock-history-stage1` → origin） |
+| CI 補登 Commit | **`06ae6b0`** — `doc：補登 FR-13 PR 與 CI 結果`（僅 docs；本 tip 前進不改產品碼） |
+| Push／PR Head | tip **`06ae6b0`**（`feature/individual-stock-history-stage1` → origin；Ancestor 含 FA `983e637`／Candidate `ada6891`） |
 | PR | [#27](https://github.com/poyu88/trading_report/pull/27) **OPEN**（**未**自行 Merge） |
-| GitHub CI（PR） | **PASS** — [run 47343379702](https://github.com/poyu88/trading_report/actions/runs/47343379702)（ruff／pytest SUCCESS） |
+| GitHub CI（PR＠`983e637`） | **PASS** — [run 47343379702](https://github.com/poyu88/trading_report/actions/runs/47343379702)（ruff／pytest SUCCESS） |
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005／既有 PENDING／FAIL／DEFERRED **維持** |
 | Merge | **未授權／未執行**（STOP：等待 Owner Merge 授權） |
 
