@@ -682,7 +682,7 @@ class DetailRow:
 
 ### 9.2 個股全歷史交易報表（FR-13；Stage 1～5 契約）
 
-> **狀態（2026-12-04）**：Stage 1／2／3／4／5 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`／`6f12fb9`。Stage 6 UAT UI Delta **LOCKED**＠`dc6b66a`；Error Presentation Delta **LOCKED**＠`ada6891`（僅 CLI／選單錯誤呈現；≠ 整體 Owner UAT／Final Acceptance）。K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
+> **狀態（2026-12-04）**：Stage 1／2／3／4／5 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`／`6f12fb9`。Stage 6＝**CLOSED WITH NOTES**（Owner UAT **PASS**；最終產品 Candidate **LOCKED**＠`ada6891`；UI Delta `dc6b66a`；兩次 Independent Delta CR **PASS WITH NOTES**；見 TDD_STATUS §1.69～1.71）。K 線 Future **DEFERRED**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。Final Acceptance／Push／PR／Merge **待 Owner 授權**。
 
 產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**；Stage 3 **只做唯讀財務投影**（重用 FR-12 驗證／投影／`report_finance`）。查詢與報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
 
@@ -712,7 +712,7 @@ class DetailRow:
 
 #### 9.2.3 後續 Stage（摘要）
 
-Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`）→ Stage 5 CLI（§9.2.7；Candidate LOCKED＠`6f12fb9`）→ Stage 6 UAT UI Delta（`dc6b66a`）→ Stage 6 Error Presentation Delta（`ada6891`）→ 後續整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`）→ Stage 5 CLI（§9.2.7；Candidate LOCKED＠`6f12fb9`）→ Stage 6（CLOSED WITH NOTES；最終 Candidate＠`ada6891`；UI Delta `dc6b66a`）→ Final Acceptance／GitHub Delivery（待 Owner 授權）。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
 
 #### 9.2.4 Stage 2 股票主檔契約（Owner APPROVED；實作授權 2026-12-03）
 
@@ -773,7 +773,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 | 模式 | 完整模式：適用 blocking 仍擋；Allow Partial：DRAFT 檔名／例外呈現語意對齊 Stage 3／4；須清楚顯示結果路徑與 DRAFT／例外狀態 |
 | 選單 | 於既有 `workflow menu` **新增選項 10**（保留既有 0～9）；互動：選股→布局→完整／Allow Partial→輸出目錄→嚴格 y/Y／n/N 確認；支援取消；錯誤輸入提示；**不得**暗中切換 Allow Partial 或執行 FIFO |
 | 安全閘 | 重用 `assert_isolated_db_path`；正式 DB 路徑拒絕；匯出路徑 rollback（零交易 DB 寫入） |
-| 非範圍 | 不改 Stage 1～4 Candidate；不改 FR-12 annual／detail／既有選單 1～9；Formal Migration／Stage 6／Owner UAT／Final Acceptance **未授權** |
+| 非範圍 | 不改 Stage 1～4 Candidate；不改 FR-12 annual／detail／既有選單 1～9；Formal Migration **未授權**（Stage 6／Owner UAT 嗣後見 §9.2 狀態／TDD_STATUS §1.71；Final Acceptance 仍待授權） |
 
 ## 10. CLI 介面約定
 
@@ -1109,7 +1109,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 
 ### Milestone C8 — Individual Stock CLI（FR-13 Stage 5；Candidate LOCKED＠`6f12fb9`）
 
-見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6／Owner UAT／Final Acceptance **未授權**。
+見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6 Owner UAT **PASS**（§1.71）；Final Acceptance／Push／PR／Merge **待 Owner 授權**。
 
 ### Milestone D（P1）— Stats / UI
 

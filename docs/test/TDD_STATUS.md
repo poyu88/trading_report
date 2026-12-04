@@ -1111,6 +1111,68 @@
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN** |
 | 禁止（Freeze 當下） | Independent CR／Final Acceptance／Push／PR／Merge／改寫 `dc6b66a`／`6f12fb9` |
 
+### 1.69 FR-13 Stage 6 — UAT UI Independent Delta CR Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-04：接受 Independent Delta CR **PASS WITH NOTES**（UI Delta）；Notes 非阻擋 |
+| Delta Product Candidate | **`dc6b66a` LOCKED**（未改寫；本 tip 僅 documentation Closeout） |
+| Freeze tip（當時） | **`8d3b1d8`**（未改寫歷史） |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無** |
+| Targeted（引用保留） | **47 passed** |
+| Development REGRESSION（引用保留） | **507 passed／1 skipped** |
+| 隔離全量（引用保留） | Clean Clone＠`dc6b66a` → **501 passed／4 skipped**／185.29s／Exit **0**（私人 fixture 環境差） |
+| Notes（非阻擋；保留） | IDCR-S6-N01～N04（隔離數字差；選單斷言適配；CR-N01 後備斷言；年度選單靜態佐證） |
+| CR-N01（Stage 5 遺留） | 本 Delta **FIXED／CLOSED for Delta**（個股 CLI＋選單→`report stock --allow-partial`） |
+| Evidence | 私人 INDEX Temp Root 相對路徑 `fr13_s6_idcr_isolate_20261204` |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN** |
+| 禁止（本節當下記） | 見 §1.71；不改寫 Candidate |
+
+### 1.70 FR-13 Stage 6 — Error Presentation Independent Delta CR Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-04：接受 Independent Delta CR **PASS WITH NOTES**（Error Presentation）；Notes 非阻擋 |
+| Final Product Candidate | **`ada6891` LOCKED**（未改寫；本 tip 僅 documentation Closeout） |
+| Freeze tip（當時） | **`4639e79`**（未改寫歷史；Closeout 後 tip 見 §1.71） |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無** |
+| Targeted（引用保留） | **19 passed** |
+| Development REGRESSION（引用保留） | **512 passed／1 skipped** |
+| 隔離全量（引用保留） | Clean Clone＠`ada6891` → **506 passed／4 skipped**／231.91s／Exit **0** |
+| Notes（非阻擋；保留） | IDCR-S6-ERR-N01～N04 |
+| **N03 核對（Closeout）** | 真實 raise 路徑**每次一碼**；病理多碼字串僅首碼驅動 Allow Partial；**非**實質產品缺陷；**不** STOP |
+| Evidence | 私人 INDEX Temp Root 相對路徑 `fr13_s6_error_msg_idcr_20261204`（含 `INDEPENDENT_DELTA_CR_REPORT.md`／`ops/N03_CLOSEOUT_VERIFY.txt`） |
+| Formal DB | **未**觸碰；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN** |
+
+### 1.71 FR-13 Stage 6 — Owner UAT PASS／Closeout／Delivery Preflight
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-04：親自複驗通過；**Owner UAT＝PASS**；接受兩次 Independent Delta CR **PASS WITH NOTES** |
+| Baseline master／origin | **`09dbb17`** |
+| Branch | `feature/individual-stock-history-stage1` |
+| Ancestry（LOCKED 未改寫） | Stage 5 **`6f12fb9`** → UI Delta **`dc6b66a`** → 最終產品 **`ada6891`** |
+| Freeze tip（Closeout 前） | **`4639e79`** |
+| 產品碼一致性 | `ada6891..` Closeout tip：`backend/`／`tests/`／`pyproject.toml`／`uv.lock` **無 diff**（僅 docs Closeout） |
+| Owner UAT | **PASS**（Owner 親自複驗；環境保留 `data/uat/fr13_stage6/`、`output/uat_fr13_stage6/`、`fr13_s6_owner_uat_prep_20261204`） |
+| Stage 6 Closeout | **CLOSED WITH NOTES**（兩次 Delta Notes 保留；≠ Final Acceptance） |
+| Final Acceptance | **尚未**宣告；證據齊備待 Owner 授權（見 Preflight） |
+| GitHub Delivery Preflight | **唯讀完成**（見下表）；**未** Push／PR／Merge；**未**改寫歷史 |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005／既有 PENDING／FAIL／DEFERRED **維持** |
+| 禁止 | Final Acceptance／Push／PR／Merge／改寫 Git 歷史／改寫 Candidate／產品碼變更（除非 Owner 另授） |
+
+#### Delivery Preflight（唯讀）
+
+| 檢查 | 結果 |
+|---|---|
+| 未 Push 範圍 | `origin/master`（`09dbb17`）..分支 tip；約 18+ Closeout commits（含本節） |
+| 產品 Candidate 可追溯 | `6f12fb9`／`dc6b66a`／`ada6891` 皆為 ancestor；tree 與 LOCKED 一致 |
+| 機密／Token | 未發現 `ghp_`／private key 等（抽樣） |
+| 本機絕對路徑（tip 工作樹） | 例行 `cd C:\Users\billh\python_test\trading_report` 已存在於 **origin/master**（TDD.md／TDD_STATUS／RCA）；**非**本分支新增 |
+| 本機絕對路徑（未 Push 歷史） | Commit **`924e988`** 曾寫入非權威 `C:\Users\billh\python_test_temp\…`；**`070dc1f`** 已於 tip 改為相對／INDEX 引用，**未**改寫 `924e988` 歷史 |
+| 建議處理（Owner 裁決；Agent **不**執行） | **建議 A（預設）**：不改寫歷史；Push／PR 時於說明揭露 `924e988` 歷史字串；Candidate／CR／UAT SHA **不變**。**方案 B**：filter-repo 等改寫 `924e988` 起歷史 → **會重算後續所有 SHA（含 `ada6891`／Delta／CR／UAT 引用）** → **強烈不建議**，且須 Owner 親自動手 |
+| Push／PR／Merge | **未授權／未執行** |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -1306,8 +1368,8 @@
 | `fr13_stage3_stock_report_core_v1` | FR-13 Stage 3：個股全歷史財務投影；重用 FR-12 run 驗證／unsold／`project_detail_rows`；Allow Partial；個股／幣別摘要；顯示名回退；零寫入／不呼叫 FIFO | 2026-12-03；缺 `stock_report_service` → **13 failed** | 2026-12-03；`stock_report_service`＋PRD／SPEC §9.2.5；目標 **13 passed**；Candidate **`89d193a`** | 摘要 `_AggBucket` | Dev **484／1**；IDCR **478／4**；ruff Exit 0 | Candidate **LOCKED**＠`89d193a`；Freeze `924e988`；Independent CR **PASS WITH NOTES**（§1.58）；Stage 4～6／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage4_stock_report_excel_v1` | FR-13 Stage 4：個股 Excel `per_stock`／`merged`；重用 Stage3／`write_detail_row_cells`／Stage1 原始交易；DRAFT／留白／防覆寫 | 2026-12-04；缺 export 模組 → **9 failed** | 2026-12-04；`stock_report_writer`＋`stock_report_export_service`＋§9.2.6；目標 **9 passed**；Candidate **`86c7cb1`** | Sheet 名合法化 | Dev **493／1**；IDCR **487／4**；ruff Exit 0 | Candidate **LOCKED**＠`86c7cb1`；Freeze `5a1a1ad`；Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（§1.61）；Stage 5／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage5_stock_cli_v1` | FR-13 Stage 5：`report stock`＋menu 10；選股／雙布局／Allow Partial；重用 Stage1～4；零寫入／不 FIFO | 2026-12-04；缺 CLI 模組／`stock` 子命令 → **10 failed** | 2026-12-04；`stock_report_cli_service`＋`cli.py`＋§9.2.7；目標 **10 passed**；Candidate **`6f12fb9`** | CLI 錯誤訊息改寫 annual→stock hint | Dev／WC **503／1**；IDCR 隔離 **497／4**；ruff Exit 0 | Candidate **LOCKED**＠`6f12fb9`；Freeze `94ab5e4`；Independent CR **PASS WITH NOTES**（§1.64；CR-N02 隔離補正）；Stage 6／Push **未**授權；Incident／VP-TR-005 維持 |
-| `fr13_stage6_uat_ui_fix_v1` | FR-13 Stage 6：主選單編號對齊；完整／Allow Partial 提示澄清；CR-N01 選單 annual→stock | 2026-12-04；`test_fr13_stage6_uat_ui` **4 failed** | 2026-12-04；`cli.py` 呈現 helper＋提示文案；目標 **4 passed**；Delta Candidate **`dc6b66a`** | 選單測試斷言適配對齊格式 | **507 passed／1 skipped**／262.25s；ruff Exit 0 | Delta Candidate **LOCKED**＠`dc6b66a`；Freeze 見 §1.66；Stage 5 `6f12fb9` 未改寫；Independent CR／Push **未**授權；UAT 環境保留；Incident／VP-TR-005 維持 |
-| `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過；Delta Candidate **`ada6891`** | 過期 run 文案微調 | **512 passed／1 skipped**／213.74s；ruff Exit 0 | Delta Candidate **LOCKED**＠`ada6891`；Freeze 見 §1.68；`dc6b66a`／`6f12fb9` 未改寫；Independent CR／Push **未**授權；UAT 環境保留；Incident／VP-TR-005 維持 |
+| `fr13_stage6_uat_ui_fix_v1` | FR-13 Stage 6：主選單編號對齊；完整／Allow Partial 提示澄清；CR-N01 選單 annual→stock | 2026-12-04；`test_fr13_stage6_uat_ui` **4 failed** | 2026-12-04；`cli.py` 呈現 helper＋提示文案；目標 **4 passed**；Delta Candidate **`dc6b66a`** | 選單測試斷言適配對齊格式 | Dev **507／1**；IDCR 隔離 **501／4**；ruff Exit 0 | Delta **LOCKED**＠`dc6b66a`；IDCR **PASS WITH NOTES**（§1.69）；Owner UAT **PASS**（§1.71）；Incident／VP-TR-005 維持 |
+| `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過；最終 Candidate **`ada6891`** | 過期 run 文案微調 | Dev **512／1**；IDCR 隔離 **506／4**；Targeted 19；ruff Exit 0 | 最終產品 **LOCKED**＠`ada6891`；IDCR **PASS WITH NOTES**（§1.70；N03 非缺陷）；Owner UAT **PASS**；Stage 6 **CLOSED WITH NOTES**（§1.71）；Final Acceptance／Push **待**授權；Incident／VP-TR-005 維持 |
 
 **記錄欄位最低要求**
 
@@ -1453,3 +1515,4 @@ uv run pytest -v --tb=line
 | 2026-12-04 | **`fr13_stage6_uat_ui_delta_freeze_v1`**：Owner 接受 Development PASS WITH NOTES；Delta Candidate **`dc6b66a`** LOCKED；Freeze tip 本列 Commit；Stage 5 `6f12fb9` 未改寫；Freeze 驗證 47 passed／ruff Exit 0；畫面／UAT 環境保留；Independent CR／Owner UAT PASS／Final Acceptance／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.66。 |
 | 2026-12-04 | **`fr13_stage6_error_msg_v1`**：Owner 要求錯誤訊息易讀性；`report_error_presentation`；選單／CLI 三行繁中；Allow Partial 僅 `_PARTIAL_ALLOWED_ISSUE_CODES`；Targeted 19／43；全量 **512 passed／1 skipped**；證據 `fr13_s6_error_msg_20261204`；UAT 環境保留；Development CR **PASS WITH NOTES**；見 §1.67；Freeze／Push／PR／Merge **未**執行；正式 DB 未存取。 |
 | 2026-12-04 | **`fr13_stage6_error_msg_delta_freeze_v1`**：Owner 接受 Development PASS WITH NOTES；Delta Candidate **`ada6891`** LOCKED；Freeze tip 本列 Commit；`dc6b66a`／`6f12fb9` 未改寫；Freeze 驗證 19 passed／ruff Exit 0；UAT 環境保留；Independent CR／Final Acceptance／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.68。 |
+| 2026-12-04 | **`fr13_stage6_uat_closeout_preflight_v1`**：Owner UAT **PASS**；接受 UI／Error 兩次 Independent Delta CR **PASS WITH NOTES**；N03 核對＝非實質缺陷；登錄 §1.69～1.71；產品碼＝`ada6891` 未改；documentation-only Commit；Delivery Preflight 揭露 `924e988` 歷史絕對路徑（建議不改寫）；Final Acceptance／Push／PR／Merge **未**執行；正式 DB 未存取；Incident／PENDING 維持。 |
