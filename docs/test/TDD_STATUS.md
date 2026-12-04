@@ -931,8 +931,28 @@
 | Evidence | 私人 INDEX Temp Root 相對路徑 `fr13_s3_idcr_evidence_20261204`（含 `INDEPENDENT_CR_REPORT.md`／`PATH_CORRECTION.md`）；原始 9 檔 SHA **mismatches=0** |
 | Temp Root 文件 | §1.57 錯誤絕對路徑已改為 INDEX／相對目錄引用；工作樹不再含該錯誤絕對路徑（僅保留更正史實提及） |
 | Formal DB | **未**開啟／查詢／Hash／複製／修改；Incident **OPEN**；VP-TR-005 **PAUSED／PENDING** |
-| Gate | **ENTER_STAGE4_NOT_AUTHORIZED** |
+| Gate | **ENTER_STAGE4_NOT_AUTHORIZED**（Closeout 當時；其後 Owner 已另授權 Stage 4 Development） |
 | 禁止 | Stage 4～6／Owner UAT／Final Acceptance／Push／PR／Merge／產品碼變更／改寫 Git 歷史 |
+
+### 1.59 FR-13 Stage 4 — Individual Stock Excel Export Development
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-04（Stage 4 Excel；接受 Stage 3 Independent CR Closeout PASS WITH NOTES；**不**授權 Candidate Commit／Freeze／Independent CR／Stage 5／Push／PR／Merge） |
+| Baseline HEAD | `070dc1f` |
+| Stage 1／2／3 Candidate | **LOCKED** `e27e421`／`d73f932`／`89d193a`（未改寫） |
+| Stage ID | `fr13_stage4_stock_report_excel` |
+| 範圍 | Excel 匯出 `per_stock`／`merged`；重用 Stage 3 模型＋FR-12 `write_detail_row_cells`／`unique_output_path`＋Stage 1 原始交易；**無** CLI／Formal Migration |
+| 模組 | `backend/reports/stock_report_writer.py`；`backend/services/stock_report_export_service.py` |
+| 測試 | `tests/test_fr13_stage4_stock_excel.py`（SH-26～28／30／33～37） |
+| RED | 缺 `stock_report_export_service` → **9 failed** |
+| GREEN | 目標測 **9 passed** |
+| Targeted | Stage4＋Stage3＋FR-12 annual → **42 passed**；ruff 目標檔／全庫 Exit **0** |
+| REGRESSION | `uv run --locked pytest -q` → **493 passed／1 skipped**／115.33s；Exit **0** |
+| 樣本（Temp） | 私人 INDEX Temp Root 相對目錄 `fr13_s4_dev_20261204/excel_samples`（per_stock 2 檔＋merged 1 檔；公開文件不寫絕對路徑） |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005 **PAUSED／PENDING** |
+| Commit | 本輪產品 Commit／Freeze／Push／PR／Merge＝**未授權**（Working Tree 待 Owner Review） |
+| 禁止 | Candidate Commit／Freeze／Independent CR／Stage 5～6／Owner UAT／Final Acceptance／Push／PR／Merge／正式 DB |
 
 ---
 
@@ -1127,6 +1147,7 @@
 | `fr12_stage2_workflow_menu_v1` | FR-12 Stage 2：workflow menu 8／9；FIFO 批次＋年度多選；重用 Stage 1；錯誤分類 | 2026-12-02；CR-N01～N08 | 產品 Commit `e58d994`；Owner UAT PASS | CR rem 分類／取消／多年度 | 凍結後 **449 passed／1 skipped**／257.02s；ruff Exit 0；PR／master CI PASS | Stage 2 **CLOSED WITH NOTES**（§1.51；Merge `fd59c6e`／PR #25）；FR-12 母功能 **CLOSED WITH NOTES**；REAL-* **PENDING** |
 | `fr13_stage1_stock_history_query_v1` | FR-13 Stage 1：唯讀個股歷史查詢（代號／名稱、跨年／券商／帳戶、FIFO 分離連結、零寫入、不呼叫 FIFO） | 同輪：fixture Path 綁定失敗後修正；**未**單獨保存業務 RED 輸出（據實） | 2026-12-02；`stock_history_query`＋PRD／SPEC；目標 **10 passed** | 精簡 list_distinct 聚合 | **459 passed／1 skipped**／385.61s；ruff Exit 0 | Development Completed；Stage 2～6 未授權；無股票主檔；Incident／VP-TR-005 維持 |
 | `fr13_stage3_stock_report_core_v1` | FR-13 Stage 3：個股全歷史財務投影；重用 FR-12 run 驗證／unsold／`project_detail_rows`；Allow Partial；個股／幣別摘要；顯示名回退；零寫入／不呼叫 FIFO | 2026-12-03；缺 `stock_report_service` → **13 failed** | 2026-12-03；`stock_report_service`＋PRD／SPEC §9.2.5；目標 **13 passed**；Candidate **`89d193a`** | 摘要 `_AggBucket` | Dev **484／1**；IDCR **478／4**；ruff Exit 0 | Candidate **LOCKED**＠`89d193a`；Freeze `924e988`；Independent CR **PASS WITH NOTES**（§1.58）；Stage 4～6／Push **未**授權；Incident／VP-TR-005 維持 |
+| `fr13_stage4_stock_report_excel_v1` | FR-13 Stage 4：個股 Excel `per_stock`／`merged`；重用 Stage3／`write_detail_row_cells`／Stage1 原始交易；DRAFT／留白／防覆寫 | 2026-12-04；缺 export 模組 → **9 failed** | 2026-12-04；`stock_report_writer`＋`stock_report_export_service`＋§9.2.6；目標 **9 passed**；工作區尚未 commit | Sheet 名合法化 | **493 passed／1 skipped**／115.33s；ruff Exit 0 | Development Completed；待 Owner Review；Commit／Freeze／Stage 5／Push **未**授權；Incident／VP-TR-005 維持 |
 
 **記錄欄位最低要求**
 
@@ -1262,3 +1283,4 @@ uv run pytest -v --tb=line
 | 2026-12-03 | **`fr13_stage3_stock_report_core_v1`**：Owner 授權 Stage 3；§9.2.5 契約；`stock_report_service`；RED 13 failed → GREEN 13 passed；FR-13 相關 **35 passed**；ruff Exit 0；全量 **484 passed／1 skipped**／125.88s；見 §1.56；Commit／Freeze／Push／PR／Merge／Stage 4～6／Independent CR **未**執行；正式 DB 未存取。 |
 | 2026-12-04 | **`fr13_stage3_candidate_freeze_v1`**：Owner 接受 Development PASS WITH NOTES；產品 Candidate **`89d193a`** LOCKED；Freeze tip `924e988`；Temp Root 驗證 35 passed／ruff Exit 0；財務規範查核＝既有 PRD／SPEC 已涵蓋（未改公式）；正式 DB 未存取；見 §1.57（Temp 絕對路徑誤寫已於 Closeout 更正）。 |
 | 2026-12-04 | **`fr13_stage3_independent_cr_closeout_v1`**：Owner 接受 Independent CR **PASS WITH NOTES**；Targeted 35；IDCR 全量 **478 passed／4 skipped**；Evidence 遷至私人 INDEX Temp Root 相對路徑 `fr13_s3_idcr_evidence_20261204`（9 檔 SHA match）；§1.57 公開錯誤路徑更正；documentation-only Commit；Stage 4／Push／PR／Merge **未**執行；見 §1.58。 |
+| 2026-12-04 | **`fr13_stage4_stock_report_excel_v1`**：Owner 授權 Stage 4；§9.2.6；`stock_report_export_service`／`stock_report_writer`；RED 9 failed → GREEN 9 passed；全量 **493 passed／1 skipped**／115.33s；ruff Exit 0；Temp 樣本 `fr13_s4_dev_20261204/excel_samples`；見 §1.59；Commit／Freeze／Independent CR／Stage 5／Push／PR／Merge **未**執行；正式 DB 未存取。 |

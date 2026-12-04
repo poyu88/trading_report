@@ -682,7 +682,7 @@ class DetailRow:
 
 ### 9.2 個股全歷史交易報表（FR-13；Stage 1～3 契約）
 
-> **狀態（2026-12-03）**：Stage 1 Candidate **LOCKED**＠`e27e421`。Stage 2 Candidate **LOCKED**＠`d73f932`。Stage 3（`fr13_stage3_stock_report_core`）Owner **授權實作進行中**。Stage 4～6 與 K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
+> **狀態（2026-12-04）**：Stage 1／2／3 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`。Stage 4（`fr13_stage4_stock_report_excel`）Owner **授權實作進行中**。Stage 5～6 與 K 線 Future **未授權**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
 
 產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**；Stage 3 **只做唯讀財務投影**（重用 FR-12 驗證／投影／`report_finance`）。查詢與報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
 
@@ -712,7 +712,7 @@ class DetailRow:
 
 #### 9.2.3 後續 Stage（摘要）
 
-Stage 3 報表核心（本節 §9.2.5；實作授權 2026-12-03）→ Stage 4 Excel → Stage 5 CLI（建議於既有 0～9 之後新增；編號實作前再核對）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；實作授權 2026-12-04）→ Stage 5 CLI（建議於既有 0～9 之後新增；編號實作前再核對）→ Stage 6 整合交付。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
 
 #### 9.2.4 Stage 2 股票主檔契約（Owner APPROVED；實作授權 2026-12-03）
 
@@ -746,6 +746,20 @@ Stage 3 報表核心（本節 §9.2.5；實作授權 2026-12-03）→ Stage 4 Ex
 | Allow Partial | 對齊 FR-12／`report detail`：完整模式擋適用 blocking；`--allow-partial` 語意產 DRAFT 結果＋例外明細（未配對賣出不虛構買入成本／損益）；缺失／過期／版本不符／真正守恆失敗即使 partial 仍拒 |
 | 副作用 | **完全零 DB 寫入**；不寫主檔；不呼叫 FIFO；不另建平行財務引擎；**本 Stage 不** Excel／CLI |
 | 主檔缺漏 | LEFT 語意；不得吞交易；僅主檔無交易之代號 → 空明細（不造假） |
+
+#### 9.2.6 Stage 4 個股 Excel 匯出（Owner 授權實作 2026-12-04）
+
+| 規則 | 契約 |
+|---|---|
+| 責任 | **僅呈現** Stage 3 `build_stock_report` 與 Stage 1 `query_stock_history` 結果；**禁止**重跑 FIFO、重算財務、比例分攤、改 A～W／費用落點公式 |
+| 範圍 | 單股／多股／全部有交易代號；與 Stage 3 相同 run 驗證／Allow Partial 語意 |
+| 布局 `per_stock`（預設） | **每股一本** XLSX；工作表：`個股摘要`、`原始交易`、`已結清明細`、`未結清明細`、`FIFO例外明細` |
+| 布局 `merged` | **合併一本**；工作表：`彙總摘要`、每股票一張代號 Sheet（該股 A～W 明細＝已結清∪未結清）、`原始交易`、`FIFO例外明細` |
+| 明細欄 | 已結清／未結清／合併明細重用 `write_detail_row_cells`／`DETAIL_FIELDS`（A～W）；未結清賣出／損益／報酬率為 Excel **真正空白**（非 0／字串）；代號欄文字格式保留前導零；商品名稱欄用 Stage 3 `display_name` |
+| 摘要 | 重用 Stage 3 個股／幣別摘要數值；含 meta（as_of、完整性／DRAFT、run 追溯）；帳戶追溯列於摘要（不新增 A～W 第 24 欄） |
+| 原始交易 | Stage 1 分離集合欄位（含券商／帳戶／原始名稱）；**不**因 FIFO 展開而重複 |
+| 檔名／Sheet | 合法化非法字元；Sheet 名 ≤31 且不重複；檔名 `unique_output_path` 防覆寫；DRAFT 時檔名含 `DRAFT` |
+| 副作用 | 完全零 DB 寫入；不寫主檔；不呼叫 FIFO；**本 Stage 不** CLI |
 
 ## 10. CLI 介面約定
 
@@ -984,8 +998,17 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 | SH-23 | Stage3 不呼叫 FIFO | 報表核心路徑不呼叫 `run_fifo`／`match_fifo_for_account` |
 | SH-24 | Stage3 零寫入 | 報表前後內容指紋不變 |
 | SH-25 | 多股／全部有交易 | 可查多股或全部有交易代號；主檔-only 無交易不造假列（IDCR-S2-N04） |
+| SH-26 | per_stock 分檔 | 預設每股一本；工作表含摘要／原始／已結清／未結清／例外 |
+| SH-27 | merged 分 Sheet | 合併一本；每股票一 Sheet＋彙總／原始／例外；不遺漏代號 |
+| SH-28 | Excel≡Stage3 | 明細成本／收入／損益與 `build_stock_report` 一致 |
+| SH-30 | 未結清留白 | 損益／收入／賣出欄 `data_type` 為空，不得為 0 |
+| SH-33 | Allow Partial DRAFT | 檔名含 DRAFT；例外 Sheet 有列；完整模式仍擋 |
+| SH-34 | 前導零文字 | Excel 代號欄為文字且保留 `0050` |
+| SH-35 | 防覆寫 | 同目錄連續匯出不覆蓋舊檔 |
+| SH-36 | 匯出零寫入／不 FIFO | 匯出路徑不呼叫 FIFO；DB 指紋不變 |
+| SH-37 | 多幣別呈現 | 摘要分幣別列；不得出現跨幣別合計列 |
 
-> Stage 1 強制 SH-01／05～07／16～18／20／29／31／32。Stage 3 強制 SH-02～04／08～15／19／21～25。SH-26～28／30／33～37（Excel／CLI 等）屬後續 Stage，**不得**標 PASS。
+> Stage 1：SH-01／05～07／16～18／20／29／31／32。Stage 3：SH-02～04／08～15／19／21～25。Stage 4：SH-26～28／30／33～37。其餘屬後續 Stage，**不得**標 PASS。
 
 ### 12.1 必要測試隔離
 
@@ -1037,12 +1060,16 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 
 見 §9.2.4。`stock_id` 自然主鍵；邏輯關聯 `trades.symbol`；Alembic `c3d4e5f6a7b8`＋Disposable DB；獨立 Upsert；報表唯讀。Formal DB Migration **未授權**。
 
-### Milestone C6 — Individual Stock Report Core（FR-13 Stage 3；實作授權 2026-12-03）
+### Milestone C6 — Individual Stock Report Core（FR-13 Stage 3；Candidate LOCKED＠`89d193a`）
 
-1. 凍結／登錄 §9.2.5 Stage 3 契約。
-2. 實作唯讀 `stock_report_service`：重用 FR-12 run 驗證、`_compute_unsold`、`project_detail_rows`／`report_finance`；單／多／全部有交易代號；跨年／跨帳戶顯示；已結清／未結清；Allow Partial；個股與幣別摘要；顯示名稱回退。
-3. SH-02～04／08～15／19／21～25 與既有回歸。
-4. **不** Excel、**不** CLI 選單、**不** Formal DB Migration、**不**存取正式 DB。
+見 §9.2.5／TDD_STATUS §1.56～1.58。
+
+### Milestone C7 — Individual Stock Excel Export（FR-13 Stage 4；實作授權 2026-12-04）
+
+1. 凍結／登錄 §9.2.6。
+2. 實作 Excel 匯出：重用 Stage 3 模型、`write_detail_row_cells`／`unique_output_path`、Stage 1 原始交易查詢；`per_stock`／`merged` 兩布局；DRAFT／例外；檔名與 Sheet 合法化。
+3. SH-26～28／30／33～37 與既有回歸；驗證不破壞 FR-12 `report annual`。
+4. **不** CLI（Stage 5）、**不** Formal DB Migration、**不**存取正式 DB。
 
 ### Milestone D（P1）— Stats / UI
 

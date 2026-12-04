@@ -212,11 +212,13 @@
 - 原始交易與 FIFO 配對以**分離集合**關聯（禁止一對多 JOIN 造成原始交易／費用／股數重複累加）；回傳相關 issues；以中性集合標示「無 FIFO 連結」之交易 ID（**≠**未結清；部分結清／剩餘部位屬 Stage 3）。
 - 暴露所用 `AllocationRun` 追溯欄位；**不**於 Stage 1 驗證 fingerprint／版本／完整性；不得冒充 FR-12 等級正式報表。
 - **禁止**本 Stage：新增／修改持久化 Schema、Migration、存取正式 DB、變更 FIFO／財務公式、Excel Writer、CLI 選單、自動 FIFO 更新。
-- Stage 4～6（Excel／CLI／整合交付）與 Future K 線階段須**另行授權**。
+- Stage 5～6（CLI／整合交付）與 Future K 線階段須**另行授權**。
 
 **Stage 2（Candidate LOCKED＠`d73f932`）**：建立 `stock_master`，以 **`stock_id` TEXT＝既有 `symbol` 為自然主鍵**（拒絕 `security_id`／UUID）；`stock_name`／`industry`（可空）；邏輯關聯 `trades.symbol`（**無**實體 FK）；歷史 `trades.name` 不覆寫；獨立 Upsert 同步；報表查詢唯讀且不寫主檔；名稱搜尋＝主檔 ∪ 歷史。細節見 SPEC §9.2.4。**Formal DB Migration 未授權／未執行**。
 
-**Stage 3（Owner 2026-12-03 授權實作；Development 進行中）**：個股財務報表核心。重用 FR-12 有效 AllocationRun 驗證、未售重建、`project_detail_rows`／`report_finance`；支援單股／多股／全部有交易代號之全歷史投影（跨年／跨券商／跨帳戶顯示、不跨戶配對）；已結清顯示已實現損益、未結清保留股數／成本且損益留白；完整模式／Allow Partial／例外明細；個股摘要與依幣別分組摘要；顯示名稱回退（主檔 → 交易推導 → 代號）。**不**重跑 FIFO、**不**寫 DB、**不** Excel／CLI（屬 Stage 4／5）。細節見 SPEC §9.2.5。
+**Stage 3（Candidate LOCKED＠`89d193a`）**：個股財務報表核心。重用 FR-12 有效 AllocationRun 驗證、未售重建、`project_detail_rows`／`report_finance`；單股／多股／全部有交易代號全歷史投影；已結清損益／未結清留白；Allow Partial；個股與幣別摘要；顯示名稱回退。細節見 SPEC §9.2.5。
+
+**Stage 4（Owner 2026-12-04 授權實作；Development 進行中）**：個股 Excel 匯出。重用 Stage 3 模型與 FR-12 `write_detail_row_cells`／防覆寫；預設每股一本（摘要／原始交易／已結清／未結清／例外）；合併一本依個股分 Sheet；DRAFT／Allow Partial 呈現；代號前導零與名稱回退；**僅呈現、不重算財務、不重跑 FIFO、不寫 DB**；**不** CLI（Stage 5）。細節見 SPEC §9.2.6。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
