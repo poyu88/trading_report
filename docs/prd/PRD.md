@@ -222,7 +222,9 @@
 
 **Stage 5（Candidate LOCKED＠`6f12fb9`；Independent CR PASS WITH NOTES）**：個股 CLI／選單。新增 `report stock` 與 `workflow menu` 選項 **10**；依代號／名稱／全部有交易選股；支援前導零、歷史名稱、同名歧義與查無資料；預設 `per_stock`、可選 `merged`；完整模式與 Allow Partial（DRAFT／例外呈現）；重用 Stage 1～4 查詢／財務／Excel API；**禁止**重算財務、重跑 FIFO、改已接受 Excel 布局、破壞既有 CLI。細節見 SPEC §9.2.7／§10.6。
 
-**Stage 6（Owner UAT PASS；CLOSED WITH NOTES；最終產品 Candidate LOCKED＠`ada6891`）**：整合交付呈現層。UAT UI Delta **`dc6b66a`**（主選單編號對齊、完整／Allow Partial 提示澄清、CR-N01）；Error Presentation Delta **`ada6891`**（三行繁中、選單／CLI 分渠道、Allow Partial 僅允許代碼）。兩次 Independent Delta CR＝**PASS WITH NOTES**。**僅呈現**；不改財務／FIFO／Excel 布局契約。Final Acceptance／Push／PR／Merge＝見 TDD_STATUS §1.71（待 Owner 授權）。
+**Stage 6（Owner UAT PASS；CLOSED WITH NOTES；最終產品 Candidate LOCKED＠`ada6891`）**：整合交付呈現層。UAT UI Delta **`dc6b66a`**；Error Presentation Delta **`ada6891`**。兩次 Independent Delta CR＝**PASS WITH NOTES**。**僅呈現**；不改財務／FIFO／Excel 布局契約。
+
+**FR-13 Final Acceptance（2026-12-04）**：**ACCEPT**（Accepted Candidate＠`ada6891`）。Owner UAT **PASS**；既有非阻擋 Notes 接受；方案 A 保留完整 Git 歷史。Push／PR／Merge＝見 TDD_STATUS §1.72（Merge 待 Owner 授權）。正式 DB Incident **OPEN**。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
