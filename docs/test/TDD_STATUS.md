@@ -1023,8 +1023,30 @@
 | Freeze 驗證 | 私人 INDEX Temp Root 相對目錄 `fr13_s5_freeze_20261204`；FR-13 Stage5＋4＋3＋FR12-S2 → **56 passed**；ruff 目標檔 Exit **0** |
 | Development REGRESSION（引用） | **503 passed／1 skipped**／256.95s（§1.62；本 Freeze 輪**未**重跑全量冒充新數字） |
 | Development CR | **PASS WITH NOTES**（≠ Independent CR） |
+| Independent CR | 見 §1.64（Owner 接受 **PASS WITH NOTES**；CR-N02 隔離補正 **PASS**） |
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005 **PAUSED／PENDING** |
-| 禁止（Freeze 當下） | Independent CR／Stage 6／Owner UAT／Final Acceptance／Push／PR／Merge／正式 DB |
+| 禁止（Freeze 當下） | Independent CR／Stage 6／Owner UAT／Final Acceptance／Push／PR／Merge／正式 DB（Closeout 後仍適用除已完成之 Independent CR 登錄） |
+
+### 1.64 FR-13 Stage 5 — Independent CR Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-04：接受 Independent CR **PASS WITH NOTES**；CR-N01／CR-N03 接受為非阻擋；**要求** CR-N02 依 §2.9.1／§2.10 補足隔離正式 Regression 後始可結案 |
+| Product Candidate | **`6f12fb9` LOCKED**（未改寫；本 tip 僅 documentation Closeout） |
+| Freeze tip | **`94ab5e4`**（未改寫歷史） |
+| Independent CR | **PASS WITH NOTES**；Blocking **無** |
+| CLI／選單核驗（引用保留） | Disposable **20／20 PASS**（原 IDCR；本輪**未**重跑業務 CLI） |
+| Targeted（引用保留） | **56 passed** |
+| Development／工作區 REGRESSION（引用保留） | **503 passed／1 skipped** |
+| **CR-N02 隔離 Regression** | Clean Clone＠精確 Candidate `6f12fb9`；`uv sync --locked --dev` Exit **0**；`ruff check .` Exit **0**；`pytest -q -ra` → **497 passed／4 skipped**／202.03s／Exit **0** |
+| 隔離環境 | 無 `data/trading.db`／無 `input`／`output`；獨立 `.venv`；`TRADING_DB_PATH` 空；未開啟正式 DB |
+| 4 skipped | 皆 `PRIVATE_FIXTURE_UNAVAILABLE`（`original_rows_2236.json`）→ 私人 e2e **PENDING**（既有；不改寫） |
+| 與 503／1 差異 | 私人 fixture 環境差異；如實保留兩邊數字；不要求相同 |
+| Notes（非阻擋） | CR-N01 選單 blocking hint 文案；CR-N03 選單 TTY 全路徑留給 UAT；CR-N02 **已補正** |
+| Evidence | 私人 INDEX Temp Root 相對路徑 `fr13_s5_idcr_20261204`（原 IDCR）＋`fr13_s5_idcr_isolate_20261204`（含 `CR_N02_ISOLATION_EVIDENCE.md`／`logs/`） |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005 **PAUSED／PENDING** |
+| Gate | Closeout 當下＝**ENTER_STAGE6_NOT_AUTHORIZED** |
+| 禁止 | Stage 6／整體 Owner UAT／Final Acceptance／Push／PR／Merge／產品碼變更／改寫 Git 歷史／改寫 Candidate |
 
 ---
 
@@ -1220,7 +1242,7 @@
 | `fr13_stage1_stock_history_query_v1` | FR-13 Stage 1：唯讀個股歷史查詢（代號／名稱、跨年／券商／帳戶、FIFO 分離連結、零寫入、不呼叫 FIFO） | 同輪：fixture Path 綁定失敗後修正；**未**單獨保存業務 RED 輸出（據實） | 2026-12-02；`stock_history_query`＋PRD／SPEC；目標 **10 passed** | 精簡 list_distinct 聚合 | **459 passed／1 skipped**／385.61s；ruff Exit 0 | Development Completed；Stage 2～6 未授權；無股票主檔；Incident／VP-TR-005 維持 |
 | `fr13_stage3_stock_report_core_v1` | FR-13 Stage 3：個股全歷史財務投影；重用 FR-12 run 驗證／unsold／`project_detail_rows`；Allow Partial；個股／幣別摘要；顯示名回退；零寫入／不呼叫 FIFO | 2026-12-03；缺 `stock_report_service` → **13 failed** | 2026-12-03；`stock_report_service`＋PRD／SPEC §9.2.5；目標 **13 passed**；Candidate **`89d193a`** | 摘要 `_AggBucket` | Dev **484／1**；IDCR **478／4**；ruff Exit 0 | Candidate **LOCKED**＠`89d193a`；Freeze `924e988`；Independent CR **PASS WITH NOTES**（§1.58）；Stage 4～6／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage4_stock_report_excel_v1` | FR-13 Stage 4：個股 Excel `per_stock`／`merged`；重用 Stage3／`write_detail_row_cells`／Stage1 原始交易；DRAFT／留白／防覆寫 | 2026-12-04；缺 export 模組 → **9 failed** | 2026-12-04；`stock_report_writer`＋`stock_report_export_service`＋§9.2.6；目標 **9 passed**；Candidate **`86c7cb1`** | Sheet 名合法化 | Dev **493／1**；IDCR **487／4**；ruff Exit 0 | Candidate **LOCKED**＠`86c7cb1`；Freeze `5a1a1ad`；Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（§1.61）；Stage 5／Push **未**授權；Incident／VP-TR-005 維持 |
-| `fr13_stage5_stock_cli_v1` | FR-13 Stage 5：`report stock`＋menu 10；選股／雙布局／Allow Partial；重用 Stage1～4；零寫入／不 FIFO | 2026-12-04；缺 CLI 模組／`stock` 子命令 → **10 failed** | 2026-12-04；`stock_report_cli_service`＋`cli.py`＋§9.2.7；目標 **10 passed**；Candidate **`6f12fb9`** | CLI 錯誤訊息改寫 annual→stock hint | **503 passed／1 skipped**／256.95s；ruff Exit 0 | Candidate **LOCKED**＠`6f12fb9`；Freeze tip 見 §1.63；Independent CR／Stage 6／Push **未**授權；Incident／VP-TR-005 維持 |
+| `fr13_stage5_stock_cli_v1` | FR-13 Stage 5：`report stock`＋menu 10；選股／雙布局／Allow Partial；重用 Stage1～4；零寫入／不 FIFO | 2026-12-04；缺 CLI 模組／`stock` 子命令 → **10 failed** | 2026-12-04；`stock_report_cli_service`＋`cli.py`＋§9.2.7；目標 **10 passed**；Candidate **`6f12fb9`** | CLI 錯誤訊息改寫 annual→stock hint | Dev／WC **503／1**；IDCR 隔離 **497／4**；ruff Exit 0 | Candidate **LOCKED**＠`6f12fb9`；Freeze `94ab5e4`；Independent CR **PASS WITH NOTES**（§1.64；CR-N02 隔離補正）；Stage 6／Push **未**授權；Incident／VP-TR-005 維持 |
 
 **記錄欄位最低要求**
 
@@ -1361,3 +1383,4 @@ uv run pytest -v --tb=line
 | 2026-12-04 | **`fr13_stage4_independent_cr_closeout_v1`**：Owner 接受 Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**；Targeted 44；IDCR 全量 **487 passed／4 skipped**；獨立 Excel **64／64 PASS**；Evidence＝`fr13_s4_idcr_evidence_20261204`；documentation-only Commit；Stage 5／整體 Owner UAT／Final Acceptance／Push／PR／Merge **未**執行；見 §1.61。 |
 | 2026-12-04 | **`fr13_stage5_stock_cli_v1`**：Owner 授權 Stage 5；§9.2.7／§10.6；`report stock`＋menu 10；RED 10 failed → GREEN 10 passed；Targeted 56；ruff Exit 0；全量 **503 passed／1 skipped**／256.95s；Disposable CLI 樣本 `fr13_s5_dev_20261204`；Development CR **PASS WITH NOTES**；見 §1.62；Candidate Commit／Freeze／Independent CR／Stage 6／Push／PR／Merge **未**執行；正式 DB 未存取。 |
 | 2026-12-04 | **`fr13_stage5_candidate_freeze_v1`**：Owner 接受 Development PASS WITH NOTES；產品 Candidate **`6f12fb9`** LOCKED；Freeze tip 本列 Commit；Menu 10 happy-path 證據 `fr13_s5_freeze_20261204`；Freeze 驗證 56 passed／ruff Exit 0；Independent CR／Stage 6／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.63。 |
+| 2026-12-04 | **`fr13_stage5_independent_cr_closeout_v1`**：Owner 接受 Independent CR **PASS WITH NOTES**；CR-N01／N03 非阻擋；CR-N02 Clean Clone＠`6f12fb9`：`uv sync --locked`／ruff／pytest → **497 passed／4 skipped**（PRIVATE_FIXTURE_UNAVAILABLE）；保留原 20／20 與 503／1；Evidence＝`fr13_s5_idcr_20261204`＋`fr13_s5_idcr_isolate_20261204`；documentation-only Commit；Stage 6／Owner UAT／Final Acceptance／Push／PR／Merge **未**執行；見 §1.64。 |
