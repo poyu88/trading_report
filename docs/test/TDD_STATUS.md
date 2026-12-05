@@ -1273,6 +1273,9 @@
 | Development CR（自檢） | **PASS WITH NOTES**：合成匯入／冪等／隔離／八費保存有測；Notes＝私人樣本 PENDING；無完整 CLI；未做 Independent CR |
 | Formal DB Incident | **OPEN**；未開啟／查詢／Hash／複製／修改／清理／遷移 `data/trading.db` |
 | Temporary Artifact | 測試僅 `tmp_path`；本輪**無**需清理之自建持久暫存 → **N/A** |
+| 產品開發 Commit | **`403f787`** — `add：完成 FR-14 Stage 2 複委託匯入與獨立 schema`（**非** Candidate Freeze） |
+| 狀態文件 Commit | **`d7230c0`** — `doc：登錄 FR-14 Stage 2 開發狀態與私人樣本 PENDING` |
+| 分支 tip | `feature/fr14-stage2-ingest`＠**≥ `d7230c0`** |
 | 禁止 | Candidate Commit／Freeze、Independent CR、Stage 3、正式 Migration、Push／PR／Merge |
 
 ---
