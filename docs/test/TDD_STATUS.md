@@ -1340,8 +1340,8 @@
 | Formal DB／Incident | **OPEN**；未存取／Hash／複製／修改／清理／遷移正式台股或正式複委託 DB |
 | Temporary Artifact Cleanup | Freeze 重跑僅 pytest `tmp_path`；無自建持久 Temp → **N/A**（`CLEANUP_N_A_NO_PERSISTENT_TEMP`） |
 | 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66` 產品碼（除非 Owner 另授權） |
-| Freeze 文件 Commit | （本節 Commit 後填入） |
-| Freeze tip／HEAD | （本節 Commit 後填入；產品 Candidate 仍＝`decfa66`；Failed＝`403f787`；**未** Push） |
+| Freeze 文件 Commit | **`99db344`** — `doc：登錄 FR-14 Stage 2 隔離 Remediation Candidate Freeze`（僅 docs；產品碼仍＝`decfa66`） |
+| Freeze tip／HEAD | **≥ `99db344`**（其後允許純文件 tip；產品 Remediation Candidate 仍＝`decfa66`；Failed＝`403f787`；**未** Push） |
 
 ---
 
