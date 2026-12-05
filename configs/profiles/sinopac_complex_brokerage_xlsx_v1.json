@@ -1,0 +1,65 @@
+{
+  "profile_id": "sinopac_complex_brokerage_xlsx_v1",
+  "version": 1,
+  "source_format": "xlsx",
+  "table_index": 0,
+  "required_headers": [
+    "成交日",
+    "市場",
+    "商品",
+    "買賣",
+    "成交量",
+    "成交均價",
+    "成交價金",
+    "手續費",
+    "交易稅",
+    "印花稅",
+    "交所稅",
+    "匯費",
+    "管理費",
+    "服務費",
+    "交易徵費",
+    "淨收付",
+    "交割日",
+    "計價幣別",
+    "交割方式"
+  ],
+  "column_map": {
+    "成交日": "trade_date",
+    "市場": "symbol",
+    "商品": "name",
+    "買賣": "side_raw",
+    "成交量": "quantity",
+    "成交均價": "unit_price",
+    "成交價金": "gross_amount",
+    "手續費": "commission",
+    "交易稅": "trade_tax",
+    "印花稅": "stamp_duty",
+    "交所稅": "exchange_tax",
+    "匯費": "remittance_fee",
+    "管理費": "management_fee",
+    "服務費": "service_fee",
+    "交易徵費": "transaction_levy",
+    "淨收付": "net_settlement",
+    "交割日": "settlement_date",
+    "計價幣別": "currency_raw",
+    "交割方式": "settlement_method"
+  },
+  "exclude_row_prefixes": [],
+  "side_map": {
+    "B": "BUY",
+    "S": "SELL"
+  },
+  "trade_type_map": {
+    "B": "CASH",
+    "S": "CASH"
+  },
+  "unsupported_sides": {},
+  "currency_map": {
+    "USD": "USD",
+    "HKD": "HKD"
+  },
+  "date_formats": ["%Y%m%d", "%Y-%m-%d"],
+  "gross_tolerance": "0.01",
+  "default_currency": null
+}
