@@ -130,3 +130,58 @@ class CbTradeRow(CbBase):
 
     raw_row: Mapped[CbRawRow] = relationship(back_populates="trade")
     account: Mapped[CbAccount] = relationship(back_populates="trades")
+
+
+class CbAllocationRun(CbBase):
+    """複委託配對 run（版本化；不覆寫舊 run）。"""
+
+    __tablename__ = "allocation_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    algorithm_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    started_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
+
+    allocations: Mapped[list[CbFifoAllocation]] = relationship(back_populates="run")
+    issues: Mapped[list[CbReconciliationIssueRow]] = relationship(back_populates="run")
+
+
+class CbFifoAllocation(CbBase):
+    __tablename__ = "fifo_allocations"
+    __table_args__ = (
+        CheckConstraint("allocated_quantity > 0", name="ck_cb_alloc_qty"),
+        CheckConstraint(
+            "match_type IN ('STANDARD_FIFO', 'SAME_DAY_RECONCILED', 'DAY_TRADE_FIFO')",
+            name="ck_cb_alloc_match_type",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("allocation_runs.id"), nullable=False)
+    buy_trade_id: Mapped[str | None] = mapped_column(ForeignKey("cb_trades.id"))
+    opening_lot_id: Mapped[str | None] = mapped_column(String(36))
+    sell_trade_id: Mapped[str] = mapped_column(ForeignKey("cb_trades.id"), nullable=False)
+    allocated_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    match_type: Mapped[str] = mapped_column(String(32), nullable=False, default="STANDARD_FIFO")
+
+    run: Mapped[CbAllocationRun] = relationship(back_populates="allocations")
+
+
+class CbReconciliationIssueRow(CbBase):
+    __tablename__ = "reconciliation_issues"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("allocation_runs.id"))
+    batch_id: Mapped[str | None] = mapped_column(ForeignKey("import_batches.id"))
+    trade_id: Mapped[str | None] = mapped_column(ForeignKey("cb_trades.id"))
+    issue_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    detail_json: Mapped[str] = mapped_column(Text, nullable=False)
+    resolved_at_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    run: Mapped[CbAllocationRun | None] = relationship(back_populates="issues")
