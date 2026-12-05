@@ -1251,7 +1251,7 @@
 | Stage | ID | 狀態 |
 |---|---|---|
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
-| 2 | `fr14_stage2_ingest` | Failed Candidate **`403f787` LOCKED**（§1.76；Independent CR FAIL 證據保留）；Remediation Candidate **`decfa66` LOCKED**（§1.78） |
+| 2 | `fr14_stage2_ingest` | Failed **`403f787`**／**`decfa66` LOCKED**；CR-B03 Candidate **`763f8c6` LOCKED**（§1.80） |
 | 3 | `fr14_stage3_fifo_adapter` | NOT AUTHORIZED |
 | 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
@@ -1342,6 +1342,40 @@
 | 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66` 產品碼（除非 Owner 另授權） |
 | Freeze 文件 Commit | **`99db344`** — `doc：登錄 FR-14 Stage 2 隔離 Remediation Candidate Freeze`（僅 docs；產品碼仍＝`decfa66`） |
 | Freeze tip／HEAD | **≥ `33cd559`**（Freeze 登錄＝`99db344`；補登 SHA＝`b16ac34`；其後純文件 tip；產品 Remediation Candidate 仍＝`decfa66`；Failed＝`403f787`；**未** Push） |
+
+### 1.79 FR-14 Stage 2 — CR-B03 Remediation Development（歷史；見 §1.80 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Independent Delta CR：**FAIL**；CR-B01／B02／N01＝**CLOSED**；授權合併修正 CR-N02＋**CR-B03**；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；Failed **`403f787`**／**`decfa66` LOCKED**；開發前 HEAD `07527b6` |
+| 根因 | `env.py` 以 `COMPLEX_BROKERAGE_DB_PATH` 覆寫明確 Migration URL（CR-B03） |
+| RED／GREEN | env 異目標劫持 RED → 明確目標優先＋衝突拒寫 GREEN |
+| Development 當輪驗證 | Targeted **21 passed／1 skipped**；Ruff Exit **0**；REGRESSION **533 passed／2 skipped**（約 131s；**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.80**（`763f8c6`） |
+
+### 1.80 FR-14 Stage 2 — CR-B03 Remediation Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 CR-B03 Remediation Development **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `07527b6`；Failed **`403f787`**／**`decfa66` LOCKED**（FAIL Evidence **保留／未改寫**） |
+| Product Candidate | **`763f8c6`** — `fix：防止環境變數覆寫複委託 Migration 目標`（5 檔：`db_guard`／session／`alembic_cb/env.py`／isolation 測試／SPEC） |
+| Failed Candidates | **`403f787`**／**`decfa66` 維持 LOCKED**；不冒充 Independent CR 通過 |
+| Candidate Freeze | **LOCKED** @ **`763f8c6`**（至 Tip 僅允許純文件；不改寫既有 Candidate） |
+| 修正核對 | CR-B03／N02：明確目標 attribute＋env 衝突閘；最終 URL＝已驗證目標；拒絕後雙邊零寫入；CR-B01／B02／N01 未退化 |
+| Freeze 重跑環境 | OS `Windows-10-10.0.26300-SP0`；`uv` Python **3.11.18**；pytest **9.2.0**；ruff **0.17.6**；**未**讀寫正式 TW／CB DB |
+| Freeze 重跑 Targeted | **21 passed／1 skipped**（`PRIVATE_FIXTURE_UNAVAILABLE`）；Exit **0** |
+| Freeze 重跑 Ruff | Exit **0** |
+| Freeze 重跑 REGRESSION | **533 passed／2 skipped**；Exit **0**（約 141s）— **本輪實測** |
+| Blocking Notes | **無**（本 CR-B03 範圍） |
+| Non-blocking Notes | （1）Failed Candidates／FAIL Evidence 保留；（2）私人樣本 PENDING；（3）CR-N03～N06 維持；（4）本 Freeze ≠ Independent CR |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
+| Temporary Artifact Cleanup | 僅 pytest `tmp_path` → **N/A**（`CLEANUP_N_A_NO_PERSISTENT_TEMP`） |
+| 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66`／`763f8c6` 產品碼 |
+| Freeze 文件 Commit | （本節 Commit 後填入） |
+| Freeze tip／HEAD | （本節 Commit 後填入；產品 Candidate＝`763f8c6`；**未** Push） |
 
 ---
 
