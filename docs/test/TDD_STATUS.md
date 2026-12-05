@@ -1219,7 +1219,9 @@
 | Evidence（保留） | 私人 INDEX Temp Root 相對路徑：`fr13_s5_idcr_*`／`fr13_s6_idcr_isolate_20261204`／`fr13_s6_error_msg_idcr_20261204`／`fr13_s6_owner_uat_prep_20261204`；UAT `data/uat/fr13_stage6/`、`output/uat_fr13_stage6/` |
 | 功能分支 | 本機及遠端 **保留**（未刪除） |
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005／既有 PENDING／FAIL／DEFERRED **維持** |
-| Closeout 文件 | 本 tip（僅 docs；Merge **之後**） |
+| Closeout 文件 Commit | **`c280757`** — `doc：完成 FR-13 Merge 後 Final Closeout 紀錄`（僅 docs；Merge **之後**） |
+| master tip（Closeout 後） | **≥ `c280757`**（≠ Merge `ea16138`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 47462043874](https://github.com/poyu88/trading_report/actions/runs/47462043874)（head `c280757`；ruff／pytest SUCCESS） |
 
 ---
 
