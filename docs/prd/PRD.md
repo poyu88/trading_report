@@ -240,17 +240,21 @@
 - Stage ID＝`fr14_stage2_ingest`；見 SPEC §9.3.6／TDD_STATUS §1.76～1.83。
 - 獨立產品 schema／`alembic_cb`、永豐複委託 profile、preview／apply；CR-B01／B02／B03／N01／N02 **CLOSED**；Failed Candidates `403f787`／`decfa66` 史與 FAIL Evidence **保留**。
 - 私人 Sample（2021）工程／Owner UAT **PASS**（`FR-14-PRIVATE-SAMPLE`）；VP-TR-009／完整 CLI／FIFO adapter **非本 Stage**。
-- **不**含 FIFO adapter／尾差／Excel／完整 CLI；**未**正式 Migration；Stage 3 **另案授權**。
+- **不**含 FIFO adapter／尾差／Excel／完整 CLI；**未**正式 Migration。
+
+**Stage 3（FIFO Adapter；Candidate LOCKED＠`55a15bc`；TDD_STATUS §1.85）**
+
+- Stage ID＝`fr14_stage3_fifo_adapter`；見 SPEC §9.3.7。
+- 重用 `run_fifo`／CASH Two-Pass／fingerprint；CB Allocation 持久化；**不**含八費財務投影／尾差／Excel／完整 CLI／CB opening lots 產品表（另案）。
 
 **後續 Stage（另案授權）**
 
 | Stage | ID（草案） | 內容 |
 |---|---|---|
-| 3 | `fr14_stage3_fifo_adapter` | `MatchInputTrade` 轉接＋既有 `run_fifo` |
 | 4 | `fr14_stage4_finance_projection` | 專屬財務投影、HALF_UP 片段、尾差政策 |
 | 5+ | annual／stock 模式 | 對齊 FR-12／FR-13 模式之獨立產品報表／CLI |
 
-細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74。
+細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～1.84。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
@@ -331,7 +335,7 @@
 - **P0 / Milestone 3 — 報表層**：按舊紀錄表 23 欄產生**純明細 XLSX**，型別驗證、無總計列、CLI 與完整測試。
 - **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
-- **P0 / Milestone 3d — 複委託交易管理（FR-14）**：Stage 1 Product Contract **LOCKED**；Stage 2 Ingest **CLOSED WITH NOTES**（Accepted＠`763f8c6`；見 SPEC §9.3／TDD_STATUS §1.83）；Stage 3+ FIFO 轉接／財務投影等**另案授權**。與台股 DB／契約隔離。
+- **P0 / Milestone 3d — 複委託交易管理（FR-14）**：Stage 1 Product Contract **LOCKED**；Stage 2 Ingest **CLOSED WITH NOTES**（Accepted＠`763f8c6`）；Stage 3 FIFO Adapter **Candidate LOCKED**＠`55a15bc`；Stage 4+ 財務投影等**另案授權**。與台股 DB／契約隔離。
 - **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 

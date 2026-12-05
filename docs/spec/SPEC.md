@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**；§1.83）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。CR-B01／B02／B03／N01／N02＝**CLOSED**。私人 Sample（2021）＝**PASS**。Stage 3 FIFO Adapter＝**IN DEVELOPMENT**（TDD_STATUS §1.84；**未** Commit／Freeze）。Stage 4+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**；§1.83）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。CR-B01／B02／B03／N01／N02＝**CLOSED**。私人 Sample（2021）＝**PASS**。Stage 3 FIFO Adapter＝**Candidate LOCKED**＠**`55a15bc`**（TDD_STATUS §1.85）。Stage 4+／正式 Migration／Push／PR／Merge／Independent CR **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -862,7 +862,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 |---|---|
 | 1 Product Contract | **LOCKED**（本節） |
 | 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
-| 3 FIFO adapter | **IN DEVELOPMENT**（§9.3.7；TDD_STATUS §1.84） |
+| 3 FIFO adapter | **Candidate LOCKED**＠**`55a15bc`**（§9.3.7；TDD_STATUS §1.85） |
 | 4 Finance projection | **NOT AUTHORIZED**；含失真門檻確認 |
 | 5+ 報表／CLI 模式 | 待另案 |
 
@@ -882,7 +882,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 
 路徑與私人測資**僅**引用 Workflow §2.2.1／§2.8 與既有 Private Fixture Gate；不另訂重複規範。
 
-#### 9.3.7 Stage 3 FIFO Adapter 契約（開發中）
+#### 9.3.7 Stage 3 FIFO Adapter 契約（Candidate LOCKED＠`55a15bc`）
 
 | 項目 | 契約 |
 |---|---|
@@ -891,7 +891,8 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | 持久化 | CB DB：`allocation_runs`／`fifo_allocations`／`reconciliation_issues`（Alembic `d2e3f4a5b6c7`）；舊 run 不覆寫 |
 | 有效性 | 現行版本＋fingerprint；八費純變更**不**使 fingerprint 失效；配對輸入變更則失效 |
 | 隔離 | 帳戶／商品代號／幣別分組；重用 Stage 2 `db_guard`（Session bind／產品識別） |
-| 非範圍 | 八費財務投影、價金拆分、HALF_UP 尾差、Excel、完整 CLI、台股契約變更、正式 Migration |
+| Opening Lots | 本 Stage **不**新增 CB `opening_lots` 表；`run_fifo` 以空 lots 呼叫（仍支援引擎能力）。核准期初 lot 產品化＝**後續 Stage／另案**（非本輪必要） |
+| 非範圍 | 八費財務投影、價金拆分、HALF_UP 尾差、Excel、完整 CLI、CB opening lots 產品表、台股契約變更、正式 Migration |
 
 ## 10. CLI 介面約定
 
@@ -1231,7 +1232,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 
 ### Milestone C9 — Complex Brokerage（FR-14 Stage 1 LOCKED；Stage 2 CLOSED WITH NOTES＠`763f8c6`）
 
-見 §9.3／TDD_STATUS §1.74～1.84。Stage 1＝Product Contract **LOCKED**。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3 FIFO Adapter＝**IN DEVELOPMENT**（§1.84）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。Stage 4+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED** until Owner 另案授權。
+見 §9.3／TDD_STATUS §1.74～1.85。Stage 1＝Product Contract **LOCKED**。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3 FIFO Adapter＝**Candidate LOCKED**＠**`55a15bc`**（§1.85）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。Stage 4+／Independent CR／正式 Migration／Push／PR／Merge **NOT AUTHORIZED** until Owner 另案授權。
 
 ### Milestone D（P1）— Stats / UI
 

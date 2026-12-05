@@ -1252,7 +1252,7 @@
 |---|---|---|
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
 | 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
-| 3 | `fr14_stage3_fifo_adapter` | NOT AUTHORIZED |
+| 3 | `fr14_stage3_fifo_adapter` | **Candidate LOCKED**＠**`55a15bc`**（§1.85） |
 | 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
 
@@ -1430,6 +1430,40 @@
 | Temporary Artifact Cleanup | **保留**：Temp `fr14_s2_cr_b03_idcr_20261205`／`fr14_s2_remediation_idcr_20261205`／`fr14_s2_private_sample_uat_20261205`；UAT DB／output／Gate fixture；Backup Root `20261205_fr14_stage2_closeout_evidence`（無私人 xlsx／逐筆 CSV）。**清理**：無本輪多餘 Clean Clone／venv。**未清理**：正式 DB／Downloads 原始檔／歷史私人備份 |
 | Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`763f8c6`；Commit 後回報實際 SHA） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.84 FR-14 Stage 3 — FIFO Adapter Development（歷史；見 §1.85 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Stage 2 Closeout；授權 Stage 3＋Development CR；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；HEAD 起始 `909b9ae`；Stage 2 Accepted **`763f8c6`** |
+| RED／GREEN | 缺 API → `ImportError` RED；models／migration／`match_service` GREEN |
+| Development 當輪驗證 | Targeted **33 passed**；Ruff Exit **0**；REGRESSION **545 passed／1 skipped**（約 117s；**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.85**（`55a15bc`） |
+
+### 1.85 FR-14 Stage 3 — FIFO Adapter Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 3 Development **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `909b9ae`；Stage 2 Accepted **`763f8c6` LOCKED**（未改寫） |
+| Product Candidate | **`55a15bc`** — `add：完成 FR-14 Stage 3 複委託 FIFO adapter 與 Allocation 持久化`（5 檔：models／match_service／alembic `d2e3f4a5b6c7`／Stage3 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`55a15bc`** |
+| Opening Lots 契約查核 | SPEC §9.3.7／PRD Stage 3：**不**要求本輪實作 CB `opening_lots` 產品表；引擎以空 lots 呼叫 `run_fifo` 即可。核准期初 lot 產品化＝後續另案。**Note 保留；未提前實作** |
+| Migration 升級證據 | Stage 2 disposable `fr14_s2_private_sample_2021.db`（`c1b2d3e4f5a6`）→ probe 升級 `d2e3f4a5b6c7`：**UPGRADE_OK**；`cb_trades`／`raw_rows`／`import_batches` 列數與八費／batch 指紋不變；見 `output/uat_complex_brokerage/fr14_s3_fifo_private_20261205/02_stage2_db_upgrade_probe.json` |
+| 私人 Sample 配對 | 單帳戶 36 筆；symbols 10；currencies HKD／USD；allocated 5665；remaining **68**（`NVDA.US|USD=35`，`SI.US|USD=33`）；conservation **ok**；issues 0；見 `01_account_symbol_currency_conservation.json` |
+| Freeze 重跑環境 | OS `Windows-10-10.0.26300-SP0`；Python **3.11.18**；pytest **9.2.0**；ruff **0.17.6**；**未**讀寫正式 TW／CB DB |
+| Freeze 重跑 Targeted | **33 passed**；Exit **0** |
+| Freeze 重跑 Ruff | Exit **0** |
+| Freeze 重跑 REGRESSION | **545 passed／1 skipped**；Exit **0**（約 112s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）CB opening lots 產品表未做（契約非本 Stage 必要）；（2）無完整 CLI；（3）無八費財務投影／尾差／Excel；（4）本 Freeze ≠ Independent CR；（5）Stage 2 Failed Candidates 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
+| Temporary Artifact Cleanup | **保留**：UAT DB／output／Gate fixture／upgrade probe 證據。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| 禁止（Freeze 後） | Independent CR、Stage 4、正式 Migration、Push／PR／Merge、改寫 `55a15bc`／`763f8c6` 產品碼 |
+| Freeze 文件 Commit | （本節 Commit 後填入） |
+| Freeze tip／HEAD | （本節 Commit 後填入；產品 Candidate＝`55a15bc`；**未** Push） |
 
 ---
 
