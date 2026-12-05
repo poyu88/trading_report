@@ -1251,7 +1251,7 @@
 | Stage | ID | 狀態 |
 |---|---|---|
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
-| 2 | `fr14_stage2_ingest` | **Candidate LOCKED**（§1.76；產品 Candidate＝`403f787`） |
+| 2 | `fr14_stage2_ingest` | Failed Candidate **`403f787` LOCKED**（§1.76；Independent CR FAIL 證據保留）；Remediation Candidate **`decfa66` LOCKED**（§1.78） |
 | 3 | `fr14_stage3_fifo_adapter` | NOT AUTHORIZED |
 | 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
@@ -1304,6 +1304,44 @@
 | Freeze 文件 Commit | **`5416020`** — `doc：登錄 FR-14 Stage 2 Candidate Freeze`（僅 docs；產品碼仍＝`403f787`） |
 | Freeze tip／HEAD | **≥ `5416020`**（Freeze 登錄；其後允許純文件 tip；產品 Candidate 仍＝`403f787`；**未** Push） |
 | Working Tree | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.77 FR-14 Stage 2 — DB Isolation Remediation Development（歷史；見 §1.78 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Independent CR：**FAIL**；授權修正 CR-B01／B02 並處理相關 CR-N01／N02；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；Branch `feature/fr14-stage2-ingest`；Failed Candidate **`403f787` LOCKED**（FAIL Evidence 保留）；開發前 HEAD `fad7726` |
+| 根因 | （B01）裸 `"uat" in path` 子字串假陽性；（B02）台股 schema 上 CB migration 可污染 `alembic_version`；（N01／N02）Session bind／裸 Alembic 入口缺口 |
+| RED | `tests/test_fr14_stage2_db_isolation.py` 初跑：**8 failed／2 passed** |
+| GREEN（最小） | 精確路徑分段 `uat`／`uat_*.db`；拒 CB 檔名 `trading.db`；共用 `db_guard`；寫入前產品識別 |
+| Development 當輪驗證 | Targeted **18 passed／1 skipped**；Ruff Exit **0**；REGRESSION **530 passed／2 skipped**（約 136s；見 §1.77 當輪紀錄，**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate Commit／Freeze 見 **§1.78**（`decfa66`） |
+
+### 1.78 FR-14 Stage 2 — DB Isolation Remediation Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Remediation Development **PASS WITH NOTES**；**僅**授權 Remediation Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；Branch `feature/fr14-stage2-ingest`；Failed Candidate **`403f787` LOCKED**（FAIL Evidence **保留／未改寫**）；開發前 HEAD `fad7726` |
+| Remediation Product Candidate | **`decfa66`** — `fix：強化 FR-14 複委託 DB 隔離與產品識別閘門`（7 檔：`db_guard`／config／session／import_service／`alembic_cb/env.py`／isolation 測試／SPEC §9.3.6） |
+| Failed Candidate | **`403f787` 維持 LOCKED**；Independent CR FAIL 證據保留；**不**冒充已通過 Independent CR |
+| Candidate Freeze | **LOCKED** @ **`decfa66`**（至 Tip **僅允許純文件**；不含再改業務碼，除非 Owner 另授權） |
+| 修正範圍核對 | CR-B01 路徑分段＋拒 `trading.db`；CR-B02 migration 前產品識別；CR-N01 `assert_cb_session_writable`；CR-N02 `assert_cb_alembic_url`；共用 `db_guard`，非平行架構 |
+| 隔離契約 | 合法範圍＝精確路徑分段 `uat` **或** 檔名 `uat_*.db`；**不僅**依賴 UAT 檔名；產品 empty／cb／tw／mixed／unknown 於 DDL／匯入／歸檔前驗證 |
+| Freeze 重跑環境 | OS `Windows-10-10.0.26300-SP0`；`uv run` Python **3.11.18**；pytest **9.2.0**；ruff **0.17.6**；cwd＝repo root；**未**讀寫正式 TW／CB DB |
+| Freeze 重跑 Targeted | `pytest tests/test_fr14_stage2_db_isolation.py tests/test_fr14_stage2_cb_ingest.py -q -ra` → **18 passed／1 skipped**（`PRIVATE_FIXTURE_UNAVAILABLE`）；Exit **0** |
+| Freeze 重跑 Ruff | `ruff check .` Exit **0** |
+| Freeze 重跑 REGRESSION | `pytest -q` → **530 passed／2 skipped**；Exit **0**（約 126s）— **本輪實測**，非沿用 §1.77 歷史秒數 |
+| 零寫入／合法路徑 | isolation 指紋斷言：拒絕後無新表／列／`alembic_version`／非預期歸檔；合法 CB init／migration／preview／apply／冪等通過 |
+| CR-N03～N06 | **維持 Notes**（本輪不擴大） |
+| Blocking Notes | **無**（相對本 Remediation 範圍） |
+| Non-blocking Notes | （1）Failed Candidate `403f787`／Independent CR FAIL 史保留；（2）私人樣本 `FR-14-PRIVATE-SAMPLE` **PENDING**；（3）CR-N03 archive-before-flush、N04 私人樣本、N05 無完整 CLI、N06 Development≠Independent 史／本 Freeze≠Independent CR；（4）Remediation Candidate **尚未**重跑 Independent CR |
+| Formal DB／Incident | **OPEN**；未存取／Hash／複製／修改／清理／遷移正式台股或正式複委託 DB |
+| Temporary Artifact Cleanup | Freeze 重跑僅 pytest `tmp_path`；無自建持久 Temp → **N/A**（`CLEANUP_N_A_NO_PERSISTENT_TEMP`） |
+| 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66` 產品碼（除非 Owner 另授權） |
+| Freeze 文件 Commit | （本節 Commit 後填入） |
+| Freeze tip／HEAD | （本節 Commit 後填入；產品 Candidate 仍＝`decfa66`；Failed＝`403f787`；**未** Push） |
 
 ---
 
