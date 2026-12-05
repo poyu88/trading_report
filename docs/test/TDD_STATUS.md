@@ -1462,8 +1462,8 @@
 | Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
 | Temporary Artifact Cleanup | **保留**：UAT DB／output／Gate fixture／upgrade probe 證據。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
 | 禁止（Freeze 後） | Independent CR、Stage 4、正式 Migration、Push／PR／Merge、改寫 `55a15bc`／`763f8c6` 產品碼 |
-| Freeze 文件 Commit | （本節 Commit 後填入） |
-| Freeze tip／HEAD | （本節 Commit 後填入；產品 Candidate＝`55a15bc`；**未** Push） |
+| Freeze 文件 Commit | **`5bd4b30`** — `doc：登錄 FR-14 Stage 3 FIFO Adapter Candidate Freeze`（僅 docs；產品碼仍＝`55a15bc`） |
+| Freeze tip／HEAD | **≥ `5bd4b30`**（其後允許純文件 tip；產品 Candidate＝`55a15bc`；Stage 2 Accepted＝`763f8c6`；**未** Push） |
 
 ---
 
