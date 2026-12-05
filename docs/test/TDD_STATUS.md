@@ -1243,7 +1243,7 @@
 | 路徑／私人測資 | 沿用 Workflow §2.2.1／§2.8／Private Fixture Gate；提案 UAT：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/` |
 | Temporary Artifact | 本輪**無**自建可清理暫存（僅文件）；清理 **N/A** |
 | Closeout 文件 Commit | **`e34b695`** — `doc：鎖定 FR-14 Stage 1 產品契約`（僅 docs／prd／spec／TDD_STATUS；基準 `0d02c7d` 之後） |
-| master tip（Lock 後） | **`e34b695`**（ahead of `origin/master`；**未** Push） |
+| master tip（Lock 後） | **`95a145f`**（SHA 補登 tip；Contract Lock Commit 仍為 **`e34b695`**；ahead of `origin/master`；**未** Push） |
 | Working Tree | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff |
 
 **Stage Roadmap（登錄；實作另授權）**
