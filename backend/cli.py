@@ -76,6 +76,32 @@ from backend.services.workflow_ux import (
 )
 
 
+def _menu_option_label(num: int, title: str, *, width: int = 2) -> str:
+    """主選單選項標籤：編號靠右對齊固定寬度（0～9 前方一空格，與 10 對齊）。"""
+    return f"{str(num).rjust(width)}. {title}"
+
+
+def _format_stock_cli_error(exc: BaseException) -> str:
+    """個股報表 CLI 錯誤呈現（簡潔繁中；重用 report_error_presentation）。"""
+    from backend.services.report_error_presentation import format_report_user_error
+
+    return format_report_user_error(exc, channel="cli", report_kind="stock")
+
+
+def _format_stock_menu_error(exc: BaseException) -> str:
+    """個股報表選單錯誤呈現（選單操作提示）。"""
+    from backend.services.report_error_presentation import format_report_user_error
+
+    return format_report_user_error(exc, channel="menu", report_kind="stock")
+
+
+def _format_annual_cli_error(exc: BaseException) -> str:
+    """年度報表 CLI 錯誤呈現。"""
+    from backend.services.report_error_presentation import format_report_user_error
+
+    return format_report_user_error(exc, channel="cli", report_kind="annual")
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-report", description="股票交易報表系統 CLI")
     # subparser 的 --db 必須用 SUPPRESS：若 default=None，會覆蓋 root 已指定的 --db，
@@ -144,6 +170,37 @@ def _build_parser() -> argparse.ArgumentParser:
         help="有截止日適用 blocking 時產 DRAFT（語意對齊 report detail --allow-partial）",
     )
     p_annual.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+
+    p_stock = report_sub.add_parser(
+        "stock", help="個股全歷史交易報表（FR-13）", parents=[db_parent]
+    )
+    p_stock.add_argument(
+        "--symbol",
+        action="append",
+        dest="symbols",
+        default=None,
+        help="股票代號（可重複指定多股；保留前導零）",
+    )
+    p_stock.add_argument("--name", default=None, help="依名稱關鍵字選股（唯一命中才匯出）")
+    p_stock.add_argument(
+        "--all-symbols",
+        action="store_true",
+        dest="all_symbols",
+        help="全部有交易紀錄之股票代號",
+    )
+    p_stock.add_argument(
+        "--layout",
+        default="per_stock",
+        help="布局：per_stock（預設每股一本）或 merged（合併一本）",
+    )
+    p_stock.add_argument("--as-of", default=None, dest="as_of", help="截止日 YYYY-MM-DD")
+    p_stock.add_argument(
+        "--allow-partial",
+        action="store_true",
+        dest="allow_partial",
+        help="有適用 blocking 時產 DRAFT（語意對齊 Stage 3／4）",
+    )
+    p_stock.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
 
     p_audit = sub.add_parser("audit", help="稽核摘要", parents=[db_parent])
     p_audit.add_argument("--account", required=True)
@@ -383,6 +440,8 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
 def _cmd_report(args: argparse.Namespace, db_path: Path) -> int:
     if args.report_command == "annual":
         return _cmd_report_annual(args, db_path)
+    if args.report_command == "stock":
+        return _cmd_report_stock(args, db_path)
     if args.report_command != "detail":
         return 2
     session = _session(db_path)
@@ -462,7 +521,83 @@ def _cmd_report_annual(args: argparse.Namespace, db_path: Path) -> int:
         return 0
     except TradingReportError as exc:
         session.rollback()
+        print(_format_annual_cli_error(exc), file=sys.stderr)
+        return 1
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def _cmd_report_stock(args: argparse.Namespace, db_path: Path) -> int:
+    """FR-13 Stage 5：個股全歷史報表 CLI（重用 Stage 4 匯出；零寫入）。"""
+    from datetime import date as date_cls
+
+    from backend.services.stock_report_cli_service import (
+        resolve_stock_cli_symbols,
+        validate_stock_cli_layout,
+        validate_stock_cli_selection_flags,
+    )
+    from backend.services.stock_report_export_service import export_stock_report_xlsx
+
+    try:
+        validate_stock_cli_selection_flags(
+            symbols=getattr(args, "symbols", None),
+            name=getattr(args, "name", None),
+            all_symbols=bool(getattr(args, "all_symbols", False)),
+        )
+        layout = validate_stock_cli_layout(str(getattr(args, "layout", "per_stock")))
+    except TradingReportError as exc:
         print(f"錯誤：{exc}", file=sys.stderr)
+        return 2
+
+    as_of = None
+    if getattr(args, "as_of", None):
+        try:
+            as_of = date_cls.fromisoformat(args.as_of)
+        except ValueError:
+            print(f"錯誤：無效截止日 {args.as_of!r}（需 YYYY-MM-DD）", file=sys.stderr)
+            return 2
+
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"錯誤：{exc}", file=sys.stderr)
+        return 1
+
+    session = _session(db_path)
+    try:
+        resolved = resolve_stock_cli_symbols(
+            session,
+            symbols=getattr(args, "symbols", None),
+            name=getattr(args, "name", None),
+            all_symbols=bool(getattr(args, "all_symbols", False)),
+        )
+        paths = export_stock_report_xlsx(
+            session,
+            output_dir=Path(args.output_dir),
+            symbols=resolved,
+            as_of=as_of,
+            allow_partial=bool(getattr(args, "allow_partial", False)),
+            layout=layout,
+        )
+        session.rollback()
+        if not paths:
+            print("查無資料：沒有可匯出的個股報表檔案。", file=sys.stderr)
+            return 1
+        draft_n = sum(1 for p in paths if "DRAFT" in p.name.upper())
+        if draft_n:
+            print(f"模式：Allow Partial（DRAFT 檔 {draft_n} 個）")
+        else:
+            print("模式：完整")
+        print(f"布局：{layout}")
+        for path in paths:
+            print(f"個股報表：{path.resolve()}")
+        return 0
+    except TradingReportError as exc:
+        session.rollback()
+        print(_format_stock_cli_error(exc), file=sys.stderr)
         return 1
     except Exception:
         session.rollback()
@@ -1220,8 +1355,15 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         print()
         print("報表模式")
         print()
-        print("1. 完整模式（適用 blocking 時阻擋）")
-        print("2. Allow Partial（DRAFT；不虛構成本／損益）")
+        print(
+            "1. 完整模式（FIFO 配對資料須有效且無適用阻擋例外；否則拒絕匯出）"
+        )
+        print(
+            "2. Allow Partial（有適用阻擋例外時仍匯出 DRAFT；不虛構成本／損益）"
+        )
+        print(
+            "   ※「完整」指 FIFO 資料有效性／阻擋例外，不是指持股是否已全部結清"
+        )
         print("0. 返回上一層")
         print()
         mode_c = input("請輸入選項：").strip()
@@ -1340,6 +1482,205 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
     input("按 Enter 返回主選單…")
 
 
+def _menu_stock_history_report(db_path: Path, settings) -> None:
+    """主選單：個股全歷史交易報表（重用 Stage 4 export_stock_report_xlsx）。"""
+    from datetime import date as date_cls
+
+    from backend.services.stock_history_query import resolve_symbols_by_name
+    from backend.services.stock_report_cli_service import resolve_stock_cli_symbols
+    from backend.services.stock_report_export_service import export_stock_report_xlsx
+
+    try:
+        assert_isolated_db_path(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        return
+
+    symbols: list[str] | None = None
+    name: str | None = None
+    all_symbols = False
+
+    while True:
+        print()
+        print("個股選股方式")
+        print()
+        print("1. 依股票代號（可逗號多股）")
+        print("2. 依股票名稱")
+        print("3. 全部有交易紀錄股票")
+        print("0. 返回上一層")
+        print()
+        pick = input("請輸入選項：").strip()
+        if pick == "0":
+            return
+        if pick == "1":
+            raw = input("請輸入股票代號（多股以逗號分隔；保留前導零）：").strip()
+            if not raw:
+                print("未輸入代號。")
+                continue
+            symbols = [p.strip() for p in raw.split(",") if p.strip()]
+            if not symbols:
+                print("未提供有效代號。")
+                continue
+            name = None
+            all_symbols = False
+            break
+        if pick == "2":
+            raw_name = input("請輸入股票名稱關鍵字：").strip()
+            if not raw_name:
+                print("未輸入名稱。")
+                continue
+            session_probe = _session(db_path)
+            try:
+                resolved_name = resolve_symbols_by_name(session_probe, raw_name)
+            finally:
+                session_probe.close()
+            if resolved_name.is_empty:
+                print(f"查無符合名稱：{raw_name}")
+                continue
+            if resolved_name.is_ambiguous:
+                print()
+                print("名稱歧義，請選擇代號（或 0 取消）：")
+                for i, hit in enumerate(resolved_name.hits, start=1):
+                    names = "／".join(hit.matched_names) if hit.matched_names else ""
+                    print(f"  [{i}] {hit.symbol}" + (f"（{names}）" if names else ""))
+                choice = input("> ").strip()
+                if choice == "0":
+                    return
+                if not choice.isdigit() or not (
+                    1 <= int(choice) <= len(resolved_name.hits)
+                ):
+                    print("輸入無效。")
+                    continue
+                symbols = [resolved_name.hits[int(choice) - 1].symbol]
+                name = None
+                all_symbols = False
+                break
+            symbols = [resolved_name.hits[0].symbol]
+            name = None
+            all_symbols = False
+            break
+        if pick == "3":
+            symbols = None
+            name = None
+            all_symbols = True
+            break
+        print("輸入無效。請輸入 0～3。")
+
+    print()
+    print("報表布局")
+    print()
+    print("1. per_stock（預設；每股一本）")
+    print("2. merged（合併一本）")
+    print("0. 返回上一層")
+    print()
+    layout_c = input("請輸入選項：").strip()
+    if layout_c == "0":
+        return
+    if layout_c == "2":
+        layout = "merged"
+    elif layout_c in {"", "1"}:
+        layout = "per_stock"
+    else:
+        print("輸入無效，已返回。")
+        return
+
+    print()
+    print("報表模式")
+    print()
+    print("1. 完整模式（FIFO 配對資料須有效且無適用阻擋例外；否則拒絕匯出）")
+    print("2. Allow Partial（有適用阻擋例外時仍匯出 DRAFT；不虛構成本／損益）")
+    print("   ※「完整」指 FIFO 資料有效性／阻擋例外，不是指持股是否已全部結清")
+    print("0. 返回上一層")
+    print()
+    mode_c = input("請輸入選項：").strip()
+    if mode_c == "0":
+        return
+    if mode_c not in {"1", "2"}:
+        print("輸入無效，已返回。")
+        return
+    allow_partial = mode_c == "2"
+
+    as_of_raw = input("截止日 as-of（YYYY-MM-DD；Enter＝今天）：").strip()
+    as_of = None
+    if as_of_raw:
+        try:
+            as_of = date_cls.fromisoformat(as_of_raw)
+        except ValueError:
+            print(f"無效截止日：{as_of_raw}")
+            return
+
+    output_dir = _menu_pick_output_directory(settings)
+    if output_dir is None:
+        return
+
+    if all_symbols:
+        scope_txt = "全部有交易紀錄股票"
+    elif name:
+        scope_txt = f"名稱={name}"
+    else:
+        scope_txt = "代號=" + "、".join(symbols or ())
+
+    print()
+    print("—— 匯出確認 ——")
+    print(f"範圍：{scope_txt}")
+    print(f"布局：{layout}")
+    print(f"模式：{'Allow Partial（DRAFT）' if allow_partial else '完整'}")
+    print(f"截止日：{as_of.isoformat() if as_of else '（今天）'}")
+    print(f"輸出：{shorten_display_path(output_dir, project_root=PROJECT_ROOT)}")
+    print()
+    if not ask_strict_yn("是否確認匯出？(y/n)："):
+        print("已取消。")
+        return
+
+    session = _session(db_path)
+    try:
+        resolved = resolve_stock_cli_symbols(
+            session,
+            symbols=symbols,
+            name=name,
+            all_symbols=all_symbols,
+        )
+        paths = export_stock_report_xlsx(
+            session,
+            output_dir=output_dir,
+            symbols=resolved,
+            as_of=as_of,
+            allow_partial=allow_partial,
+            layout=layout,  # type: ignore[arg-type]
+        )
+        session.rollback()
+    except TradingReportError as exc:
+        session.rollback()
+        print(_format_stock_menu_error(exc))
+        input("按 Enter 返回主選單…")
+        return
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+    if not paths:
+        print("查無資料：沒有可匯出的個股報表檔案。")
+        input("按 Enter 返回主選單…")
+        return
+
+    print()
+    draft_n = sum(1 for p in paths if "DRAFT" in p.name.upper())
+    if draft_n:
+        print(f"已匯出（含 DRAFT {draft_n} 檔）：")
+    else:
+        print("已匯出：")
+    for path in paths:
+        print(f"  {path.resolve()}")
+    if ask_strict_yn("是否開啟輸出資料夾？(y/n)："):
+        try:
+            os.startfile(str(output_dir))  # type: ignore[attr-defined]
+        except OSError as exc:
+            print(f"無法開啟資料夾：{exc}")
+    input("按 Enter 返回主選單…")
+
+
 def _run_workflow_menu(db_path: Path) -> int:
     settings = load_workflow_settings()
     while True:
@@ -1353,16 +1694,17 @@ def _run_workflow_menu(db_path: Path) -> int:
         print(f"輸出：{shorten_display_path(Path(settings.output_dir), project_root=PROJECT_ROOT)}")
         print("（完整路徑請選「7. 顯示完整路徑」）")
         print()
-        print("1. 批次匯入交易資料")
-        print("2. 單一檔案預覽（不入帳）")
-        print("3. 匯出交易資料")
-        print("4. 產生空白標準交易模板")
-        print("5. 查詢匯入來源追溯")
-        print("6. 設定預設值")
-        print("7. 顯示完整路徑")
-        print("8. FIFO 配對更新")
-        print("9. 年度 FIFO 交易報表")
-        print("0. 離開程式")
+        print(_menu_option_label(1, "批次匯入交易資料"))
+        print(_menu_option_label(2, "單一檔案預覽（不入帳）"))
+        print(_menu_option_label(3, "匯出交易資料"))
+        print(_menu_option_label(4, "產生空白標準交易模板"))
+        print(_menu_option_label(5, "查詢匯入來源追溯"))
+        print(_menu_option_label(6, "設定預設值"))
+        print(_menu_option_label(7, "顯示完整路徑"))
+        print(_menu_option_label(8, "FIFO 配對更新"))
+        print(_menu_option_label(9, "年度 FIFO 交易報表"))
+        print(_menu_option_label(10, "個股全歷史交易報表"))
+        print(_menu_option_label(0, "離開程式"))
         print()
         choice = input("請輸入選項：").strip()
         if choice == "0":
@@ -1400,7 +1742,10 @@ def _run_workflow_menu(db_path: Path) -> int:
         if choice == "9":
             _menu_annual_fifo_report(db_path, settings)
             continue
-        print("輸入無效。請輸入 0～9 的選項編號。")
+        if choice == "10":
+            _menu_stock_history_report(db_path, settings)
+            continue
+        print("輸入無效。請輸入 0～10 的選項編號。")
 
 
 def _menu_batch_import(db_path: Path, settings) -> None:

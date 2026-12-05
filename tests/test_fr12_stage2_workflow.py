@@ -441,12 +441,16 @@ def test_s2_11_menu_entries_exist_in_cli_source() -> None:
     from backend import cli as cli_mod
 
     src = inspect.getsource(cli_mod._run_workflow_menu)
-    assert "8." in src and "FIFO" in src
-    assert "9." in src and ("年度" in src or "年報" in src)
-    assert "1. 批次匯入交易資料" in src
-    assert "0. 離開程式" in src
+    # 主選單編號可為對齊格式（_menu_option_label）；關鍵是選項名稱仍在
+    assert ("_menu_option_label(8," in src or "8." in src) and "FIFO" in src
+    assert ("_menu_option_label(9," in src or "9." in src) and (
+        "年度" in src or "年報" in src
+    )
+    assert "批次匯入交易資料" in src
+    assert "離開程式" in src
     # 不得任意重排既有 1～7 文案關鍵字
-    assert "3. 匯出交易資料" in src
+    assert "匯出交易資料" in src
+    assert "_menu_option_label(3," in src or "3. 匯出交易資料" in src
 
 
 def test_s2_12_stage2_service_does_not_reimplement_fifo() -> None:
