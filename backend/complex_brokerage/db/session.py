@@ -13,14 +13,17 @@ from sqlalchemy.orm import Session, sessionmaker
 from alembic import command
 from backend.complex_brokerage.db.models import CbBase
 from backend.complex_brokerage.db_guard import (
+    CB_ALEMBIC_EXPLICIT_TARGET_ATTR,
     assert_cb_engine_target,
     assert_cb_migration_target,
+    assert_explicit_migration_target_matches_env,
+    sqlite_url_for_path,
 )
 from backend.config import PROJECT_ROOT
 
 
 def _sqlite_url(db_path: Path) -> str:
-    return f"sqlite:///{db_path.as_posix()}"
+    return sqlite_url_for_path(db_path)
 
 
 def create_cb_engine(db_path: Path) -> Engine:
@@ -51,15 +54,19 @@ def make_cb_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 def alembic_cb_config(db_path: Path) -> Config:
+    resolved = db_path.expanduser().resolve()
     cfg = Config(str(PROJECT_ROOT / "alembic_cb.ini"))
     cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic_cb"))
-    cfg.set_main_option("sqlalchemy.url", _sqlite_url(db_path.resolve()))
+    cfg.set_main_option("sqlalchemy.url", _sqlite_url(resolved))
+    cfg.attributes[CB_ALEMBIC_EXPLICIT_TARGET_ATTR] = str(resolved)
     return cfg
 
 
 def upgrade_cb_db(db_path: Path) -> None:
     """對隔離 DB 執行複委託 Alembic upgrade head。"""
     resolved = assert_cb_migration_target(db_path)
+    # env 衝突須在 mkdir／連線／DDL 之前拒絕（雙邊零寫入）
+    assert_explicit_migration_target_matches_env(resolved)
     resolved.parent.mkdir(parents=True, exist_ok=True)
     command.upgrade(alembic_cb_config(resolved), "head")
 

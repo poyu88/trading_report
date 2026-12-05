@@ -170,13 +170,12 @@ def test_cr_n01_apply_rejects_wrong_session_bind(
 
 
 def test_cr_n02_bare_alembic_entry_rejects_bad_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """CR-N02：直接 Alembic 入口＋env 覆寫仍須拒絕非法路徑。"""
+    """CR-N02：直接 Alembic 入口＋非法 env 目標仍須拒絕。"""
     bad = (tmp_path / "non_uat" / "trading.db").resolve()
     bad.parent.mkdir(parents=True)
     monkeypatch.setenv("COMPLEX_BROKERAGE_DB_PATH", str(bad))
     cfg = Config(str(PROJECT_ROOT / "alembic_cb.ini"))
     cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic_cb"))
-    # ini 預設 URL 可能不同；env.py 應以 COMPLEX_BROKERAGE_DB_PATH 覆寫並閘控
     with pytest.raises(TradingReportError):
         command.upgrade(cfg, "head")
     if bad.exists():
@@ -184,6 +183,51 @@ def test_cr_n02_bare_alembic_entry_rejects_bad_target(tmp_path: Path, monkeypatc
         assert fp.get("tables") == []
     else:
         assert not bad.exists()
+
+
+def test_cr_b03_upgrade_not_hijacked_when_env_differs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-B03：upgrade_cb_db(明確目標) 不得被不同 COMPLEX_BROKERAGE_DB_PATH 劫持。"""
+    explicit = (tmp_path / "uat" / "complex_brokerage" / "explicit.db").resolve()
+    env_target = (tmp_path / "uat" / "complex_brokerage" / "env_other.db").resolve()
+    monkeypatch.setenv("COMPLEX_BROKERAGE_DB_PATH", str(env_target))
+
+    with pytest.raises(TradingReportError, match="衝突|不一致|環境"):
+        upgrade_cb_db(explicit)
+
+    assert not explicit.exists()
+    assert not env_target.exists()
+    # 衝突時不得預建非預期檔／schema
+    assert _sqlite_fingerprint(explicit) == {"exists": False}
+    assert _sqlite_fingerprint(env_target) == {"exists": False}
+
+
+def test_cr_b03_upgrade_ok_when_env_matches_or_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """無 env、或 env 與明確目標相同 → Migration 寫入明確目標。"""
+    monkeypatch.delenv("COMPLEX_BROKERAGE_DB_PATH", raising=False)
+    no_env = (tmp_path / "uat" / "complex_brokerage" / "no_env.db").resolve()
+    upgrade_cb_db(no_env)
+    assert "cb_trades" in _sqlite_fingerprint(no_env)["tables"]
+
+    same = (tmp_path / "uat" / "complex_brokerage" / "same_env.db").resolve()
+    monkeypatch.setenv("COMPLEX_BROKERAGE_DB_PATH", str(same))
+    upgrade_cb_db(same)
+    assert "cb_trades" in _sqlite_fingerprint(same)["tables"]
+
+
+def test_cr_b03_bare_alembic_env_legal_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """直接 Alembic 入口：僅 env 指定合法目標時可 migrate（仍走安全閘）。"""
+    target = (tmp_path / "uat" / "complex_brokerage" / "bare_env.db").resolve()
+    monkeypatch.setenv("COMPLEX_BROKERAGE_DB_PATH", str(target))
+    cfg = Config(str(PROJECT_ROOT / "alembic_cb.ini"))
+    cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic_cb"))
+    command.upgrade(cfg, "head")
+    assert "cb_trades" in _sqlite_fingerprint(target)["tables"]
 
 
 def test_legal_cb_init_migrate_preview_apply_idempotent(

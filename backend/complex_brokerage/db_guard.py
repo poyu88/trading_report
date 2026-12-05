@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 from typing import Literal
@@ -16,6 +17,10 @@ from sqlalchemy.orm import Session
 
 from backend.complex_brokerage.config import assert_cb_isolated_db_path
 from backend.domain.exceptions import TradingReportError
+
+# Alembic Config.attributes 鍵：wrapper 明確指定之 Migration 目標
+CB_ALEMBIC_EXPLICIT_TARGET_ATTR = "cb_migration_target"
+CB_DB_PATH_ENV = "COMPLEX_BROKERAGE_DB_PATH"
 
 CbProductKind = Literal["empty", "cb", "tw", "mixed", "unknown"]
 
@@ -150,3 +155,54 @@ def assert_cb_alembic_url(url: str) -> Path:
     """alembic_cb/env.py 入口：解析 URL 後套用 migration 閘門。"""
     path = resolve_sqlite_path_from_url(url)
     return assert_cb_migration_target(path)
+
+
+def _env_cb_db_path() -> Path | None:
+    raw = os.environ.get(CB_DB_PATH_ENV)
+    if not raw:
+        return None
+    return Path(raw).expanduser().resolve()
+
+
+def assert_explicit_migration_target_matches_env(explicit_path: Path) -> Path:
+    """明確 Migration 目標與 env 不一致時，於任何寫入前拒絕。"""
+    resolved = explicit_path.expanduser().resolve()
+    env_path = _env_cb_db_path()
+    if env_path is not None and env_path != resolved:
+        raise TradingReportError(
+            f"Migration 目標衝突：明確指定={resolved} 與 "
+            f"{CB_DB_PATH_ENV}={env_path} 不一致；拒絕寫入"
+        )
+    return resolved
+
+
+def resolve_cb_alembic_migration_target(
+    *,
+    configured_url: str | None,
+    explicit_path: Path | str | None = None,
+) -> Path:
+    """解析最終 Migration 目標：明確指定優先，不得被 env 改寫。
+
+    - 有明確目標：以明確路徑為準；若 env 存在且不同 → 拒絕。
+    - 無明確目標且有 env：以 env 為直接 Alembic 入口目標。
+    - 否則：使用 configured URL（ini）。
+    """
+    env_path = _env_cb_db_path()
+
+    if explicit_path is not None:
+        target = Path(explicit_path).expanduser().resolve()
+        assert_explicit_migration_target_matches_env(target)
+        return assert_cb_migration_target(target)
+
+    if env_path is not None:
+        return assert_cb_migration_target(env_path)
+
+    if configured_url:
+        return assert_cb_alembic_url(configured_url)
+
+    raise TradingReportError("未指定複委託 Migration 目標（無明確路徑／環境變數／URL）")
+
+
+def sqlite_url_for_path(db_path: Path) -> str:
+    """組合與驗證後目標一致的 sqlite URL。"""
+    return f"sqlite:///{db_path.expanduser().resolve().as_posix()}"

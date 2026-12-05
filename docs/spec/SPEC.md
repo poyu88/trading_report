@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest Failed Candidate＝**`403f787` LOCKED**（§1.76；Independent CR **FAIL** 證據保留）。DB Isolation Remediation Candidate＝**`decfa66` LOCKED**（TDD_STATUS §1.78）。**尚未**重跑 Independent CR／Stage 3。正式台股 DB Incident **OPEN**；Formal TW／CB Migration **NOT AUTHORIZED**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Failed Candidates＝**`403f787`**／**`decfa66` LOCKED**（各自 FAIL Evidence 保留；§1.76／§1.78）。CR-B03 Remediation＝工作區修正（TDD_STATUS §1.79；**未** Commit／Freeze）。CR-B01／B02／N01＝**CLOSED**。Stage 3／正式 Migration／重跑 Independent CR **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -875,6 +875,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | Migration | `alembic_cb` revision `c1b2d3e4f5a6`；**僅** disposable／UAT；拒絕檔名 `trading.db`、正式 `complex_brokerage.db`；合法隔離＝路徑分段精確 `uat` 或檔名 `uat_*.db`（**禁止**裸 `uat` 子字串） |
 | 產品識別 | Migration／DDL／匯入／歸檔**前**識別 empty／cb／tw／mixed／unknown；拒絕台股、混合、未知；空庫僅允許授權之複委託隔離初始化 |
 | 入口閘 | `upgrade_cb_db`／`create_cb_engine`／`apply_cb_import` Session bind／`alembic_cb/env.py` 共用 `db_guard`（不平行另建） |
+| Migration URL | 明確指定目標優先，**不得**被 `COMPLEX_BROKERAGE_DB_PATH` 覆寫；與 env 解析目標不一致 → 任何連線／DDL／檔案建立前拒絕；最終 URL＝已驗證目標；裸 Alembic 仍走同一閘 |
 | 匯入 API | `preview_cb_import`／`apply_cb_import`（本 Stage **無**完整 CLI） |
 | 淨收付 | 買 `-(gross+fee_total)`；賣 `gross-fee_total`；不符 → `NET_SETTLEMENT_MISMATCH` |
 | 非範圍 | FIFO adapter、尾差／片段、Excel 報表、完整 CLI、台股契約變更 |
