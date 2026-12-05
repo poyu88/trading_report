@@ -230,21 +230,24 @@
 
 產品目的：匯入並管理**複委託／海外市場**成交（與台股現股／現沖明確區隔），因海外稅費欄位、交割欄位與幣別語意不同。使用**獨立產品 DB**；**共用**既有 FIFO 核心（`run_fifo`／CASH Two-Pass），**不**另建海外 FIFO；**不**修改台股財務／精度／fingerprint／配對契約。
 
-**Stage 1（Product Contract；LOCKED＠本輪 documentation Closeout）**
+**Stage 1（Product Contract；LOCKED＠documentation Closeout `e34b695`）**
 
-- Stage ID＝`fr14_stage1_product_contract`。
-- Owner 接受最終 Amendment；§11 全數接受；契約見 SPEC §9.3。
-- **本 Stage 僅契約鎖定**；**不**實作產品碼、**不**執行產品／台股 Migration、**不**進入 Stage 2。
+- Stage ID＝`fr14_stage1_product_contract`；契約見 SPEC §9.3。
 - 正式台股 DB Incident **維持 OPEN**；Formal Migration **NOT AUTHORIZED**。
 
-**後續 Stage（Roadmap；另案授權後始得實作）**
+**Stage 2（Ingest；Owner 已授權開發；IN DEVELOPMENT／未 Candidate Freeze）**
+
+- Stage ID＝`fr14_stage2_ingest`；見 SPEC §9.3.6／TDD_STATUS §1.75。
+- 獨立產品 schema／`alembic_cb`、永豐複委託 profile、preview／apply 匯入 API；合成測試通過；私人樣本 **PENDING**。
+- **不**含 FIFO adapter／尾差／Excel／完整 CLI；**未**正式 Migration。
+
+**後續 Stage（另案授權）**
 
 | Stage | ID（草案） | 內容 |
 |---|---|---|
-| 2 | `fr14_stage2_ingest` | 永豐複委託 profile／parser；合成 fixture；產品 UAT DB 匯入 |
-| 3 | `fr14_stage3_fifo_adapter` | `MatchInputTrade` 轉接＋既有 `run_fifo`；有效性／fingerprint（產品庫） |
-| 4 | `fr14_stage4_finance_projection` | 專屬財務投影、HALF_UP 片段、尾差政策、八費集中歸屬 |
-| 5+ | annual／stock 模式 | 對齊 FR-12／FR-13 **模式**之獨立產品報表／CLI（不重開舊 FR） |
+| 3 | `fr14_stage3_fifo_adapter` | `MatchInputTrade` 轉接＋既有 `run_fifo` |
+| 4 | `fr14_stage4_finance_projection` | 專屬財務投影、HALF_UP 片段、尾差政策 |
+| 5+ | annual／stock 模式 | 對齊 FR-12／FR-13 模式之獨立產品報表／CLI |
 
 細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74。
 

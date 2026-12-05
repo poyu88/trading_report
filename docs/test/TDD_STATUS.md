@@ -1251,10 +1251,29 @@
 | Stage | ID | 狀態 |
 |---|---|---|
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
-| 2 | `fr14_stage2_ingest` | NOT AUTHORIZED |
-| 3 | `fr14_stage3_fifo_adapter` | 待決 |
+| 2 | `fr14_stage2_ingest` | **IN DEVELOPMENT**（§1.75） |
+| 3 | `fr14_stage3_fifo_adapter` | NOT AUTHORIZED |
 | 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
+
+### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；未 Candidate Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 接受 Stage 1 Lock；授權 Stage 2 資料模型＋永豐複委託匯入 |
+| 分支基準 | 本機 master ahead 4（`e34b695`…`e38a186`）**完整保留**；自 `e38a186` 建立 `feature/fr14-stage2-ingest`（**未**改寫／刪除 Commit；**未** Push） |
+| 遠端 master | 仍為 `0d02c7d`（本輪未 Push） |
+| 實作範圍 | 獨立 `CbBase`／`alembic_cb` `c1b2d3e4f5a6`；profile `sinopac_complex_brokerage_xlsx_v1`；`preview_cb_import`／`apply_cb_import`；八費＋淨收付恒等式；台股／正式 CB 路徑閘門 |
+| 非範圍 | FIFO adapter、尾差／片段、Excel、完整 CLI、台股契約變更、Candidate Freeze |
+| Targeted | `pytest tests/test_fr14_stage2_cb_ingest.py -q` → **8 passed, 1 skipped**（私人樣本 Gate） |
+| Ruff | `ruff check .` Exit **0** |
+| REGRESSION | `pytest -q` → **520 passed, 2 skipped**；Exit **0**（約 180s） |
+| Migration | 僅 `tmp_path`／含 `uat` 之 disposable DB；**未**遷移正式 TW／CB DB |
+| 私人樣本 | `data/golden/private_fixtures/sinopac_complex_brokerage_2021_sample.xlsx` 缺檔 → **skip**／需求 **PENDING**（見 PENDING_DATA_VALIDATION `FR-14-PRIVATE-SAMPLE`） |
+| Development CR（自檢） | **PASS WITH NOTES**：合成匯入／冪等／隔離／八費保存有測；Notes＝私人樣本 PENDING；無完整 CLI；未做 Independent CR |
+| Formal DB Incident | **OPEN**；未開啟／查詢／Hash／複製／修改／清理／遷移 `data/trading.db` |
+| Temporary Artifact | 測試僅 `tmp_path`；本輪**無**需清理之自建持久暫存 → **N/A** |
+| 禁止 | Candidate Commit／Freeze、Independent CR、Stage 3、正式 Migration、Push／PR／Merge |
 
 ---
 

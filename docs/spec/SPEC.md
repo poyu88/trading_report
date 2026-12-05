@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（Product Contract only；見 `TDD_STATUS` §1.74）。Owner 接受最終 Amendment；§11 全數接受。基準 master `0d02c7d`。**尚未**授權 Stage 2 實作。正式台股 DB Incident **OPEN**；Formal Migration **NOT AUTHORIZED**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（見 `TDD_STATUS` §1.74）。Owner 已授權 **Stage 2 Ingest Development**（見 §1.75）；**尚未** Candidate Freeze／Independent CR／Stage 3。正式台股 DB Incident **OPEN**；Formal TW／CB Migration **NOT AUTHORIZED**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -861,12 +861,23 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | Stage | 狀態 |
 |---|---|
 | 1 Product Contract | **LOCKED**（本節） |
-| 2 Ingest | **NOT AUTHORIZED**（待 Owner） |
-| 3 FIFO adapter | 待 Stage 2 後另案 |
+| 2 Ingest | **IN DEVELOPMENT**（Owner 已授權；見 TDD_STATUS §1.75；未 Candidate Freeze） |
+| 3 FIFO adapter | **NOT AUTHORIZED** |
 | 4 Finance projection | 待另案；含失真門檻確認 |
 | 5+ 報表／CLI 模式 | 待另案 |
 
-**禁止（Stage 1 Closeout）**：產品碼實作、任何 Migration、寫入正式台股／產品正式 DB、Push／PR／Merge、進入 Stage 2。路徑與私人測資**僅**引用 Workflow §2.2.1／§2.8 與既有 Private Fixture Gate；不另訂重複規範。
+#### 9.3.6 Stage 2 Ingest 契約（開發中）
+
+| 項目 | 契約 |
+|---|---|
+| Profile | `sinopac_complex_brokerage_xlsx_v1`（19 欄） |
+| Schema | 獨立 `CbBase`：`brokers`／`accounts`／`import_batches`／`raw_rows`／`cb_trades`（八費＋交割欄） |
+| Migration | `alembic_cb` revision `c1b2d3e4f5a6`；**僅** disposable／UAT；拒絕 `trading.db` 與非 uat `complex_brokerage.db` |
+| 匯入 API | `preview_cb_import`／`apply_cb_import`（本 Stage **無**完整 CLI） |
+| 淨收付 | 買 `-(gross+fee_total)`；賣 `gross-fee_total`；不符 → `NET_SETTLEMENT_MISMATCH` |
+| 非範圍 | FIFO adapter、尾差／片段、Excel 報表、完整 CLI、台股契約變更 |
+
+路徑與私人測資**僅**引用 Workflow §2.2.1／§2.8 與既有 Private Fixture Gate；不另訂重複規範。
 
 ## 10. CLI 介面約定
 

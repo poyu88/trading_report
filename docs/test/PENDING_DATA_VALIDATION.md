@@ -297,6 +297,12 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 | Evidence | SPEC §去重／`find_batch_by_hash`；UAT 同檔 re-apply → `already_imported`；跨格式行為未實作 |
 | Next Action | Owner 裁決是否需要交易層 fingerprint 去重／人工合併／僅警示；核准前維持現行檔案層行為 |
 
+## FR-14 複委託待驗證
+
+| ID | Requirement | Acceptance Criteria | Status | Reason | Evidence | Next Action |
+|---|---|---|---|---|---|---|
+| FR-14-PRIVATE-SAMPLE | 永豐複委託私人 Sample（2021）隔離匯入驗收 | Private Fixture Gate 路徑有檔；preview／apply 於 UAT DB；36 筆欄位／八費／前導零／空值與契約一致 | **PENDING** | 缺私人 fixture 檔（測試 skip：`PRIVATE_FIXTURE_UNAVAILABLE`） | `tests/test_fr14_stage2_cb_ingest.py::test_private_sinopac_sample_gate` | Owner 授權後放入 `data/golden/private_fixtures/sinopac_complex_brokerage_2021_sample.xlsx`（不入 Git）並重驗 |
+
 ## 延期（DEFERRED；本輪非阻擋）
 
 | ID | 說明 | 狀態 |
