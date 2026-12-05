@@ -11,8 +11,11 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
-from backend.complex_brokerage.config import assert_cb_isolated_db_path
 from backend.complex_brokerage.db.models import CbBase
+from backend.complex_brokerage.db_guard import (
+    assert_cb_engine_target,
+    assert_cb_migration_target,
+)
 from backend.config import PROJECT_ROOT
 
 
@@ -21,10 +24,10 @@ def _sqlite_url(db_path: Path) -> str:
 
 
 def create_cb_engine(db_path: Path) -> Engine:
-    assert_cb_isolated_db_path(db_path)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved = assert_cb_engine_target(db_path)
+    resolved.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
-        _sqlite_url(db_path),
+        _sqlite_url(resolved),
         connect_args={"check_same_thread": False},
         future=True,
     )
@@ -56,9 +59,9 @@ def alembic_cb_config(db_path: Path) -> Config:
 
 def upgrade_cb_db(db_path: Path) -> None:
     """對隔離 DB 執行複委託 Alembic upgrade head。"""
-    assert_cb_isolated_db_path(db_path)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    command.upgrade(alembic_cb_config(db_path), "head")
+    resolved = assert_cb_migration_target(db_path)
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    command.upgrade(alembic_cb_config(resolved), "head")
 
 
 def init_cb_db(db_path: Path, *, use_alembic: bool = True) -> Engine:

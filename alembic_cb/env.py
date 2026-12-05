@@ -10,6 +10,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from backend.complex_brokerage.db.models import CbBase
+from backend.complex_brokerage.db_guard import assert_cb_alembic_url
 
 config = context.config
 if config.config_file_name is not None:
@@ -24,6 +25,8 @@ if env_db:
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
+    assert url is not None
+    assert_cb_alembic_url(url)
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -36,6 +39,9 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    url = config.get_main_option("sqlalchemy.url")
+    assert url is not None
+    assert_cb_alembic_url(url)
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

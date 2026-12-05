@@ -20,6 +20,7 @@ from backend.complex_brokerage.db.repositories import (
     get_or_create_account,
     get_or_create_broker,
 )
+from backend.complex_brokerage.db_guard import assert_cb_session_writable
 from backend.complex_brokerage.ingest.fees import FEE_KEYS
 from backend.complex_brokerage.ingest.normalizer import CbNormalizedCandidate, normalize_cb_row
 from backend.domain.exceptions import ProfileError
@@ -149,6 +150,7 @@ def apply_cb_import(
     profile_id: str = PROFILE_SINOPAC_CB_XLSX_V1,
 ) -> CbImportResult:
     """入庫複委託交易（同雜湊冪等）；呼叫端 commit。"""
+    assert_cb_session_writable(session)
     file_hash = sha256_file(path)
     profile, processed = _process_cb_rows(path, profile_id)
 

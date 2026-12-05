@@ -33,26 +33,51 @@ def resolve_cb_source_archive_dir(cli_path: str | None = None) -> Path:
     return CB_SOURCE_ARCHIVE_DIR.resolve()
 
 
+def _has_exact_uat_path_segment(resolved: Path) -> bool:
+    """路徑分段精確等於 ``uat``（非 ``non_uat``／``evaluation`` 等子字串）。"""
+    return any(part.lower() == "uat" for part in resolved.parts)
+
+
+def _is_uat_prefixed_db_filename(resolved: Path) -> bool:
+    """Workflow §2.8：``data/uat_<主題>.db`` 檔名型。"""
+    name = resolved.name.lower()
+    return name.startswith("uat_") and name.endswith(".db")
+
+
+def is_cb_allowed_isolation_location(resolved: Path) -> bool:
+    """合法隔離範圍：精確 ``uat`` 路徑分段，或 ``uat_*.db`` 檔名。"""
+    return _has_exact_uat_path_segment(resolved) or _is_uat_prefixed_db_filename(
+        resolved
+    )
+
+
 def assert_cb_isolated_db_path(db_path: Path) -> Path:
-    """拒絕台股正式庫與非 UAT 之複委託正式庫路徑。"""
+    """拒絕正式庫與非合法隔離路徑；不以裸 ``uat`` 子字串判定。"""
     resolved = db_path.expanduser().resolve()
     if resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
-            "拒絕使用台股正式 data/trading.db；複委託請使用隔離產品 DB（含 uat）"
-        )
-    if resolved.name.lower() == "trading.db" and "uat" not in str(resolved).lower():
-        raise TradingReportError(
-            f"資料庫路徑疑似台股正式庫：{resolved}；請改用含 uat 的隔離路徑"
+            "拒絕使用台股正式 data/trading.db；複委託請使用隔離產品 DB"
         )
     if resolved == DEFAULT_CB_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用正式 data/complex_brokerage.db；Stage 2 僅允許 disposable／UAT DB"
         )
+    # 複委託產品永不寫入檔名 trading.db（即使位於 uat 分段下）
+    if resolved.name.lower() == "trading.db":
+        raise TradingReportError(
+            f"複委託拒絕目標檔名 trading.db：{resolved}；請改用隔離複委託 DB 檔名"
+        )
     if (
         resolved.name.lower() == "complex_brokerage.db"
-        and "uat" not in str(resolved).lower()
+        and not is_cb_allowed_isolation_location(resolved)
     ):
         raise TradingReportError(
-            f"資料庫路徑疑似複委託正式庫：{resolved}；請改用含 uat 的隔離路徑"
+            f"資料庫路徑疑似複委託正式庫：{resolved}；"
+            "請改用含路徑分段 uat 或檔名 uat_*.db 的隔離路徑"
+        )
+    if not is_cb_allowed_isolation_location(resolved):
+        raise TradingReportError(
+            f"資料庫路徑不在合法隔離範圍（須含路徑分段 uat 或檔名 uat_*.db）："
+            f"{resolved}"
         )
     return resolved
