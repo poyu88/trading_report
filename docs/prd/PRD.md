@@ -226,6 +226,28 @@
 
 **FR-13（2026-12-05）**：**CLOSED WITH NOTES**。Final Acceptance **ACCEPT**（Accepted Candidate＠`ada6891`）。Owner UAT **PASS**；PR [#27](https://github.com/poyu88/trading_report/pull/27) **MERGED**（Merge `ea16138`）。既有非阻擋 Notes 接受；方案 A 保留完整 Git 歷史。詳見 TDD_STATUS §1.72～1.73。正式 DB Incident **OPEN**；K 線 Future **DEFERRED**。
 
+### FR-14：複委託交易管理（P0；分階段；與台股產品線隔離）
+
+產品目的：匯入並管理**複委託／海外市場**成交（與台股現股／現沖明確區隔），因海外稅費欄位、交割欄位與幣別語意不同。使用**獨立產品 DB**；**共用**既有 FIFO 核心（`run_fifo`／CASH Two-Pass），**不**另建海外 FIFO；**不**修改台股財務／精度／fingerprint／配對契約。
+
+**Stage 1（Product Contract；LOCKED＠本輪 documentation Closeout）**
+
+- Stage ID＝`fr14_stage1_product_contract`。
+- Owner 接受最終 Amendment；§11 全數接受；契約見 SPEC §9.3。
+- **本 Stage 僅契約鎖定**；**不**實作產品碼、**不**執行產品／台股 Migration、**不**進入 Stage 2。
+- 正式台股 DB Incident **維持 OPEN**；Formal Migration **NOT AUTHORIZED**。
+
+**後續 Stage（Roadmap；另案授權後始得實作）**
+
+| Stage | ID（草案） | 內容 |
+|---|---|---|
+| 2 | `fr14_stage2_ingest` | 永豐複委託 profile／parser；合成 fixture；產品 UAT DB 匯入 |
+| 3 | `fr14_stage3_fifo_adapter` | `MatchInputTrade` 轉接＋既有 `run_fifo`；有效性／fingerprint（產品庫） |
+| 4 | `fr14_stage4_finance_projection` | 專屬財務投影、HALF_UP 片段、尾差政策、八費集中歸屬 |
+| 5+ | annual／stock 模式 | 對齊 FR-12／FR-13 **模式**之獨立產品報表／CLI（不重開舊 FR） |
+
+細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |
@@ -305,7 +327,8 @@
 - **P0 / Milestone 3 — 報表層**：按舊紀錄表 23 欄產生**純明細 XLSX**，型別驗證、無總計列、CLI 與完整測試。
 - **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
-- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13 ≠ P1 統計報表；≠ 獨立庫存報表。**
+- **P0 / Milestone 3d — 複委託交易管理（FR-14）**：Stage 1 Product Contract **LOCKED**（見 SPEC §9.3）；Stage 2+ 匯入／FIFO 轉接／財務投影等**另案授權**。與台股 DB／契約隔離。
+- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 
 ## 11. 未確認的業務決策（Agent 不得自行假定）
@@ -319,6 +342,7 @@
 7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
 8. 個股全歷史報表之未實現損益與評價價？**已定案（FR-13）：** 本產品不提供手動評價價、行情下載或外部 API；未結清損益欄位留白；保留剩餘股數／剩餘成本／已有合法費用。K 線關聯屬 Future／DEFERRED。
 9. 個股報表是否新增持久化股票主檔／Schema？**Stage 1 不授權**；**Stage 2（2026-12-03）已核准並授權實作** `stock_master`（`stock_id` 自然主鍵）；Formal DB Migration 另授權。
+10. 複委託／海外市場是否併入台股 `trades` 與同一正式 DB？**已定案（FR-14）**：**否**。獨立產品 DB；共用 FIFO 核心；專屬八費與財務政策；見 SPEC §9.3。Stage 1＝契約 **LOCKED**；實作另案授權。
 
 ## 12. V1 不做的事
 

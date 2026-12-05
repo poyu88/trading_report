@@ -1223,6 +1223,38 @@
 | master tip（Closeout 後） | **≥ `c280757`**（≠ Merge `ea16138`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | GitHub CI（master／Closeout docs） | **PASS** — [run 47462043874](https://github.com/poyu88/trading_report/actions/runs/47462043874)（head `c280757`；ruff／pytest SUCCESS） |
 
+### 1.74 FR-14 Stage 1 — Product Contract Lock & Closeout
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | master **`0d02c7d`**（Lock 前 tip；本節 Closeout 為其後 documentation-only Commit） |
+| 正式 FR | **FR-14**（複委託交易管理；接續 FR-13；無編號衝突） |
+| Stage ID | `fr14_stage1_product_contract` |
+| Owner 裁示 | 接受最終 Amendment；§11.1～11.20 **全數接受**（含修訂後 §11.9／11.10） |
+| Stage 1 狀態 | **LOCKED**（Product Contract only） |
+| 權威契約 | PRD **FR-14**；SPEC **§9.3**（含 §9.3.1～9.3.5）；Milestone **C9** |
+| 鎖定要點 | 獨立產品 DB；共用 `run_fifo`／CASH Two-Pass；八費獨立＋集中歸屬；`buy_cost=gross+fee_total`／`sell_income=gross−fee_total`；多片段 `Decimal`＋`ROUND_HALF_UP(0.01)`；H1／H2；`W=0.05`；階梯 `L(N)`；四態 PASS／PASS WITH WARNING／REVIEW REQUIRED／BLOCKING；來源差／`E`／`C` 三者分離；最終 `Σ final=source_gross`；REVIEW 確認前**不得**正常匯出、**不得** Allow Partial 繞過；最後片段失真**數值門檻**延至 Stage 4 前確認（本 Stage **不**自訂 %／金額門檻） |
+| Sample 證據 | 永豐複委託樣本 36 筆：HALF_UP **36／36**；TRUNC **32／36**；無恰好 0.005 → 產品 HALF_UP 政策 ≠ 券商 0.005 已證實規則 |
+| 合成骨架 | CB-FRAG-01～18（含 08 完整／18 A·B 分測）、CB-FEE-01～08、CB-NET-01／02（見 SPEC §9.3.4） |
+| 產品碼／Migration | **未**實作；**未**執行任何 Migration；**未**寫入正式台股或產品 DB |
+| Push／PR／Merge | **未**執行 |
+| Stage 2 | **NOT AUTHORIZED**／**NOT STARTED** |
+| 正式 DB Incident | **OPEN**（未觸碰）；VP-TR-005／既有 PENDING **維持** |
+| 路徑／私人測資 | 沿用 Workflow §2.2.1／§2.8／Private Fixture Gate；提案 UAT：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/` |
+| Temporary Artifact | 本輪**無**自建可清理暫存（僅文件）；清理 **N/A** |
+| Closeout 文件 Commit | （本 Commit；訊息 `doc：鎖定 FR-14 Stage 1 產品契約`） |
+| Working Tree 預期 | Commit 後僅允許未追蹤之 `data/`／`input/`／`output/`（gitignore）；無產品碼 diff |
+
+**Stage Roadmap（登錄；實作另授權）**
+
+| Stage | ID | 狀態 |
+|---|---|---|
+| 1 | `fr14_stage1_product_contract` | **LOCKED** |
+| 2 | `fr14_stage2_ingest` | NOT AUTHORIZED |
+| 3 | `fr14_stage3_fifo_adapter` | 待決 |
+| 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
+| 5+ | 報表／CLI 模式對齊 | 待決 |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
