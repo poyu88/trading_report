@@ -1302,7 +1302,7 @@
 | Non-blocking Notes | （1）授權偏差見上；（2）私人樣本 PENDING；（3）`apply_cb_import` 本身不重驗 bind 路徑（依賴 `init_cb_db`／engine 閘門）；（4）直接 `alembic -c alembic_cb.ini` 若手動覆寫 URL 可能繞過包裝函式閘門（ini 預設為 uat placeholder）；（5）無完整 CLI；（6）Development CR≠Independent CR |
 | 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 Candidate 產品碼 |
 | Freeze 文件 Commit | **`5416020`** — `doc：登錄 FR-14 Stage 2 Candidate Freeze`（僅 docs；產品碼仍＝`403f787`） |
-| Freeze tip／HEAD | **`5416020`**（其後僅允許純文件；**未** Push） |
+| Freeze tip／HEAD | **≥ `5416020`**（Freeze 登錄；其後允許純文件 tip；產品 Candidate 仍＝`403f787`；**未** Push） |
 | Working Tree | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
