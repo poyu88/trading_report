@@ -1192,7 +1192,7 @@
 | PR | [#27](https://github.com/poyu88/trading_report/pull/27) **OPEN**（**未**自行 Merge） |
 | GitHub CI（PR＠`983e637`） | **PASS** — [run 47343379702](https://github.com/poyu88/trading_report/actions/runs/47343379702)（ruff／pytest SUCCESS） |
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005／既有 PENDING／FAIL／DEFERRED **維持** |
-| Merge | **未授權／未執行**（STOP：等待 Owner Merge 授權） |
+| Merge | 見 §1.73 |
 
 #### 非阻擋 Notes（接受；摘要）
 
@@ -1201,6 +1201,25 @@
 | Stage 5 IDCR | CR-N01 已於 UI Delta 補正；CR-N03 等接受 |
 | Stage 6 UI Delta IDCR | IDCR-S6-N01～N04 |
 | Stage 6 Error Presentation IDCR | IDCR-S6-ERR-N01～N04（含 N03 非實質缺陷） |
+
+### 1.73 FR-13 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-05：正式授權 PR #27 Merge 及最終結案 |
+| Merge Gate | master＝`09dbb17`；PR Head＝`7a9558a`；CI `47343683352` SUCCESS；Candidate `ada6891` ancestor；產品碼無 diff；mergeable **CLEAN**；Blocking **無** |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；完整歷史與 Candidate SHA **保留** |
+| PR | [#27](https://github.com/poyu88/trading_report/pull/27) **MERGED** |
+| Merge Commit | **`ea16138`** — `Merge pull request #27 from poyu88/feature/individual-stock-history-stage1` |
+| Accepted Product Candidate | **`ada6891`**（仍為 master ancestor；未改寫） |
+| 本機／遠端 master | tip＝**`ea16138`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | **PASS** — [run 47461858650](https://github.com/poyu88/trading_report/actions/runs/47461858650)（ruff／pytest SUCCESS；head `ea16138`） |
+| Owner UAT／Final Acceptance | **PASS**／**ACCEPT**（不變） |
+| FR-13 結案 | **CLOSED WITH NOTES**（Stage 1～6 完成交付；Notes 保留；K 線 Future **DEFERRED**） |
+| Evidence（保留） | 私人 INDEX Temp Root 相對路徑：`fr13_s5_idcr_*`／`fr13_s6_idcr_isolate_20261204`／`fr13_s6_error_msg_idcr_20261204`／`fr13_s6_owner_uat_prep_20261204`；UAT `data/uat/fr13_stage6/`、`output/uat_fr13_stage6/` |
+| 功能分支 | 本機及遠端 **保留**（未刪除） |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；mtime 仍 `2026-11-29T15:10:02+08:00`；Incident **OPEN**；VP-TR-005／既有 PENDING／FAIL／DEFERRED **維持** |
+| Closeout 文件 | 本 tip（僅 docs；Merge **之後**） |
 
 ---
 
@@ -1398,7 +1417,7 @@
 | `fr13_stage4_stock_report_excel_v1` | FR-13 Stage 4：個股 Excel `per_stock`／`merged`；重用 Stage3／`write_detail_row_cells`／Stage1 原始交易；DRAFT／留白／防覆寫 | 2026-12-04；缺 export 模組 → **9 failed** | 2026-12-04；`stock_report_writer`＋`stock_report_export_service`＋§9.2.6；目標 **9 passed**；Candidate **`86c7cb1`** | Sheet 名合法化 | Dev **493／1**；IDCR **487／4**；ruff Exit 0 | Candidate **LOCKED**＠`86c7cb1`；Freeze `5a1a1ad`；Independent CR **PASS WITH NOTES**；Owner Excel Preview **ACCEPTED**（§1.61）；Stage 5／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage5_stock_cli_v1` | FR-13 Stage 5：`report stock`＋menu 10；選股／雙布局／Allow Partial；重用 Stage1～4；零寫入／不 FIFO | 2026-12-04；缺 CLI 模組／`stock` 子命令 → **10 failed** | 2026-12-04；`stock_report_cli_service`＋`cli.py`＋§9.2.7；目標 **10 passed**；Candidate **`6f12fb9`** | CLI 錯誤訊息改寫 annual→stock hint | Dev／WC **503／1**；IDCR 隔離 **497／4**；ruff Exit 0 | Candidate **LOCKED**＠`6f12fb9`；Freeze `94ab5e4`；Independent CR **PASS WITH NOTES**（§1.64；CR-N02 隔離補正）；Stage 6／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage6_uat_ui_fix_v1` | FR-13 Stage 6：主選單編號對齊；完整／Allow Partial 提示澄清；CR-N01 選單 annual→stock | 2026-12-04；`test_fr13_stage6_uat_ui` **4 failed** | 2026-12-04；`cli.py` 呈現 helper＋提示文案；目標 **4 passed**；Delta Candidate **`dc6b66a`** | 選單測試斷言適配對齊格式 | Dev **507／1**；IDCR 隔離 **501／4**；ruff Exit 0 | Delta **LOCKED**＠`dc6b66a`；IDCR **PASS WITH NOTES**（§1.69）；Owner UAT **PASS**（§1.71）；Incident／VP-TR-005 維持 |
-| `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過；最終 Candidate **`ada6891`** | 過期 run 文案微調 | Dev **512／1**；IDCR 隔離 **506／4**；Targeted 19；ruff Exit 0 | Accepted＠`ada6891`；IDCR **PASS WITH NOTES**（§1.70）；Owner UAT **PASS**；FA **ACCEPT**（§1.72）；Merge **待**授權；Incident／VP-TR-005 維持 |
+| `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過；最終 Candidate **`ada6891`** | 過期 run 文案微調 | Dev **512／1**；IDCR 隔離 **506／4**；Targeted 19；ruff Exit 0 | Accepted＠`ada6891`；FA **ACCEPT**；PR #27 Merge `ea16138`；FR-13 **CLOSED WITH NOTES**（§1.73）；Incident／VP-TR-005 維持 |
 
 **記錄欄位最低要求**
 
@@ -1545,4 +1564,5 @@ uv run pytest -v --tb=line
 | 2026-12-04 | **`fr13_stage6_error_msg_v1`**：Owner 要求錯誤訊息易讀性；`report_error_presentation`；選單／CLI 三行繁中；Allow Partial 僅 `_PARTIAL_ALLOWED_ISSUE_CODES`；Targeted 19／43；全量 **512 passed／1 skipped**；證據 `fr13_s6_error_msg_20261204`；UAT 環境保留；Development CR **PASS WITH NOTES**；見 §1.67；Freeze／Push／PR／Merge **未**執行；正式 DB 未存取。 |
 | 2026-12-04 | **`fr13_stage6_error_msg_delta_freeze_v1`**：Owner 接受 Development PASS WITH NOTES；Delta Candidate **`ada6891`** LOCKED；Freeze tip 本列 Commit；`dc6b66a`／`6f12fb9` 未改寫；Freeze 驗證 19 passed／ruff Exit 0；UAT 環境保留；Independent CR／Final Acceptance／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.68。 |
 | 2026-12-04 | **`fr13_stage6_uat_closeout_preflight_v1`**：Owner UAT **PASS**；接受 UI／Error 兩次 Independent Delta CR **PASS WITH NOTES**；N03 核對＝非實質缺陷；登錄 §1.69～1.71；產品碼＝`ada6891` 未改；documentation-only Commit；Delivery Preflight；Final Acceptance 見 §1.72；正式 DB 未存取；Incident／PENDING 維持。 |
-| 2026-12-04 | **`fr13_final_acceptance_delivery_v1`**：Owner **Final Acceptance＝ACCEPT**；Accepted Candidate **`ada6891`**；方案 A 不改寫歷史；歷史路徑例外已更正並接受；documentation-only FA Commit；Push／PR／CI 見 §1.72；Merge **未**執行；正式 DB 未存取；Incident／PENDING 維持。 |
+| 2026-12-04 | **`fr13_final_acceptance_delivery_v1`**：Owner **Final Acceptance＝ACCEPT**；Accepted Candidate **`ada6891`**；方案 A 不改寫歷史；歷史路徑例外已更正並接受；documentation-only FA Commit；Push／PR／CI 見 §1.72；Merge 見 §1.73；正式 DB 未存取；Incident／PENDING 維持。 |
+| 2026-12-05 | **`fr13_merge_final_closeout_v1`**：Owner 授權 Merge；Gate 通過；PR #27 **MERGED**（merge commit **`ea16138`**；非 Squash／Rebase）；master CI **PASS** run `47461858650`；FR-13 **CLOSED WITH NOTES**；Evidence／UAT 保留；documentation-only Closeout；正式 DB 未存取；Incident／PENDING 維持；見 §1.73。 |

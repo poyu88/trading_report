@@ -682,7 +682,7 @@ class DetailRow:
 
 ### 9.2 個股全歷史交易報表（FR-13；Stage 1～5 契約）
 
-> **狀態（2026-12-04）**：Stage 1／2／3／4／5 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`／`6f12fb9`。Stage 6＝**CLOSED WITH NOTES**。**Final Acceptance＝ACCEPT**（Accepted Candidate＠`ada6891`；UI Delta `dc6b66a`；見 TDD_STATUS §1.72）。K 線 Future **DEFERRED**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。Merge **待 Owner 授權**。
+> **狀態（2026-12-05）**：Stage 1／2／3／4／5 Candidate **LOCKED**＠`e27e421`／`d73f932`／`89d193a`／`86c7cb1`／`6f12fb9`。Stage 6＝**CLOSED WITH NOTES**。FR-13＝**CLOSED WITH NOTES**（Final Acceptance **ACCEPT**；Accepted Candidate＠`ada6891`；PR #27 Merge `ea16138`；見 TDD_STATUS §1.72～1.73）。K 線 Future **DEFERRED**。正式 DB Incident **OPEN**；VP-TR-005 **PAUSED**／**PENDING**。Formal DB Migration **NOT AUTHORIZED**。
 
 產品責任分離：匯入與 `match fifo` 寫入版本化配對；FR-13 Stage 1 **只做唯讀關聯查詢**；Stage 3 **只做唯讀財務投影**（重用 FR-12 驗證／投影／`report_finance`）。查詢與報表路徑**禁止**呼叫 `run_fifo`／`match_fifo_for_account`；**禁止**任何交易 DB 寫入。
 
@@ -712,7 +712,7 @@ class DetailRow:
 
 #### 9.2.3 後續 Stage（摘要）
 
-Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`）→ Stage 5 CLI（§9.2.7；Candidate LOCKED＠`6f12fb9`）→ Stage 6（CLOSED WITH NOTES；最終 Candidate＠`ada6891`；UI Delta `dc6b66a`）→ **Final Acceptance ACCEPT**（§1.72；Merge 待 Owner 授權）。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
+Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6；Candidate LOCKED＠`86c7cb1`）→ Stage 5 CLI（§9.2.7；Candidate LOCKED＠`6f12fb9`）→ Stage 6（CLOSED WITH NOTES；最終 Candidate＠`ada6891`；UI Delta `dc6b66a`）→ **Final Acceptance ACCEPT／Merge `ea16138`**（§1.72～1.73）。Future：K 線關聯、逐日損益、標記與視覺化＝**DEFERRED**。
 
 #### 9.2.4 Stage 2 股票主檔契約（Owner APPROVED；實作授權 2026-12-03）
 
@@ -1109,7 +1109,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 
 ### Milestone C8 — Individual Stock CLI（FR-13 Stage 5；Candidate LOCKED＠`6f12fb9`）
 
-見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6 Owner UAT **PASS**；FR-13 Final Acceptance **ACCEPT**（§1.72）；Merge **待 Owner 授權**。
+見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6 Owner UAT **PASS**；FR-13 Final Acceptance **ACCEPT**；Merge **`ea16138`**（§1.73）。
 
 ### Milestone D（P1）— Stats / UI
 

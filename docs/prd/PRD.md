@@ -224,7 +224,7 @@
 
 **Stage 6（Owner UAT PASS；CLOSED WITH NOTES；最終產品 Candidate LOCKED＠`ada6891`）**：整合交付呈現層。UAT UI Delta **`dc6b66a`**；Error Presentation Delta **`ada6891`**。兩次 Independent Delta CR＝**PASS WITH NOTES**。**僅呈現**；不改財務／FIFO／Excel 布局契約。
 
-**FR-13 Final Acceptance（2026-12-04）**：**ACCEPT**（Accepted Candidate＠`ada6891`）。Owner UAT **PASS**；既有非阻擋 Notes 接受；方案 A 保留完整 Git 歷史。Push／PR／Merge＝見 TDD_STATUS §1.72（Merge 待 Owner 授權）。正式 DB Incident **OPEN**。
+**FR-13（2026-12-05）**：**CLOSED WITH NOTES**。Final Acceptance **ACCEPT**（Accepted Candidate＠`ada6891`）。Owner UAT **PASS**；PR [#27](https://github.com/poyu88/trading_report/pull/27) **MERGED**（Merge `ea16138`）。既有非阻擋 Notes 接受；方案 A 保留完整 Git 歷史。詳見 TDD_STATUS §1.72～1.73。正式 DB Incident **OPEN**；K 線 Future **DEFERRED**。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
