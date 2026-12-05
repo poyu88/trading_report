@@ -1374,8 +1374,8 @@
 | Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
 | Temporary Artifact Cleanup | 僅 pytest `tmp_path` → **N/A**（`CLEANUP_N_A_NO_PERSISTENT_TEMP`） |
 | 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66`／`763f8c6` 產品碼 |
-| Freeze 文件 Commit | （本節 Commit 後填入） |
-| Freeze tip／HEAD | （本節 Commit 後填入；產品 Candidate＝`763f8c6`；**未** Push） |
+| Freeze 文件 Commit | **`33cb422`** — `doc：登錄 FR-14 Stage 2 CR-B03 Candidate Freeze`（僅 docs；產品碼仍＝`763f8c6`） |
+| Freeze tip／HEAD | **≥ `33cb422`**（其後允許純文件 tip；產品 Candidate＝`763f8c6`；Failed＝`403f787`／`decfa66`；**未** Push） |
 
 ---
 
