@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Failed Candidates＝**`403f787`**／**`decfa66` LOCKED**（各自 FAIL Evidence 保留；§1.76／§1.78）。CR-B03 Remediation Candidate＝**`763f8c6` LOCKED**（TDD_STATUS §1.80）。CR-B01／B02／N01＝**CLOSED**。Stage 3／正式 Migration／重跑 Independent CR **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；TDD_STATUS §1.83）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。CR-B01／B02／B03／N01／N02＝**CLOSED**。私人 Sample（2021）＝**PASS**（`FR-14-PRIVATE-SAMPLE`）。Stage 3／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**（另案）。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -861,12 +861,12 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | Stage | 狀態 |
 |---|---|
 | 1 Product Contract | **LOCKED**（本節） |
-| 2 Ingest | Failed **`403f787`**／**`decfa66` LOCKED**；CR-B03 Remediation **`763f8c6` LOCKED**（§1.80） |
+| 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
 | 3 FIFO adapter | **NOT AUTHORIZED** |
 | 4 Finance projection | 待另案；含失真門檻確認 |
 | 5+ 報表／CLI 模式 | 待另案 |
 
-#### 9.3.6 Stage 2 Ingest 契約（開發中）
+#### 9.3.6 Stage 2 Ingest 契約（CLOSED WITH NOTES）
 
 | 項目 | 契約 |
 |---|---|
@@ -1218,9 +1218,9 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 
 見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6 Owner UAT **PASS**；FR-13 Final Acceptance **ACCEPT**；Merge **`ea16138`**（§1.73）。
 
-### Milestone C9 — Complex Brokerage（FR-14 Stage 1 LOCKED；CR-B03 Candidate LOCKED＠`763f8c6`）
+### Milestone C9 — Complex Brokerage（FR-14 Stage 1 LOCKED；Stage 2 CLOSED WITH NOTES＠`763f8c6`）
 
-見 §9.3／TDD_STATUS §1.74～1.80。Stage 1＝Product Contract **LOCKED**。Failed Candidates＝**`403f787`**／**`decfa66` LOCKED**（FAIL Evidence 保留）。CR-B03 Remediation Candidate＝**`763f8c6` LOCKED**（Migration URL 不被 env 覆寫）。Stage 3+／重跑 Independent CR **NOT AUTHORIZED** until Owner 另案授權。
+見 §9.3／TDD_STATUS §1.74～1.83。Stage 1＝Product Contract **LOCKED**。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**；CR-B01／B02／B03／N01／N02 **CLOSED**；私人 Sample 2021 **PASS**）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。Stage 3+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED** until Owner 另案授權。
 
 ### Milestone D（P1）— Stats / UI
 
