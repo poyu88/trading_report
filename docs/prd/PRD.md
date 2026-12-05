@@ -235,11 +235,11 @@
 - Stage ID＝`fr14_stage1_product_contract`；契約見 SPEC §9.3。
 - 正式台股 DB Incident **維持 OPEN**；Formal Migration **NOT AUTHORIZED**。
 
-**Stage 2（Ingest；Owner 已授權開發；IN DEVELOPMENT／未 Candidate Freeze）**
+**Stage 2（Ingest；Candidate LOCKED＠`403f787`）**
 
-- Stage ID＝`fr14_stage2_ingest`；見 SPEC §9.3.6／TDD_STATUS §1.75。
+- Stage ID＝`fr14_stage2_ingest`；見 SPEC §9.3.6／TDD_STATUS §1.76。
 - 獨立產品 schema／`alembic_cb`、永豐複委託 profile、preview／apply 匯入 API；合成測試通過；私人樣本 **PENDING**。
-- **不**含 FIFO adapter／尾差／Excel／完整 CLI；**未**正式 Migration。
+- **不**含 FIFO adapter／尾差／Excel／完整 CLI；**未**正式 Migration；**尚未** Independent CR／Stage 3。
 
 **後續 Stage（另案授權）**
 

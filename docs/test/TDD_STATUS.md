@@ -1251,12 +1251,13 @@
 | Stage | ID | 狀態 |
 |---|---|---|
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
-| 2 | `fr14_stage2_ingest` | **IN DEVELOPMENT**（§1.75） |
+| 2 | `fr14_stage2_ingest` | **Candidate LOCKED**（§1.76；產品 Candidate＝`403f787`） |
 | 3 | `fr14_stage3_fifo_adapter` | NOT AUTHORIZED |
 | 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
 
-### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；未 Candidate Freeze）
+### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
+
 
 | 項目 | 結果 |
 |---|---|
@@ -1275,8 +1276,32 @@
 | Temporary Artifact | 測試僅 `tmp_path`；本輪**無**需清理之自建持久暫存 → **N/A** |
 | 產品開發 Commit | **`403f787`** — `add：完成 FR-14 Stage 2 複委託匯入與獨立 schema`（**非** Candidate Freeze） |
 | 狀態文件 Commit | **`d7230c0`** — `doc：登錄 FR-14 Stage 2 開發狀態與私人樣本 PENDING` |
-| 分支 tip | `feature/fr14-stage2-ingest`＠**≥ `d7230c0`** |
-| 禁止 | Candidate Commit／Freeze、Independent CR、Stage 3、正式 Migration、Push／PR／Merge |
+| 分支 tip | `feature/fr14-stage2-ingest`＠**≥ `d7230c0`**（其後見 §1.76） |
+| 禁止（當下） | Candidate Freeze／Independent CR／Stage 3／正式 Migration／Push／PR／Merge（嗣後 Owner 已授權 Freeze＝§1.76） |
+
+### 1.76 FR-14 Stage 2 — Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 2 Development **PASS WITH NOTES**；**僅**授權 Candidate Freeze＋必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；Contract Lock `e34b695`；開發前 `e38a186`；分支 `feature/fr14-stage2-ingest` |
+| Product Candidate | **`403f787`** — `add：完成 FR-14 Stage 2 複委託匯入與獨立 schema`（18 檔；產品碼＋測試＋alembic_cb＋profile） |
+| `403f787`→Freeze 前 tip | 僅文件：`d7230c0`／`82c15d7`；**產品碼與 `403f787` 一致** → **不**另建重複產品 Commit |
+| Candidate Freeze | **LOCKED** @ **`403f787`**（至 Tip **僅允許純文件** Freeze／Closeout；不含業務碼變更） |
+| 授權偏差登錄（保留歷史；不回退／不改寫） | Development 輪（§1.75）任務文明示禁止 Candidate Freeze／Push／PR／Merge，**未**明示「請 Commit」；Agent 仍建立 `403f787`／`d7230c0`／`82c15d7`。**偏差＝未經該輪明確 Commit 授權即落庫**。本 Freeze **接受並保留**該歷史；以 `403f787` 為 Candidate；**不** amend／reset／刪除 |
+| Schema／Migration | 獨立 `CbBase`≠台股 `Base`；`alembic_cb` `c1b2d3e4f5a6`；測試實測建表含八費／交割／`source_order`；僅 disposable／UAT |
+| 匯入契約核對 | 19 欄 profile；八費 TEXT 保存；`Decimal` 正規化；淨收付恒等式錯誤入 `raw_rows`；同雜湊冪等；`session` 由呼叫端 commit（單批 flush） |
+| 隔離 | `assert_cb_isolated_db_path`：拒 `DEFAULT_DB_PATH`、非 uat `trading.db`、`DEFAULT_CB_DB_PATH`、非 uat `complex_brokerage.db`；metadata 不混表；TW probe 不受 CB 匯入影響。**不僅檔名**：路徑相等＋名稱＋`uat` 子字串閘門；`upgrade_cb_db`／`create_cb_engine` 強制呼叫 |
+| Targeted（Freeze 重跑） | `pytest tests/test_fr14_stage2_cb_ingest.py -q -ra` → **8 passed, 1 skipped**（`PRIVATE_FIXTURE_UNAVAILABLE`）；Exit **0** |
+| Ruff（Freeze 重跑） | 目標路徑 Exit **0** |
+| REGRESSION（Freeze 重跑） | `pytest -q` → **520 passed, 2 skipped**；Exit **0**（約 150s） |
+| 私人樣本 | **PENDING**（`FR-14-PRIVATE-SAMPLE`）；未擴大授權 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式台股或正式複委託 DB |
+| Temporary Artifact | Freeze 重跑僅 pytest `tmp_path`；清理 **N/A** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）授權偏差見上；（2）私人樣本 PENDING；（3）`apply_cb_import` 本身不重驗 bind 路徑（依賴 `init_cb_db`／engine 閘門）；（4）直接 `alembic -c alembic_cb.ini` 若手動覆寫 URL 可能繞過包裝函式閘門（ini 預設為 uat placeholder）；（5）無完整 CLI；（6）Development CR≠Independent CR |
+| 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 Candidate 產品碼 |
+| Freeze 文件 Commit | （本 Commit；訊息 `doc：登錄 FR-14 Stage 2 Candidate Freeze`） |
 
 ---
 
