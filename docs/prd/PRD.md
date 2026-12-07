@@ -256,13 +256,19 @@
 - Failed Candidate **`692e876` LOCKED**（Independent CR FAIL 史保留）。
 - **不**含正式 Excel Writer／完整 CLI／正式 Migration；Stage 5+ 另案（須實作 REVIEW／BLOCKING 匯出安全閘）。
 
+**Stage 5（Excel Report；Candidate LOCKED＠`3298041`；TDD_STATUS §1.95）**
+
+- Stage ID＝`fr14_stage5_excel_report`；見 SPEC §9.3.9。
+- 年度＋個股全歷史 Excel；重用 Stage 4 投影；CB 八費欄；REVIEW／BLOCKING 匯出安全閘（禁止 Allow Partial 繞過）；PASS WITH WARNING 不標 DRAFT。
+- Owner Excel Preview **ACCEPTED**；Excel 實際讀回對帳 **PASS**（12／12）；**不**含完整 CLI／正式 Migration／Independent CR。
+
 **後續 Stage（另案授權）**
 
 | Stage | ID（草案） | 內容 |
 |---|---|---|
-| 5+ | annual／stock 模式 | 對齊 FR-12／FR-13 模式之獨立產品報表／CLI；REVIEW／BLOCKING **不得** Allow Partial 繞過 |
+| 6+ | CLI／正式 Migration | 完整 CLI／選單等 |
 
-細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～1.93。
+細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～1.95。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
