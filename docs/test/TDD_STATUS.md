@@ -1518,7 +1518,8 @@
 | Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
 | Temporary Artifact Cleanup | **保留**：`data/uat/complex_brokerage/fr14_s4_finance_private_2021.db`；`output/uat_complex_brokerage/fr14_s4_finance_private_20261207/`（含 `00_summary.json`／`03_freeze_cash_reconcile.json`／freeze regression log）。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／既有 S2／S3 UAT 證據 |
 | 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `692e876`／`55a15bc`／`763f8c6` 產品碼 |
-| Freeze 文件 Commit | 本 tip（僅 docs；產品碼仍＝`692e876`；Commit 後回報實際 SHA） |
+| Freeze 文件 Commit | **`b96c3f3`** — `doc：登錄 FR-14 Stage 4 Finance Projection Candidate Freeze`（僅 docs；產品碼仍＝`692e876`） |
+| Freeze tip／HEAD | **`b96c3f3`**（產品 Candidate＝`692e876`；Stage 2／3 Accepted 未改寫；**未** Push） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
