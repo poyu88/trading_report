@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-07）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**；§1.83）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。CR-B01／B02／B03／N01／N02＝**CLOSED**。私人 Sample（2021）匯入＝**PASS**；Stage 3 FIFO 配對＝**PASS**（Owner Preview **ACCEPTED**）。Stage 3 FIFO Adapter＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；Independent CR **PASS WITH NOTES**；TDD_STATUS §1.86）。Stage 4+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-07）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**IN DEVELOPMENT**（TDD_STATUS §1.87；**未** Commit／Freeze）。最後片段尾差政策＝**Owner 已確認**（§9.3.3）。Stage 5+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -829,11 +829,17 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 |---|---|---|
 | PASS | H1／H2 與來源驗證通過；`abs(E) ≤ 0.05` | 可正常匯出 |
 | PASS WITH WARNING | `0.05 < abs(E) ≤ L(N)` 且可由實際 `e_i` 解釋 | 可匯出＋CLI／audit 短警示；**不**標 DRAFT |
-| **REVIEW REQUIRED** | `L(N) < abs(E) ≤ N×0.005` | 須進一步人工／流程確認。**確認完成前不得正常匯出**；**不得**以 `--allow-partial`／Allow Partial／強制補差繞過 |
-| BLOCKING | 違反 H1／H2、來源異常、無法解釋差異、數量不守恆、不合理負值等 | 阻擋；**不得**以 Allow Partial 繞過真正守恆異常 |
+| **REVIEW REQUIRED** | `L(N) < abs(E) ≤ N×0.005` | 須進一步人工／流程確認。**確認完成前不得正常匯出**；**不得**以 `--allow-partial`／Allow Partial／強制補差／人工強制放行繞過 |
+| BLOCKING | 違反 H1／H2、來源異常、無法解釋差異、數量不守恆、校正後不合理負價金等 | 阻擋；**不得**以 Allow Partial 繞過真正守恆異常 |
 
-最後片段校正後若相對 `rounded_last` **明顯失真**（無法由捨入解釋／不合理負值等）→ REVIEW REQUIRED 或 BLOCKING，不得僅憑總額為 0 無條件放行。  
-**具體「失真」數值／百分比驗收門檻**：於 **Stage 4 財務投影實作前**由 Owner 確認；Stage 1 **不**擅自新增金額或百分比門檻。
+**最後片段尾差政策（Owner 2026-12-07 確認；解除 Stage 1 待決）**：
+
+1. 經來源驗證、數學門檻（H1／H2）及管理門檻（`W`／`L(N)`）確認**合理**之尾差，由**最後片段**承接 `C`，使 `Σ final_i = source_gross`。
+2. 接受因此造成之**局部**成本／收入／損益／利潤率差異；以**整體**財務正確性與完全守恆為準。
+3. **不**另設最後片段校正金額或相對變動百分比限制；最後片段局部差異**本身不構成** REVIEW REQUIRED 或 BLOCKING。
+4. 校正後不得產生不合理負價金；真正來源異常、無法解釋尾差、守恆失敗仍須 BLOCKING。
+5. REVIEW REQUIRED 沿用上表；**不**新增人工強制放行；**禁止** Allow Partial 繞過。
+6. **不**引入尾差遞延、比例分攤或其他補償演算法。
 
 尾差為系統內部衍生資訊，**不**顯示於一般 Excel；不新建尾差表；最多可選一個帶正負號、完整精度之 `rounding_delta`（對應配對／投影／as-of，非不可變原始屬性）。`e_i`／`E`／`N`／`L(N)` 驗證時推導。
 
@@ -851,7 +857,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | CB-FRAG-09～13 | `W`／`L(N)` 階梯（含 N=10／11／12／13／14）、WARNING／REVIEW／理論上限突破 |
 | CB-FRAG-14 | 來源差、`E`、`C` 三值分離斷言 |
 | CB-FRAG-15／16 | 未結清／as-of／跨年；重複投影一致、不累積前次報表尾差 |
-| CB-FRAG-17 | 最後片段明顯失真 → REVIEW／BLOCKING（失真門檻見 §9.3.3 延後確認） |
+| CB-FRAG-17 | 最後片段承接合理 `C` 後：局部損益率差異**不**因相對％誤判；僅不合理負價金／無法解釋／守恆失敗 → BLOCKING（§9.3.3 Owner 裁示） |
 | **CB-FRAG-18** | **分兩類、不得混測**：（A）**正數金額**上 HALF_UP 實際產生之半分尾差（例如 `exact` 使 `e_i = +0.005` 或因進位得 `e_i = −0.005` 的真實乘積案例）；（B）**純門檻函式**對邊界值 `±0.005`、`±0.05`、`L(N)` 的比較／分類測試（不依賴具体成交均價）。兩者皆須 `Decimal`，禁用 float |
 | CB-FEE-01～08 | 八費、成本／收入、集中歸屬、幣別、Two-Pass／`source_order`、純費稅不重跑 FIFO |
 | CB-NET-01／02 | 淨收付恒等式 |
@@ -863,7 +869,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | 1 Product Contract | **LOCKED**（本節） |
 | 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
 | 3 FIFO adapter | **CLOSED WITH NOTES**（Accepted **`55a15bc`**；§9.3.7；TDD_STATUS §1.86） |
-| 4 Finance projection | **NOT AUTHORIZED**；含失真門檻確認 |
+| 4 Finance projection | **IN DEVELOPMENT**（§9.3.8；TDD_STATUS §1.87；最後片段政策已確認） |
 | 5+ 報表／CLI 模式 | 待另案 |
 
 #### 9.3.6 Stage 2 Ingest 契約（CLOSED WITH NOTES）
@@ -893,6 +899,19 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | 隔離 | 帳戶／商品代號／幣別分組；重用 Stage 2 `db_guard`（Session bind／產品識別） |
 | Opening Lots | 本 Stage **不**新增 CB `opening_lots` 表；`run_fifo` 以空 lots 呼叫（仍支援引擎能力）。核准期初 lot 產品化＝**後續 Stage／另案**（非本輪必要） |
 | 非範圍 | 八費財務投影、價金拆分、HALF_UP 尾差、Excel、完整 CLI、CB opening lots 產品表、台股契約變更、正式 Migration |
+
+#### 9.3.8 Stage 4 Finance Projection 契約（開發中）
+
+| 項目 | 契約 |
+|---|---|
+| 財務公式 | `buy_cost = gross + fee_total`；`sell_income = gross − fee_total`；`pnl = income − cost`（幣別內；無 FX） |
+| 八費 | 獨立 TEXT；完整納入計算；**第一片段**集中歸屬完整 `fee_total`；不比例分攤；不參與價金尾差 |
+| 價金拆分 | 單片段＝來源 `gross`；多片段 `ROUND_HALF_UP(qty×price, 0.01)`＋H1／H2／`W`／`L(N)`／四態；`C` 由最後片段承接（§9.3.2～9.3.3） |
+| 三者分離 | 來源差、`E`、`C`（可選 `rounding_delta`）不得混用 |
+| 投影 | 已結清／未結清／未配對殘量；as-of／跨年；重複投影一致；**唯讀**（不寫 DB、不重跑 FIFO） |
+| 純費稅 | 讀當前八費；**不**要求重跑 FIFO |
+| 重用 | Stage 3 Allocation／Validity；`Decimal` only |
+| 非範圍 | 正式 Excel Writer、完整 CLI、Stage 5、台股財務契約變更、正式 Migration |
 
 ## 10. CLI 介面約定
 
