@@ -793,7 +793,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 | 單片段價金 | 直接採用來源 `gross`；不走系統拆分捨入 |
 | 純費稅變更 | 投影讀當前八費；**不**因純費稅變更要求重跑 FIFO；**不**影響台股 fingerprint |
 | `source_order` | 同日穩定排序鍵；**不代表**實際成交時間 |
-| Sample 捨入觀察 | 永豐樣本 36 筆：`ROUND_HALF_UP(量×均價, 0.01)`＝來源價金 **36／36**；TRUNC **32／36**。樣本**無**恰好 0.005 案例 → **無法**證實券商半分子規則；產品多片段政策見 §9.3.2（與「券商已證實 0.005」分離） |
+| Sample 捨入觀察 | 永豐樣本 36 筆：`ROUND_HALF_UP(量×均價, 0.01)`＝來源價金 **36／36**；TRUNC **32／36**。樣本**無**恰好 0.005 案例 → **無法**證實券商半分子規則；此為 **Sample 觀察**，**不得**逕升為所有來源之強制等式；產品多片段政策見 §9.3.2；來源驗證見 §9.3.3 |
 
 #### 9.3.2 多片段捨入與尾差（LOCKED）
 
@@ -829,16 +829,30 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 |---|---|---|
 | PASS | H1／H2 與來源驗證通過；`abs(E) ≤ 0.05` | 可正常匯出 |
 | PASS WITH WARNING | `0.05 < abs(E) ≤ L(N)` 且可由實際 `e_i` 解釋 | 可匯出＋CLI／audit 短警示；**不**標 DRAFT |
-| **REVIEW REQUIRED** | `L(N) < abs(E) ≤ N×0.005` | 須進一步人工／流程確認。**確認完成前不得正常匯出**；**不得**以 `--allow-partial`／Allow Partial／強制補差／人工強制放行繞過 |
-| BLOCKING | 違反 H1／H2、來源異常、無法解釋差異、數量不守恆、校正後不合理負價金等 | 阻擋；**不得**以 Allow Partial 繞過真正守恆異常 |
+| **REVIEW REQUIRED** | `L(N) < abs(E) ≤ N×0.005`；**或**無法確認來源均價精度／捨入方式 | 須進一步人工／流程確認。**確認完成前不得正常匯出**；**不得**以 `--allow-partial`／Allow Partial／強制補差／人工強制放行繞過；**不得**靜默套用最後片段 `C` |
+| BLOCKING | 違反 H1／H2、來源差異超過適用 `L_S`、數量不守恆、校正後不合理負價金等 | 阻擋；**不得** Allow Partial 繞過；**不得**靜默套用 `C` |
+
+**來源驗證政策（Owner 2026-12-07 方案 B；產品政策，不冒稱券商已證實細則）**：
+
+```text
+S   = source_gross − quantity × unit_price
+L_S = quantity × 10^(-p) / 2 + 0.005
+```
+
+1. **S 與 E 分別驗證**（見 §9.3.2 三者分離）；恒等式 `C = S + E` 必須成立。
+2. 若 `source_gross == ROUND_HALF_UP(quantity × unit_price, 0.01)` → 來源金額一致性**通過**（Sample 觀察可走此捷徑；**非**強制所有來源必須如此）。
+3. 若已確認該來源採**最接近值捨入**、均價精度為整數 `p`、價金精度 `0.01`：當存在來源差時，若 `abs(S) ≤ L_S` → 來源驗證通過；若 `abs(S) > L_S` → **BLOCKING**。
+4. 若**無法確認**來源精度 `p` 或捨入方式 → **不**猜測精度、**不**補差 → **REVIEW REQUIRED**。
+5. `p`／捨入確認須來自已鎖定 Profile／來源政策；現行 `sinopac_complex_brokerage_xlsx_v1` **尚未**登錄 `p`（僅有 `gross_tolerance`）；未登錄前不得由均價字串推斷 `p`。
+6. 單片段仍**直接採用**來源 `gross` 作為最終價金；來源驗證失敗時仍標 REVIEW／BLOCKING，**不得**覆寫原始價金。
 
 **最後片段尾差政策（Owner 2026-12-07 確認；解除 Stage 1 待決）**：
 
-1. 經來源驗證、數學門檻（H1／H2）及管理門檻（`W`／`L(N)`）確認**合理**之尾差，由**最後片段**承接 `C`，使 `Σ final_i = source_gross`。
+1. 經來源驗證、數學門檻（H1／H2）及管理門檻（`W`／`L(N)`）確認**合理**之尾差，由**最後片段**承接 `C`，使 `Σ final_i = source_gross`（僅 PASS／PASS WITH WARNING）。
 2. 接受因此造成之**局部**成本／收入／損益／利潤率差異；以**整體**財務正確性與完全守恆為準。
 3. **不**另設最後片段校正金額或相對變動百分比限制；最後片段局部差異**本身不構成** REVIEW REQUIRED 或 BLOCKING。
 4. 校正後不得產生不合理負價金；真正來源異常、無法解釋尾差、守恆失敗仍須 BLOCKING。
-5. REVIEW REQUIRED 沿用上表；**不**新增人工強制放行；**禁止** Allow Partial 繞過。
+5. REVIEW REQUIRED 沿用上表；**不**新增人工強制放行；**禁止** Allow Partial 繞過；REVIEW／BLOCKING **禁止**靜默套用 `C`。
 6. **不**引入尾差遞延、比例分攤或其他補償演算法。
 
 尾差為系統內部衍生資訊，**不**顯示於一般 Excel；不新建尾差表；最多可選一個帶正負號、完整精度之 `rounding_delta`（對應配對／投影／as-of，非不可變原始屬性）。`e_i`／`E`／`N`／`L(N)` 驗證時推導。
@@ -853,7 +867,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 | CB-FRAG-05 | 正負抵銷使 `abs(E)` 小 → PASS（不假設必然抵銷） |
 | CB-FRAG-06 | 同股數近零尾差 |
 | CB-FRAG-07 | 不同股數、同方向近極值；逐片段可解釋 |
-| **CB-FRAG-08** | **低片段數 N** 卻出現**無法由 HALF_UP 解釋**的偏大 `|E|`／`|C|`，或違反 H1（某 `abs(e_i)>0.005`）→ **BLOCKING**（或明確 REVIEW）；**禁止**靜默補差或改寫來源 `gross` |
+| **CB-FRAG-08** | **低片段數 N** 卻出現**無法由 HALF_UP／來源政策解釋**的偏大 `|E|`／`|C|`／`|S|`（`abs(S)>L_S`→BLOCKING；精度未確認→REVIEW），或違反 H1 → **BLOCKING**／**REVIEW**；**禁止**靜默補差或改寫來源 `gross` |
 | CB-FRAG-09～13 | `W`／`L(N)` 階梯（含 N=10／11／12／13／14）、WARNING／REVIEW／理論上限突破 |
 | CB-FRAG-14 | 來源差、`E`、`C` 三值分離斷言 |
 | CB-FRAG-15／16 | 未結清／as-of／跨年；重複投影一致、不累積前次報表尾差 |
@@ -906,8 +920,9 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 |---|---|
 | 財務公式 | `buy_cost = gross + fee_total`；`sell_income = gross − fee_total`；`pnl = income − cost`（幣別內；無 FX） |
 | 八費 | 獨立 TEXT；完整納入計算；**第一片段**集中歸屬完整 `fee_total`；不比例分攤；不參與價金尾差 |
-| 價金拆分 | 單片段＝來源 `gross`；多片段 `ROUND_HALF_UP(qty×price, 0.01)`＋H1／H2／`W`／`L(N)`／四態；`C` 由最後片段承接（§9.3.2～9.3.3） |
-| 三者分離 | 來源差、`E`、`C`（可選 `rounding_delta`）不得混用 |
+| 價金拆分 | 單片段＝來源 `gross`；多片段 `ROUND_HALF_UP(qty×price, 0.01)`＋H1／H2／`W`／`L(N)`／四態；`C` 僅於 PASS／WARNING 由最後片段承接（§9.3.2～9.3.3） |
+| 來源驗證 | 方案 B：`L_S`；HALF_UP 一致可通過；未確認 `p`→REVIEW；**不**將 Sample 觀察升強制等式 |
+| 三者分離 | 來源差、`E`、`C`（可選 `rounding_delta`）不得混用；`C＝S＋E` |
 | 投影 | 已結清／未結清／未配對殘量；as-of／跨年；重複投影一致；**唯讀**（不寫 DB、不重跑 FIFO） |
 | 純費稅 | 讀當前八費；**不**要求重跑 FIFO |
 | 重用 | Stage 3 Allocation／Validity；`Decimal` only |

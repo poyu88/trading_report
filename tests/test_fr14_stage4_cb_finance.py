@@ -28,6 +28,8 @@ from backend.complex_brokerage.finance.rounding import (
     classify_cb_rounding_verdict,
     management_limit_l,
     q2_half_up,
+    source_difference_limit_l_s,
+    validate_cb_source_gross,
 )
 from backend.complex_brokerage.services.import_service import apply_cb_import
 from backend.complex_brokerage.services.match_service import match_cb_fifo_for_account
@@ -71,28 +73,31 @@ def test_cb_frag_01_single_fragment_uses_source_gross() -> None:
 
 
 def test_cb_frag_02_03_multi_positive_negative_last_absorbs_c() -> None:
-    # 選使 HALF_UP 產生非零 e_i 的價格
+    # 選使 HALF_UP 產生非零 e_i 的價格；來源＝整筆 HALF_UP（可解釋）
     price = Decimal("1.005")
     qtys = [1, 1, 1]
-    source = q2_half_up(Decimal(3) * price)  # 可能與 sum(rounded) 不同
-    # 明確指定 source 使 C 非零
-    rounded_sum = sum((q2_half_up(Decimal(q) * price) for q in qtys), Decimal(0))
-    source = rounded_sum + Decimal("0.01")
+    whole = Decimal(sum(qtys)) * price
+    source = q2_half_up(whole)
     r = allocate_cb_fragment_gross(price, source, qtys)
     assert r.conservation_ok is True
     assert sum(r.final_gross, Decimal(0)) == source
     assert r.applied_last_fragment_correction is True
     assert r.final_gross[-1] == r.rounded[-1] + r.correction_c
-    assert r.source_diff != r.e_sum or r.correction_c != r.e_sum  # 三者可分離欄位
+    assert r.correction_c == r.source_diff + r.e_sum
+    # 三者為獨立欄位（數值可偶然相等，但必須分開暴露）
+    assert hasattr(r, "source_diff") and hasattr(r, "e_sum") and hasattr(r, "correction_c")
 
 
 def test_cb_frag_04_abs_ei_half_cent_ok() -> None:
     # exact 以 .xx5 產生 |e_i|=0.005
     price = Decimal("0.105")
     # 1 * 0.105 = 0.105 → HALF_UP 0.11；e = -0.005
-    r = allocate_cb_fragment_gross(price, Decimal("0.11"), [1, 1])
+    whole = Decimal(2) * price
+    source = q2_half_up(whole)  # 0.21
+    r = allocate_cb_fragment_gross(price, source, [1, 1])
     assert all(abs(e) <= Decimal("0.005") for e in r.e_i)
     assert r.verdict.code in ("PASS", "PASS_WITH_WARNING", "REVIEW_REQUIRED")
+    assert r.verdict.code != "BLOCKING"
 
 
 def test_cb_frag_18b_threshold_classifier_only() -> None:
@@ -129,16 +134,170 @@ def test_cb_frag_08_h1_violation_blocking_no_silent_fix() -> None:
     assert v.code == "BLOCKING"
 
 
+def test_cr_b01_unexplained_source_gross_blocking_no_silent_c() -> None:
+    """CR-B01：已確認精度下，明顯不合理來源差 → BLOCKING，不得靜默補 C。
+
+    Independent CR FAIL＠`692e876`：unit_price=10, qtys=[1,1], source_gross=1000
+    """
+    r = allocate_cb_fragment_gross(
+        Decimal(10),
+        Decimal(1000),
+        [1, 1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    assert r.e_sum == Decimal(0)
+    assert r.source_diff == Decimal(980)
+    assert r.correction_c == r.source_diff + r.e_sum
+    assert r.verdict.code == "BLOCKING"
+    assert r.applied_last_fragment_correction is False
+    assert r.rounding_delta == Decimal(0)
+    assert r.final_gross == r.rounded
+    assert r.conservation_ok is False
+
+
+def test_cb_frag_14_s_e_c_identity_and_normal_half_up_source() -> None:
+    """整筆 HALF_UP 一致：來源通過；S／E／C 分離且 C＝S＋E。"""
+    price = Decimal("1.005")
+    qtys = [1, 1, 1]
+    whole = Decimal(sum(qtys)) * price
+    source = q2_half_up(whole)
+    r = allocate_cb_fragment_gross(price, source, qtys)  # 無需 p
+    assert r.correction_c == r.source_diff + r.e_sum
+    assert r.verdict.code == "PASS"
+    assert r.applied_last_fragment_correction is True
+    assert sum(r.final_gross, Decimal(0)) == source
+    assert r.conservation_ok is True
+
+
+def test_source_policy_normal_precision_diff_within_l_s() -> None:
+    """已確認 nearest＋p：正常來源精度差 |S|≤L_S 不得誤判 BLOCKING。"""
+    price = Decimal("10.00")
+    qty = 100
+    # L_S = 100 * 10^(-2)/2 + 0.005 = 0.505
+    l_s = source_difference_limit_l_s(quantity=qty, unit_price_precision=2)
+    assert l_s == Decimal("0.505")
+    whole = Decimal(qty) * price
+    source = whole + Decimal("0.40")  # 非 HALF_UP 一致，但在 L_S 內
+    assert source != q2_half_up(whole)
+    r = allocate_cb_fragment_gross(
+        price,
+        source,
+        [60, 40],
+        unit_price_precision=2,
+        unit_price_rounding="nearest",
+    )
+    assert abs(r.source_diff) <= l_s
+    assert r.verdict.code in ("PASS", "PASS_WITH_WARNING")
+    assert r.applied_last_fragment_correction is True
+    assert sum(r.final_gross, Decimal(0)) == source
+
+
+def test_source_policy_boundary_and_over_l_s() -> None:
+    """正負邊界：|S|＝L_S 通過；超過 → BLOCKING。"""
+    price = Decimal(10)
+    qty = 2
+    l_s = source_difference_limit_l_s(quantity=qty, unit_price_precision=0)
+    # L_S = 2*1/2 + 0.005 = 1.005
+    assert l_s == Decimal("1.005")
+    whole = Decimal(qty) * price
+    at = allocate_cb_fragment_gross(
+        price,
+        whole + l_s,
+        [1, 1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    assert at.verdict.code in ("PASS", "PASS_WITH_WARNING")
+    assert at.applied_last_fragment_correction is True
+    over = allocate_cb_fragment_gross(
+        price,
+        whole + l_s + Decimal("0.001"),
+        [1, 1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    assert over.verdict.code == "BLOCKING"
+    assert over.applied_last_fragment_correction is False
+    neg = allocate_cb_fragment_gross(
+        price,
+        whole - l_s - Decimal("0.001"),
+        [1, 1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    assert neg.verdict.code == "BLOCKING"
+
+
+def test_source_policy_unknown_precision_review_no_silent_c() -> None:
+    """未確認精度 → REVIEW REQUIRED；不得靜默補 C。"""
+    r = allocate_cb_fragment_gross(Decimal(10), Decimal(1000), [1, 1])
+    assert r.verdict.code == "REVIEW_REQUIRED"
+    assert r.applied_last_fragment_correction is False
+    assert r.final_gross == r.rounded
+    assert r.conservation_ok is False
+    v = validate_cb_source_gross(
+        source_gross=Decimal(1000),
+        quantity=2,
+        unit_price=Decimal(10),
+    )
+    assert v.status == "REVIEW_REQUIRED"
+
+
+def test_cr_b01_positive_negative_source_anomaly_and_low_n_large_c() -> None:
+    """正／負來源異常（已確認 p）與低 N 大額 C 皆 BLOCKING、不套用 C。"""
+    pos = allocate_cb_fragment_gross(
+        Decimal(10),
+        Decimal(1000),
+        [1, 1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    neg = allocate_cb_fragment_gross(
+        Decimal(10),
+        Decimal(1),
+        [1, 1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    for r in (pos, neg):
+        assert r.correction_c == r.source_diff + r.e_sum
+        assert r.verdict.code == "BLOCKING"
+        assert r.applied_last_fragment_correction is False
+        assert r.final_gross == r.rounded
+
+
+def test_cb_frag_01_single_fragment_source_anomaly_still_blocks() -> None:
+    """單片段仍採來源價金；已確認 p 且超 L_S → BLOCKING。"""
+    r = allocate_cb_fragment_gross(
+        Decimal(10),
+        Decimal(1000),
+        [1],
+        unit_price_precision=0,
+        unit_price_rounding="nearest",
+    )
+    assert r.final_gross == [Decimal(1000)]
+    assert r.verdict.code == "BLOCKING"
+    assert r.source_diff == Decimal(990)
+    assert r.conservation_ok is False
+
+
+def test_cb_frag_01_single_fragment_unknown_precision_review() -> None:
+    """單片段仍採來源價金；精度未確認 → REVIEW，不覆寫價金。"""
+    r = allocate_cb_fragment_gross(Decimal(10), Decimal(1000), [1])
+    assert r.final_gross == [Decimal(1000)]
+    assert r.verdict.code == "REVIEW_REQUIRED"
+
+
 def test_cb_frag_17_last_fragment_local_pnl_rate_not_auto_block() -> None:
     """合理 C 承接後局部損益率差異不因相對％升級為 REVIEW／BLOCKING。"""
     price = Decimal(100)
     qtys = [1, 1]
-    rounded_sum = sum((q2_half_up(Decimal(q) * price) for q in qtys), Decimal(0))
-    # 大額 C 但仍在 H1／H2 與 L(N) 內？大 C 可能使 negative——改用小 C
-    source = rounded_sum + Decimal("0.01")
+    whole = Decimal(sum(qtys)) * price
+    source = q2_half_up(whole)
     r = allocate_cb_fragment_gross(price, source, qtys)
     assert r.verdict.code in ("PASS", "PASS_WITH_WARNING", "REVIEW_REQUIRED")
-    assert r.verdict.code != "BLOCKING" or r.final_gross[-1] < 0
+    assert r.verdict.code != "BLOCKING"
 
 
 def test_cb_frag_09_13_warning_and_review_bands() -> None:
@@ -321,6 +480,40 @@ def test_multi_currency_isolation_finance(cb_db: Path, tmp_path: Path) -> None:
         assert "USD" in usd.realized_pnl_by_currency
         assert "HKD" not in usd.realized_pnl_by_currency
         assert hkd.remaining_cost_by_currency.get("HKD", 0) > 0
+
+
+def test_projection_review_or_blocking_not_silently_cleared(
+    cb_db: Path, tmp_path: Path
+) -> None:
+    """精度未登錄於 Profile 時，異常來源 → REVIEW；禁止 Allow Partial 靜默放行。"""
+    engine = create_cb_engine(cb_db)
+    Session = make_cb_session_factory(engine)
+    with Session() as session:
+        _seed(
+            session,
+            tmp_path,
+            [
+                make_row(
+                    trade_date="20210301",
+                    market="Z.US",
+                    side="B",
+                    qty="2",
+                    avg="10",
+                    currency="USD",
+                ),
+            ],
+        )
+        trade = session.scalars(select(CbTradeRow)).one()
+        acct = trade.account_id
+        match_cb_fifo_for_account(session, acct)
+        # 人為破壞來源價金；Profile 無已確認 p → REVIEW（非猜測 BLOCKING）
+        trade.gross_amount_txt = "1000"
+        session.commit()
+        proj = project_cb_finance_for_account(session, acct)
+        assert proj.overall_verdict == "REVIEW_REQUIRED"
+        assert any(a.verdict.code == "REVIEW_REQUIRED" for a in proj.trade_audits)
+        assert any("Allow Partial" in n for n in proj.notes)
+        assert any(not a.conservation_ok for a in proj.trade_audits)
 
 
 def test_projection_rejects_tw_session(tmp_path: Path) -> None:
