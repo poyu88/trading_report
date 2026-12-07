@@ -1253,7 +1253,7 @@
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
 | 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
 | 3 | `fr14_stage3_fifo_adapter` | **CLOSED WITH NOTES**（Accepted Candidate **`55a15bc`**；§1.86） |
-| 4 | `fr14_stage4_finance_projection` | **Candidate LOCKED＠`692e876`**（§1.88） |
+| 4 | `fr14_stage4_finance_projection` | **Candidate LOCKED＠`bb79782`**（CR-B01 方案 B；§1.91；Failed `692e876` 史保留） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
 
 ### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
@@ -1520,6 +1520,45 @@
 | 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `692e876`／`55a15bc`／`763f8c6` 產品碼 |
 | Freeze 文件 Commit | **`b96c3f3`** — `doc：登錄 FR-14 Stage 4 Finance Projection Candidate Freeze`（僅 docs；產品碼仍＝`692e876`） |
 | Freeze tip／HEAD | **`b96c3f3`**（產品 Candidate＝`692e876`；Stage 2／3 Accepted 未改寫；**未** Push） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.89 FR-14 Stage 4 — CR-B01 Remediation（歷史；等式門檻越權 → Freeze 前 STOP）
+
+| 項目 | 結果 |
+|---|---|
+| 摘要 | 初版以 Sample HALF_UP 等式作強制 `source_anomaly`；Freeze 前契約查核判定**越權** → **STOP**（未 Commit／Freeze） |
+| Failed Candidate | **`692e876` LOCKED**；FAIL Evidence **保留** |
+| 後續 | 方案 B 見 **§1.90** |
+
+### 1.90 FR-14 Stage 4 — CR-B01 Source Validation Amendment（方案 B；歷史；見 §1.91 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development） | 接受 Freeze 前 STOP；採方案 B；該輪**不**授權 Commit／Freeze |
+| 基準 HEAD | **`4a257bd`**；Failed **`692e876` LOCKED** |
+| Development 驗證 | Targeted **55 passed**；Ruff Exit **0**；REGRESSION **567 passed／1 skipped** |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.91**（`bb79782`） |
+
+### 1.91 FR-14 Stage 4 — CR-B01 Remediation Candidate Freeze（方案 B）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受方案 B Amendment **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `4a257bd`；Failed Candidate **`692e876` LOCKED**（FAIL Evidence **保留**）；Stage 2／3 **`763f8c6`**／**`55a15bc` LOCKED**（未改寫） |
+| Product Candidate | **`bb79782`** — `fix：修正複委託來源驗證並依方案 B 阻擋不合理尾差`（`rounding.py`／Stage4 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`bb79782`** |
+| 契約查核 | §9.3.3 方案 B：`L_S`；未知精度＋有差異→**REVIEW**（不套用 C／不得正常匯出／不得 Allow Partial）；已知 p 且 `|S|>L_S`→**BLOCKING**；單片段來源價金；H1／H2／W／L(N)；`C＝S＋E`；僅 PASS／WARNING 最後片段校正；**未**新增 Profile／DB `p` 欄；**未**猜測券商精度 |
+| 私人 Sample | 36／36 HALF_UP 捷徑；overall **PASS**；HKD −131.97／USD −15976.24 對帳 match；44 片段；見 `05_cr_b01_amendment_check.json` |
+| Freeze 重跑 Targeted | **55 passed**；Exit **0** |
+| Freeze 重跑 Ruff／Lockfile | Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Freeze 重跑 REGRESSION | **567 passed／1 skipped**；Exit **0**（约 119s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）Profile 尚未登錄 `p`（未確認來源→REVIEW；預期）；（2）本 Freeze ≠ Independent CR；（3）Failed `692e876` 史保留；（4）無正式 Excel／CLI；（5）VP-TR-009／CR-06C skip **PENDING**（既有） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| Temporary Artifact Cleanup | **保留**：UAT DB／output（含 `05_cr_b01_amendment_check.json`／freeze regression log）；原 FAIL Evidence。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2／S3 證據 |
+| 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `bb79782`／`692e876`／`55a15bc`／`763f8c6` |
+| Freeze 文件 Commit | 本 tip（僅 docs；產品碼仍＝`bb79782`；Commit 後回報實際 SHA） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
