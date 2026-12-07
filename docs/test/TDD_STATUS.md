@@ -1642,8 +1642,8 @@
 | Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；禁令及驗證狀態不變 |
 | Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s5_excel_preview_20261207/`（12 xlsx／`00_summary.json`／`01_freeze_excel_readback.json`／README）；既有 S2～S4 UAT／IDCR Evidence；UAT DB。**清理**：無多餘 Clone／venv／本輪可丟棄暫存。**未清理**：正式 DB／Downloads／歷史私人備份 |
 | 禁止（Freeze 後） | Independent CR、Stage 6、正式 Migration、Push／PR／Merge、改寫 `3298041`／`bb79782`／`55a15bc`／`763f8c6`／`692e876` |
-| Freeze 文件 Commit | 本 tip（僅 docs；產品碼仍＝`3298041`；Commit 後回報實際 SHA） |
-| Freeze tip／HEAD | 本 tip（產品 Candidate＝`3298041`；Stage 2～4 Accepted 未改寫；**未** Push） |
+| Freeze 文件 Commit | **`c7958fc`** — `doc：登錄 FR-14 Stage 5 Excel Report Candidate Freeze`（僅 docs；產品碼仍＝`3298041`） |
+| Freeze tip／HEAD | **`c7958fc`**（產品 Candidate＝`3298041`；Stage 2～4 Accepted 未改寫；**未** Push；補登後 tip 前進） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
