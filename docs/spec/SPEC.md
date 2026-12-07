@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-07）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted **`bb79782`**；CR-B01 **CLOSED**；TDD_STATUS §1.93；Failed **`692e876` LOCKED** 史保留）。Stage 5+ 須實作 REVIEW／BLOCKING **匯出安全閘**（不得 Allow Partial 繞過）；Stage 5+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-07）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted **`bb79782`**；CR-B01 **CLOSED**；§1.93；Failed **`692e876` LOCKED** 史保留）。Stage 5 Excel＝**IN DEVELOPMENT**（§9.3.9；TDD_STATUS §1.94；匯出安全閘已實作；**未** Commit／Freeze；**無**完整 CLI）。正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -884,7 +884,8 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
 | 3 FIFO adapter | **CLOSED WITH NOTES**（Accepted **`55a15bc`**；§9.3.7；TDD_STATUS §1.86） |
 | 4 Finance projection | **CLOSED WITH NOTES**（Accepted **`bb79782`**；§9.3.8；CR-B01 **CLOSED**；§1.93；Failed `692e876` 史保留） |
-| 5+ 報表／CLI 模式 | 待另案（須實作 REVIEW／BLOCKING 匯出安全閘；禁止 Allow Partial 繞過） |
+| 5 Excel 報表 | **IN DEVELOPMENT**（§9.3.9；TDD_STATUS §1.94；**未** Commit／Freeze；**無**完整 CLI） |
+| 6+ CLI／正式 Migration | 待另案 |
 
 #### 9.3.6 Stage 2 Ingest 契約（CLOSED WITH NOTES）
 
@@ -928,6 +929,20 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 重用 | Stage 3 Allocation／Validity；`Decimal` only |
 | 匯出閘（Stage 5+ 必須） | REVIEW／BLOCKING **確認完成前不得正常匯出**；**禁止** `--allow-partial`／Allow Partial／強制補差繞過（§9.3.3）；本 Stage 投影傳遞 `overall_verdict`／notes，正式匯出閘屬 Stage 5+ |
 | 非範圍 | 正式 Excel Writer、完整 CLI、Stage 5 匯出實作、台股財務契約變更、正式 Migration |
+
+#### 9.3.9 Stage 5 Excel 報表契約（開發中）
+
+| 項目 | 契約 |
+|---|---|
+| 模式 | **年度交易報表**（對齊 FR-12 簿冊語意）＋**個股全歷史報表**（對齊 FR-13 `per_stock`／可選合併） |
+| 資料 | **直接**使用 Stage 4 `project_cb_finance_for_account`；Writer／匯出層**禁止**重算 FIFO、成本、收入、損益、尾差或改寫原始交易 |
+| 欄位 | CB 原生明細（非台股 A～W 覆寫）：完整商品代號、帳戶、幣別、八費獨立欄、成本／收入／損益；**不**輸出 `rounding_delta` |
+| 彙總 | 依**幣別**分別；**禁止**無匯率跨幣別加總；**禁止** FX |
+| 匯出安全閘 | `overall_verdict`∈{`REVIEW_REQUIRED`,`BLOCKING`} → **拒絕**寫入正式／DRAFT 檔；**禁止** Allow Partial／`--allow-partial`／強制匯出繞過 |
+| PASS WITH WARNING | 可正常匯出；meta／摘要標警示；**不**標 DRAFT、**不**因 WARNING 改檔名 |
+| 重用 | `unique_output_path`、Sheet 名合法化、openpyxl 新建簿、凍結／篩選慣例；**不**呼叫台股 `write_detail_row_cells` 冒充八費 |
+| 副作用 | 零 CB／TW DB 寫入；不呼叫 `match_cb_fifo` 持久化 |
+| 非範圍 | 完整 CLI／選單、正式 Migration、台股 Writer／財務契約變更、Allow Partial 放行 REVIEW／BLOCKING |
 
 ## 10. CLI 介面約定
 
