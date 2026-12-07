@@ -1558,7 +1558,8 @@
 | Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
 | Temporary Artifact Cleanup | **保留**：UAT DB／output（含 `05_cr_b01_amendment_check.json`／freeze regression log）；原 FAIL Evidence。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2／S3 證據 |
 | 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `bb79782`／`692e876`／`55a15bc`／`763f8c6` |
-| Freeze 文件 Commit | 本 tip（僅 docs；產品碼仍＝`bb79782`；Commit 後回報實際 SHA） |
+| Freeze 文件 Commit | **`76290e2`** — `doc：登錄 FR-14 Stage 4 CR-B01 方案 B Candidate Freeze`（僅 docs；產品碼仍＝`bb79782`） |
+| Freeze tip／HEAD | **`76290e2`**（產品 Candidate＝`bb79782`；Failed `692e876` 未改寫；**未** Push） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
