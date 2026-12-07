@@ -301,7 +301,7 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 
 | ID | Requirement | Acceptance Criteria | Status | Reason | Evidence | Next Action |
 |---|---|---|---|---|---|---|
-| FR-14-PRIVATE-SAMPLE | 永豐複委託私人 Sample（2021）隔離匯入驗收 | Private Fixture Gate 路徑有檔；preview／apply 於 UAT DB；36 筆欄位／八費／前導零／空值與契約一致 | **PASS** | 2026-12-05：Gate 有檔；Disposable UAT 匯入；工程 **19／19 PASS**、逐筆差異 0、Gate 測 1 passed；Owner Sample UAT **PASS**（TDD_STATUS §1.82／§1.83）。**不**擴大其他私人年度檔；**不**涵蓋 VP-TR-009 | Gate 路徑（gitignore）；`output/uat_complex_brokerage/fr14_s2_private_sample_20261205/`；Temp `fr14_s2_private_sample_uat_20261205`；樣本 SHA-256 `6e51c1a2…8017` | 維持；後續年度／其他券商私人樣本另案 |
+| FR-14-PRIVATE-SAMPLE | 永豐複委託私人 Sample（2021）隔離匯入驗收 | Private Fixture Gate 路徑有檔；preview／apply 於 UAT DB；36 筆欄位／八費／前導零／空值與契約一致 | **PASS** | 2026-12-05：Gate 有檔；Disposable UAT 匯入；工程 **19／19 PASS**、逐筆差異 0、Gate 測 1 passed；Owner Sample UAT **PASS**（TDD_STATUS §1.82／§1.83）。2026-12-07：同樣本 Stage 3 FIFO Independent 核驗 **PASS**（36／19；NVDA35／SI33；Owner Preview **ACCEPTED**；§1.86）。**不**擴大其他私人年度檔；**不**涵蓋 VP-TR-009；**不**涵蓋 Stage 4 財務投影 | Gate 路徑（gitignore）；`output/uat_complex_brokerage/fr14_s2_private_sample_20261205/`＋`fr14_s3_idcr_fifo_20261207/`；Temp `fr14_s3_idcr_20261205`；樣本 SHA-256 `6e51c1a2…8017` | 維持；後續年度／其他券商私人樣本另案；Stage 4 另案 |
 
 ## 延期（DEFERRED；本輪非阻擋）
 

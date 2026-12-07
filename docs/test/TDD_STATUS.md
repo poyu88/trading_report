@@ -1252,8 +1252,8 @@
 |---|---|---|
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
 | 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
-| 3 | `fr14_stage3_fifo_adapter` | **Candidate LOCKED**＠**`55a15bc`**（§1.85） |
-| 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認） |
+| 3 | `fr14_stage3_fifo_adapter` | **CLOSED WITH NOTES**（Accepted Candidate **`55a15bc`**；§1.86） |
+| 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認；**NOT AUTHORIZED**） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
 
 ### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
@@ -1461,9 +1461,32 @@
 | Non-blocking Notes | （1）CB opening lots 產品表未做（契約非本 Stage 必要）；（2）無完整 CLI；（3）無八費財務投影／尾差／Excel；（4）本 Freeze ≠ Independent CR；（5）Stage 2 Failed Candidates 史保留 |
 | Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
 | Temporary Artifact Cleanup | **保留**：UAT DB／output／Gate fixture／upgrade probe 證據。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
-| 禁止（Freeze 後） | Independent CR、Stage 4、正式 Migration、Push／PR／Merge、改寫 `55a15bc`／`763f8c6` 產品碼 |
+| 禁止（Freeze 後） | Independent CR、Stage 4、正式 Migration、Push／PR／Merge、改寫 `55a15bc`／`763f8c6` 產品碼（嗣後 Owner 已授權 Independent CR／Closeout＝§1.86） |
 | Freeze 文件 Commit | **`5bd4b30`** — `doc：登錄 FR-14 Stage 3 FIFO Adapter Candidate Freeze`（僅 docs；產品碼仍＝`55a15bc`） |
-| Freeze tip／HEAD | **≥ `5bd4b30`**（其後允許純文件 tip；產品 Candidate＝`55a15bc`；Stage 2 Accepted＝`763f8c6`；**未** Push） |
+| Freeze tip／HEAD | **`e268075`**（補登 Freeze Commit SHA；產品 Candidate＝`55a15bc`；Stage 2 Accepted＝`763f8c6`；**未** Push） |
+
+### 1.86 FR-14 Stage 3 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-07：接受 Independent CR **PASS WITH NOTES**；接受私人 Sample FIFO 配對成果；Owner FIFO Preview **ACCEPTED**；接受既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 3 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`55a15bc` LOCKED**（產品碼未改寫） |
+| Stage 2 Accepted | **`763f8c6` LOCKED**（未改寫） |
+| Freeze tip（Closeout 前） | **`e268075`** |
+| Independent CR | **PASS WITH NOTES**；Blocking **無**；續作完成私人 Sample 預覽／核驗／Report（2026-12-07）；**未**重跑已完成 Migration／DB Guard／公平 Regression |
+| IDCR 隔離 Regression | **545 passed／1 skipped**／Exit **0**（约 113s；fixture 對齊；與 Freeze 一致；skip＝既有 CR-06C 非零利息 PENDING） |
+| IDCR Targeted／Ruff／Lockfile | Targeted **33 passed**；Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Migration probe | Stage2 disposable→`d2e3f4a5b6c7` **UPGRADE_OK**；trades／raw／batches／八費不變 |
+| DB Guard probe | **7／7 PASS**（TW bind 拒絕；錯誤產品路徑零寫入；合法 uat 可升級） |
+| 私人 Sample FIFO | 36 筆／19 Allocation；剩餘 `NVDA.US\|USD=35`、`SI.US\|USD=33`（合計 68）；conservation ok；issues 0；Sample SHA-256 `6e51c1a2…8017` |
+| Owner 預覽 | `output/uat_complex_brokerage/fr14_s3_idcr_fifo_20261207/`（簡明配對；**非**產品報表）＝**ACCEPTED** |
+| Non-blocking Notes（保留） | （1）CB opening lots 產品表未做（契約非本 Stage 必要）；（2）無完整 CLI；（3）無八費財務投影／尾差／Excel；（4）Gate 公開測不斷言精確 36／19（由 Independent 私人核驗承擔）；（5）Stage 2 Failed Candidates 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他驗證狀態不變 |
+| Stage 4／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：Temp `fr14_s3_idcr_20261205`；Owner `output/uat_complex_brokerage/fr14_s3_idcr_fifo_20261207/`；Stage3／Stage2 UAT DB／output；Gate fixture；Backup Root `20261207_fr14_stage3_closeout_evidence`（無私人 xlsx／逐筆原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、db_guard disposable 樹。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`55a15bc`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
 
@@ -1812,3 +1835,6 @@ uv run pytest -v --tb=line
 | 2026-12-04 | **`fr13_final_acceptance_delivery_v1`**：Owner **Final Acceptance＝ACCEPT**；Accepted Candidate **`ada6891`**；方案 A 不改寫歷史；歷史路徑例外已更正並接受；documentation-only FA Commit；Push／PR／CI 見 §1.72；Merge 見 §1.73；正式 DB 未存取；Incident／PENDING 維持。 |
 | 2026-12-05 | **`fr13_merge_final_closeout_v1`**：Owner 授權 Merge；Gate 通過；PR #27 **MERGED**（merge commit **`ea16138`**；非 Squash／Rebase）；master CI **PASS** run `47461858650`；FR-13 **CLOSED WITH NOTES**；Evidence／UAT 保留；documentation-only Closeout；正式 DB 未存取；Incident／PENDING 維持；見 §1.73。 |
 | 2026-12-05 | **`fr14_stage2_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；Private Sample 工程／Owner UAT **PASS**；Accepted Candidate **`763f8c6`**；CR-B01／B02／B03／N01／N02 **CLOSED**；`FR-14-PRIVATE-SAMPLE`＝**PASS**；Stage 2 **CLOSED WITH NOTES**；Failed／FAIL Evidence 保留；documentation-only Closeout；UAT DB／output／Gate fixture／IDCR Evidence 保留；正式 DB 未存取；Stage 3／Push／PR／Merge **未**執行；見 §1.81～1.83。 |
+| 2026-12-05 | **`fr14_stage3_fifo_adapter_dev_freeze_v1`**：Stage 3 FIFO adapter Development＋Candidate **`55a15bc`** LOCKED；Freeze tip **`e268075`**；Targeted 33／Ruff 0／REGRESSION **545／1**；Opening Lots Note 保留；正式 DB 未存取；Independent CR 當時未授權；見 §1.84～1.85。 |
+| 2026-12-07 | **`fr14_stage3_independent_cr_v1`**：Independent CR **PASS WITH NOTES**；隔離 fair Regression **545／1**；Migration UPGRADE_OK；DB Guard 7／7；私人 Sample 36／19／NVDA35／SI33；Evidence Temp `fr14_s3_idcr_20261205`；Owner 預覽 `fr14_s3_idcr_fifo_20261207`；**未**改產品碼；見 §1.86（Closeout 登錄）。 |
+| 2026-12-07 | **`fr14_stage3_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；Owner FIFO Preview **ACCEPTED**；Accepted Candidate **`55a15bc`**；Stage 3 **CLOSED WITH NOTES**；Notes 保留；documentation-only Closeout；UAT／Gate／IDCR Evidence／Backup Root 保留；正式 DB 未存取；Stage 4／Push／PR／Merge **未**執行；見 §1.86。 |

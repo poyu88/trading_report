@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-05）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**；§1.83）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。CR-B01／B02／B03／N01／N02＝**CLOSED**。私人 Sample（2021）＝**PASS**。Stage 3 FIFO Adapter＝**Candidate LOCKED**＠**`55a15bc`**（TDD_STATUS §1.85）。Stage 4+／正式 Migration／Push／PR／Merge／Independent CR **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-07）**：Stage 1＝**LOCKED**（§1.74）。Stage 2 Ingest＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**；§1.83）。Failed Candidates＝**`403f787`**／**`decfa66`**（FAIL Evidence 保留）。CR-B01／B02／B03／N01／N02＝**CLOSED**。私人 Sample（2021）匯入＝**PASS**；Stage 3 FIFO 配對＝**PASS**（Owner Preview **ACCEPTED**）。Stage 3 FIFO Adapter＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；Independent CR **PASS WITH NOTES**；TDD_STATUS §1.86）。Stage 4+／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -862,7 +862,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 |---|---|
 | 1 Product Contract | **LOCKED**（本節） |
 | 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
-| 3 FIFO adapter | **Candidate LOCKED**＠**`55a15bc`**（§9.3.7；TDD_STATUS §1.85） |
+| 3 FIFO adapter | **CLOSED WITH NOTES**（Accepted **`55a15bc`**；§9.3.7；TDD_STATUS §1.86） |
 | 4 Finance projection | **NOT AUTHORIZED**；含失真門檻確認 |
 | 5+ 報表／CLI 模式 | 待另案 |
 
@@ -882,7 +882,7 @@ L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
 
 路徑與私人測資**僅**引用 Workflow §2.2.1／§2.8 與既有 Private Fixture Gate；不另訂重複規範。
 
-#### 9.3.7 Stage 3 FIFO Adapter 契約（Candidate LOCKED＠`55a15bc`）
+#### 9.3.7 Stage 3 FIFO Adapter 契約（CLOSED WITH NOTES；Accepted＠`55a15bc`）
 
 | 項目 | 契約 |
 |---|---|
