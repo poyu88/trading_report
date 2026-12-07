@@ -1253,7 +1253,7 @@
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
 | 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
 | 3 | `fr14_stage3_fifo_adapter` | **CLOSED WITH NOTES**（Accepted Candidate **`55a15bc`**；§1.86） |
-| 4 | `fr14_stage4_finance_projection` | 待決（含失真門檻確認；**NOT AUTHORIZED**） |
+| 4 | `fr14_stage4_finance_projection` | **Candidate LOCKED＠`692e876`**（§1.88） |
 | 5+ | 報表／CLI 模式對齊 | 待決 |
 
 ### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
@@ -1486,6 +1486,39 @@
 | Stage 4／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
 | Temporary Artifact Cleanup | **保留**：Temp `fr14_s3_idcr_20261205`；Owner `output/uat_complex_brokerage/fr14_s3_idcr_fifo_20261207/`；Stage3／Stage2 UAT DB／output；Gate fixture；Backup Root `20261207_fr14_stage3_closeout_evidence`（無私人 xlsx／逐筆原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、db_guard disposable 樹。**未清理**：正式 DB／Downloads／歷史私人備份 |
 | Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`55a15bc`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.87 FR-14 Stage 4 — Finance Projection Development（歷史；見 §1.88 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Stage 3 Closeout；授權 Stage 4＋Development CR；確認最後片段尾差政策；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；HEAD 起始 `bfc4e00`；Stage 2 **`763f8c6`**／Stage 3 **`55a15bc`** |
+| RED／GREEN／實作 | `finance/rounding.py`／`projection.py`；合成 CB-FRAG／FEE／as-of／Gate |
+| Development 當輪驗證 | Targeted **46 passed**；Ruff Exit **0**；REGRESSION **558 passed／1 skipped**（约 171s；**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.88**（`692e876`） |
+
+### 1.88 FR-14 Stage 4 — Finance Projection Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 4 Development **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `bfc4e00`；Stage 2 **`763f8c6` LOCKED**；Stage 3 **`55a15bc` LOCKED**（未改寫） |
+| Product Candidate | **`692e876`** — `add：完成 FR-14 Stage 4 複委託財務投影與尾差判定`（5 檔：`finance/*`／Stage4 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`692e876`** |
+| 契約查核 | SPEC §9.3.3 最後片段政策 Owner 確認；來源差／`E`／`C` 三者分離；四態；`Decimal`；八費第一片段；無％失真誤判 |
+| 私人 Sample 淨收付對帳 | 來源 `Σ net_settlement`＝已實現損益−剩餘成本；**HKD `-131.97`**／**USD `-15976.24`**（與 Owner 預期一致；`delta=0`）；見 `03_freeze_cash_reconcile.json` |
+| 片段對應 | **44**＝MATCHED **38**（19 Allocation×買＋賣）＋UNSOLD_BUY **6**；未配對賣 **0**；qty 5665／剩餘 68（NVDA 35／SI 33）＝Stage 3 |
+| Freeze 重跑 Targeted | **46 passed**；Exit **0** |
+| Freeze 重跑 Ruff／Lockfile | Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Freeze 重跑 REGRESSION | **558 passed／1 skipped**；Exit **0**（约 133s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）無正式 Excel Writer／完整 CLI；（2）無人工強制放行；（3）本 Freeze ≠ Independent CR；（4）Stage 2 Failed Candidates 史保留；（5）VP-TR-009／CR-06C skip **PENDING**（既有） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| Temporary Artifact Cleanup | **保留**：`data/uat/complex_brokerage/fr14_s4_finance_private_2021.db`；`output/uat_complex_brokerage/fr14_s4_finance_private_20261207/`（含 `00_summary.json`／`03_freeze_cash_reconcile.json`／freeze regression log）。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／既有 S2／S3 UAT 證據 |
+| 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `692e876`／`55a15bc`／`763f8c6` 產品碼 |
+| Freeze 文件 Commit | 本 tip（僅 docs；產品碼仍＝`692e876`；Commit 後回報實際 SHA） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
