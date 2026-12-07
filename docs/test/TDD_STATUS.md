@@ -1253,8 +1253,8 @@
 | 1 | `fr14_stage1_product_contract` | **LOCKED** |
 | 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
 | 3 | `fr14_stage3_fifo_adapter` | **CLOSED WITH NOTES**（Accepted Candidate **`55a15bc`**；§1.86） |
-| 4 | `fr14_stage4_finance_projection` | **Candidate LOCKED＠`bb79782`**（CR-B01 方案 B；§1.91；Failed `692e876` 史保留） |
-| 5+ | 報表／CLI 模式對齊 | 待決 |
+| 4 | `fr14_stage4_finance_projection` | **CLOSED WITH NOTES**（Accepted Candidate **`bb79782`**；CR-B01 **CLOSED**；Failed **`692e876`** 史保留；§1.92～1.93） |
+| 5+ | 報表／CLI 模式對齊 | 待決（須實作 REVIEW／BLOCKING 匯出安全閘；另案授權） |
 
 ### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
 
@@ -1560,6 +1560,47 @@
 | 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `bb79782`／`692e876`／`55a15bc`／`763f8c6` |
 | Freeze 文件 Commit | **`76290e2`** — `doc：登錄 FR-14 Stage 4 CR-B01 方案 B Candidate Freeze`（僅 docs；產品碼仍＝`bb79782`） |
 | Freeze tip／HEAD | **`76290e2`**（產品 Candidate＝`bb79782`；Failed `692e876` 未改寫；**未** Push） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.92 FR-14 Stage 4 — CR-B01 Independent Delta CR Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-07：接受 Independent Delta CR **PASS WITH NOTES**；CR-B01 **FIXED／CLOSED**；私人 Sample 財務成果及 Owner Finance Preview **ACCEPTED**；接受既有非阻擋 Notes |
+| Accepted Candidate | **`bb79782` LOCKED**（產品碼未改寫） |
+| Failed Candidate | **`692e876` LOCKED**；FAIL Evidence **保留／未改寫** |
+| Freeze tip（IDCR 當時 HEAD） | **`e1e50c6`**（Freeze 登錄＝`76290e2`；補登 SHA＝`e1e50c6`；產品碼仍＝`bb79782`） |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無** |
+| 缺陷裁定 | CR-B01＝**FIXED／CLOSED** |
+| Product Candidate vs Regression 基準 | 產品 Accepted＝**`bb79782`**；IDCR 隔離全量 Regression 執行於 worktree detach＠**`e1e50c6`**（與 Candidate 之 `backend`／`tests`／lockfile **零 diff**；僅 docs tip 前進）。**不**將 docs tip 冒稱為產品碼 SHA |
+| 暫存環境核對 | 重用既有 repo＋`uv`；IDCR 採 **git worktree**（非完整 Clean Clone）＠Freeze tip；私人 fixture 以 junction 掛載；worktree＋`.venv` 已於 IDCR Closeout 清理。偏差＝未另建 Clean Clone（產品碼等價已核對）→ **據實登錄；不另開 Audit** |
+| IDCR 隔離 Regression（引用） | **567 passed／1 skipped**／Exit **0**（约 118s；skip＝既有 CR-06C 非零利息 PENDING） |
+| IDCR Targeted／Ruff／Lockfile | Targeted **28 passed**；Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| CR-B01 反例 | 未知 p→`REVIEW_REQUIRED` 不套用 C；已確認 p→`BLOCKING` 不套用 C（`01_cr_b01_counterexample_probe.json`） |
+| 私人 Sample 財務 | 36／36 HALF_UP；overall **PASS**；44 片段；USD −15976.24／HKD −131.97 對帳 match；Owner Preview **ACCEPTED** |
+| Evidence | `output/uat_complex_brokerage/fr14_s4_idcr_b01_20261207/`；原 FAIL `fr14_s4_idcr_finance_20261207/`；私人預覽 `fr14_s4_finance_private_20261207/` |
+| Formal DB | **未**觸碰；Incident **OPEN** |
+| 禁止（本節當下記） | 見 §1.93；不改寫 Candidate |
+
+### 1.93 FR-14 Stage 4 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-07：接受 Independent Delta CR **PASS WITH NOTES**；CR-B01 **CLOSED**；私人 Sample 財務／Owner Finance Preview **ACCEPTED**；接受既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 4 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`bb79782` LOCKED**（產品碼未改寫） |
+| Failed Candidate | **`692e876`** 歷史與 FAIL Evidence **保留** |
+| Stage 2／3 Accepted | **`763f8c6`**／**`55a15bc` LOCKED**（未改寫） |
+| Freeze tip（Closeout 前） | **`e1e50c6`** |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無**（§1.92） |
+| CR-B01 | **CLOSED** |
+| Product Candidate vs Regression | 產品＝`bb79782`；IDCR 全量＝worktree＠`e1e50c6`（產品碼等價；§1.92）；Freeze 重跑＝Candidate Freeze 當輪＠產品 `bb79782`（567／1；§1.91）— **分列不混稱** |
+| 私人 Sample 財務對帳 | 36／36；HKD −131.97／USD −15976.24；44 片段；overall PASS；Owner Finance Preview **ACCEPTED** |
+| Non-blocking Notes（保留） | （1）Profile 尚未登錄 `p`（未確認→REVIEW；預期）；（2）單片段 `applied_last_fragment_correction` 旗標語意與多片段不同（財務阻擋仍正確）；（3）Stage 5+ 須實作 REVIEW／BLOCKING **匯出安全閘**（本 Stage 投影已傳 verdict／notes；**不得**以 Allow Partial 繞過）；（4）無正式 Excel Writer／完整 CLI；（5）原 fee_total=0 第一片段旗標 Note；（6）Failed `692e876` 史保留；（7）VP-TR-009／CR-06C skip **PENDING** |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他 PENDING／FAIL／DEFERRED 狀態不變 |
+| Stage 5／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s4_idcr_b01_20261207/`（IDCR）；`fr14_s4_idcr_finance_20261207/`（FAIL Evidence）；`fr14_s4_finance_private_20261207/`（Owner Preview／amendment）；UAT DB `data/uat/complex_brokerage/fr14_s4_*`；Gate fixture；Backup Root `20261207_fr14_stage4_closeout_evidence`（無私人 xlsx／逐筆原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、evidence `_archive_tmp`。**本 Closeout 輪**：無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2／S3 證據 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`bb79782`；Commit 後回報實際 SHA） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
@@ -1912,3 +1953,5 @@ uv run pytest -v --tb=line
 | 2026-12-05 | **`fr14_stage3_fifo_adapter_dev_freeze_v1`**：Stage 3 FIFO adapter Development＋Candidate **`55a15bc`** LOCKED；Freeze tip **`e268075`**；Targeted 33／Ruff 0／REGRESSION **545／1**；Opening Lots Note 保留；正式 DB 未存取；Independent CR 當時未授權；見 §1.84～1.85。 |
 | 2026-12-07 | **`fr14_stage3_independent_cr_v1`**：Independent CR **PASS WITH NOTES**；隔離 fair Regression **545／1**；Migration UPGRADE_OK；DB Guard 7／7；私人 Sample 36／19／NVDA35／SI33；Evidence Temp `fr14_s3_idcr_20261205`；Owner 預覽 `fr14_s3_idcr_fifo_20261207`；**未**改產品碼；見 §1.86（Closeout 登錄）。 |
 | 2026-12-07 | **`fr14_stage3_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；Owner FIFO Preview **ACCEPTED**；Accepted Candidate **`55a15bc`**；Stage 3 **CLOSED WITH NOTES**；Notes 保留；documentation-only Closeout；UAT／Gate／IDCR Evidence／Backup Root 保留；正式 DB 未存取；Stage 4／Push／PR／Merge **未**執行；見 §1.86。 |
+| 2026-12-07 | **`fr14_stage4_cr_b01_idcr_closeout_v1`**：Independent Delta CR **PASS WITH NOTES**；CR-B01 **FIXED／CLOSED**；隔離 Regression **567／1**＠worktree `e1e50c6`（產品碼＝`bb79782`）；私人 Sample 財務／Owner Preview **ACCEPTED**；Failed `692e876`／FAIL Evidence 保留；見 §1.92。 |
+| 2026-12-07 | **`fr14_stage4_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；CR-B01 **CLOSED**；Accepted Candidate **`bb79782`**；Stage 4 **CLOSED WITH NOTES**；Notes 保留（含 Stage 5 匯出安全閘契約）；documentation-only Closeout；UAT／Gate／IDCR／FAIL Evidence／Backup Root 保留；正式 DB 未存取；Stage 5／Push／PR／Merge **未**執行；見 §1.92～1.93。 |
