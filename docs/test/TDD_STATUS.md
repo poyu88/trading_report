@@ -1254,7 +1254,7 @@
 | 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
 | 3 | `fr14_stage3_fifo_adapter` | **CLOSED WITH NOTES**（Accepted Candidate **`55a15bc`**；§1.86） |
 | 4 | `fr14_stage4_finance_projection` | **CLOSED WITH NOTES**（Accepted Candidate **`bb79782`**；CR-B01 **CLOSED**；Failed **`692e876`** 史保留；§1.92～1.93） |
-| 5 | `fr14_stage5_excel_report` | **Candidate LOCKED＠`3298041`**（§1.95；匯出安全閘已實作；**無**完整 CLI） |
+| 5 | `fr14_stage5_excel_report` | **CLOSED WITH NOTES**（Accepted Candidate **`3298041`**；§1.96；匯出安全閘已實作；**無**完整 CLI） |
 | 6+ | CLI／正式 Migration | 待另案授權 |
 
 ### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
@@ -1644,6 +1644,29 @@
 | 禁止（Freeze 後） | Independent CR、Stage 6、正式 Migration、Push／PR／Merge、改寫 `3298041`／`bb79782`／`55a15bc`／`763f8c6`／`692e876` |
 | Freeze 文件 Commit | **`c7958fc`** — `doc：登錄 FR-14 Stage 5 Excel Report Candidate Freeze`（僅 docs；產品碼仍＝`3298041`） |
 | Freeze tip／HEAD | **`c7958fc`**（產品 Candidate＝`3298041`；Stage 2～4 Accepted 未改寫；**未** Push；補登後 tip 前進） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.96 FR-14 Stage 5 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-08：接受 Independent CR **PASS WITH NOTES**；Excel Preview／實際讀回／財務對帳／匯出安全閘 **ACCEPTED**；Owner Final Acceptance **ACCEPTED**；接受既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 5 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`3298041` LOCKED**（產品碼未改寫） |
+| Stage 2／3／4 Accepted | **`763f8c6`**／**`55a15bc`**／**`bb79782` LOCKED**（未改寫） |
+| Failed Stage 4 | **`692e876` LOCKED**（史／FAIL Evidence **保留**） |
+| Freeze tip（Closeout 前） | **`a47139e`**（Freeze 登錄＝`c7958fc`；補登 tip＝`a47139e`） |
+| Independent CR | **PASS WITH NOTES**；Blocking **無**；Evidence＝`output/uat_complex_brokerage/fr14_s5_idcr_excel_20261208/` |
+| Owner Final Acceptance | **ACCEPTED** |
+| Product Candidate vs Regression | 產品 Accepted＝**`3298041`**；IDCR 隔離全量＝worktree＠**`a47139e`**（與 Candidate 之 `backend`／`tests`／lockfile **零 diff**；僅 docs tip 前進）。Freeze 重跑＝Candidate Freeze 當輪＠產品 `3298041`（572／1；§1.95）— **分列不混稱** |
+| Excel 驗收 | Owner Preview **ACCEPTED**；Freeze 讀回 12／12 `overall_ok`；IDCR 私人讀回 cell mismatch＝0；損益 HKD −131.97／USD −2282.12；剩餘 USD 13694.12；八費 HKD 326.97／USD 475.37 |
+| 匯出安全閘 | REVIEW＋Allow Partial＝**REJECTED**；BLOCKING＋Allow Partial＝**REJECTED**（無 xlsx）；PASS WITH WARNING＝**ALLOWED**（不標 DRAFT） |
+| 跨年度資料選取（既有證據核對） | Stage 4 **CB-FRAG-15／16**（Accepted＠`bb79782`）：合成 2020／2021／2022 as-of／跨年投影＋重複投影穩定（`test_as_of_and_repeat_projection_stable`）。Stage 5 年報＝Stage 4 投影（as-of）後再依買入年過濾（對齊 FR-12 簿冊語意；不先篩再配）。私人 Sample／IDCR 僅 2021 單年 → `annual_equals_all_history=true`（無法於私人樣本觀測多年份差集）。§9.3.9 **未**另列 Stage 5 Excel 層多年份年篩獨立 CB 驗收 ID；必要跨年投影證據＝Stage 4 已 CLOSED。**不**構成 Closeout STOP。 |
+| Non-blocking Notes（保留） | （1）無完整 CLI／選單；（2）CB 原生欄位布局（非台股 A～W；Owner Preview 已 ACCEPTED）；（3）Profile `p` 未登錄（既有 REVIEW 路徑）；（4）私人 Sample 單年 → Stage 5 Excel 年篩多年份差集未於私人樣本觀測（合成跨年投影見 Stage 4）；（5）VP-TR-009／CR-06C skip **PENDING**（既有）；（6）Failed `692e876` 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他 PENDING／FAIL／DEFERRED 狀態不變 |
+| Stage 6／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s5_excel_preview_20261207/`（Owner Preview）；`fr14_s5_idcr_excel_20261208/`（IDCR；含 xlsx／閘／對帳 JSON）；UAT DB `data/uat/complex_brokerage/fr14_s5_*`；既有 S2～S4 Evidence；Backup Root `20261208_fr14_stage5_closeout_evidence`（**無**私人 xlsx／原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、gate 暫存 DB。**本 Closeout 輪**：刪除空 `_gate_tmp`；無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2～S4 證據 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`3298041`；Commit 後回報實際 SHA） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---

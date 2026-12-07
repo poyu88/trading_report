@@ -254,13 +254,14 @@
 - 八費／`buy_cost`／`sell_income`／`pnl`；多片段 `ROUND_HALF_UP`；H1／H2／`W`／`L(N)`／四態；來源驗證方案 B（`L_S`；未知精度→REVIEW）；最後片段尾差政策；重用 Allocation／Validity。
 - Independent Delta CR **PASS WITH NOTES**；CR-B01 **CLOSED**；私人 Sample 財務／Owner Finance Preview **ACCEPTED**。
 - Failed Candidate **`692e876` LOCKED**（Independent CR FAIL 史保留）。
-- **不**含正式 Excel Writer／完整 CLI／正式 Migration；Stage 5+ 另案（須實作 REVIEW／BLOCKING 匯出安全閘）。
+- **不**含正式 Excel Writer／完整 CLI／正式 Migration；匯出安全閘於 Stage 5 實作（見 §1.96）。
 
-**Stage 5（Excel Report；Candidate LOCKED＠`3298041`；TDD_STATUS §1.95）**
+**Stage 5（Excel Report；CLOSED WITH NOTES；Accepted Candidate＠`3298041`；TDD_STATUS §1.96）**
 
 - Stage ID＝`fr14_stage5_excel_report`；見 SPEC §9.3.9。
 - 年度＋個股全歷史 Excel；重用 Stage 4 投影；CB 八費欄；REVIEW／BLOCKING 匯出安全閘（禁止 Allow Partial 繞過）；PASS WITH WARNING 不標 DRAFT。
-- Owner Excel Preview **ACCEPTED**；Excel 實際讀回對帳 **PASS**（12／12）；**不**含完整 CLI／正式 Migration／Independent CR。
+- Independent CR **PASS WITH NOTES**；Owner Excel Preview／讀回／財務對帳／匯出閘 **ACCEPTED**；Owner Final Acceptance **ACCEPTED**。
+- **不**含完整 CLI／正式 Migration。
 
 **後續 Stage（另案授權）**
 
@@ -268,7 +269,7 @@
 |---|---|---|
 | 6+ | CLI／正式 Migration | 完整 CLI／選單等 |
 
-細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～1.95。
+細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～1.96。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
@@ -364,7 +365,7 @@
 7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
 8. 個股全歷史報表之未實現損益與評價價？**已定案（FR-13）：** 本產品不提供手動評價價、行情下載或外部 API；未結清損益欄位留白；保留剩餘股數／剩餘成本／已有合法費用。K 線關聯屬 Future／DEFERRED。
 9. 個股報表是否新增持久化股票主檔／Schema？**Stage 1 不授權**；**Stage 2（2026-12-03）已核准並授權實作** `stock_master`（`stock_id` 自然主鍵）；Formal DB Migration 另授權。
-10. 複委託／海外市場是否併入台股 `trades` 與同一正式 DB？**已定案（FR-14）**：**否**。獨立產品 DB；共用 FIFO 核心；專屬八費與財務政策；見 SPEC §9.3。Stage 1＝契約 **LOCKED**；Stage 2 Ingest＝**CLOSED WITH NOTES**；Stage 3 FIFO Adapter＝**CLOSED WITH NOTES**；Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted＠`bb79782`；Failed `692e876` 史保留）；Stage 5+ 另案授權（須實作 REVIEW／BLOCKING 匯出安全閘）。
+10. 複委託／海外市場是否併入台股 `trades` 與同一正式 DB？**已定案（FR-14）**：**否**。獨立產品 DB；共用 FIFO 核心；專屬八費與財務政策；見 SPEC §9.3。Stage 1＝契約 **LOCKED**；Stage 2 Ingest＝**CLOSED WITH NOTES**；Stage 3 FIFO Adapter＝**CLOSED WITH NOTES**；Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted＠`bb79782`；Failed `692e876` 史保留）；Stage 5 Excel＝**CLOSED WITH NOTES**（Accepted＠`3298041`）；Stage 6＋／正式 Migration 另案授權。
 
 ## 12. V1 不做的事
 

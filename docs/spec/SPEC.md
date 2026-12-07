@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-07）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted **`bb79782`**；CR-B01 **CLOSED**；§1.93；Failed **`692e876` LOCKED** 史保留）。Stage 5 Excel＝**Candidate LOCKED＠`3298041`**（§9.3.9；TDD_STATUS §1.95；匯出安全閘已實作；**無**完整 CLI）。Independent CR／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-08）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted **`bb79782`**；CR-B01 **CLOSED**；§1.93；Failed **`692e876` LOCKED** 史保留）。Stage 5 Excel＝**CLOSED WITH NOTES**（Accepted **`3298041`**；§9.3.9；TDD_STATUS §1.96；匯出安全閘已實作；**無**完整 CLI）。Stage 6／正式 Migration／Push／PR／Merge **NOT AUTHORIZED**。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -884,7 +884,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
 | 3 FIFO adapter | **CLOSED WITH NOTES**（Accepted **`55a15bc`**；§9.3.7；TDD_STATUS §1.86） |
 | 4 Finance projection | **CLOSED WITH NOTES**（Accepted **`bb79782`**；§9.3.8；CR-B01 **CLOSED**；§1.93；Failed `692e876` 史保留） |
-| 5 Excel 報表 | **Candidate LOCKED＠`3298041`**（§9.3.9；TDD_STATUS §1.95；**無**完整 CLI） |
+| 5 Excel 報表 | **CLOSED WITH NOTES**（Accepted **`3298041`**；§9.3.9；TDD_STATUS §1.96；**無**完整 CLI） |
 | 6+ CLI／正式 Migration | 待另案 |
 
 #### 9.3.6 Stage 2 Ingest 契約（CLOSED WITH NOTES）
@@ -930,7 +930,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 匯出閘（Stage 5 必須） | REVIEW／BLOCKING **確認完成前不得正常匯出**；**禁止** `--allow-partial`／Allow Partial／強制補差繞過（§9.3.3）；本 Stage 投影傳遞 `overall_verdict`／notes；正式匯出閘見 §9.3.9 |
 | 非範圍 | 正式 Excel Writer、完整 CLI、Stage 5 匯出實作、台股財務契約變更、正式 Migration |
 
-#### 9.3.9 Stage 5 Excel 報表契約（Candidate LOCKED＠`3298041`）
+#### 9.3.9 Stage 5 Excel 報表契約（CLOSED WITH NOTES；Accepted＠`3298041`）
 
 | 項目 | 契約 |
 |---|---|
