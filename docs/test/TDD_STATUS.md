@@ -1787,6 +1787,20 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 47965538792](https://github.com/poyu88/trading_report/actions/runs/47965538792)（tip 含 `2992753`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.105 PR #29 ChatGPT CR Remediation（B01／B02／B03）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | Delta `1c169d1`／Freeze tip `e97a8e5`；PR #29 |
+| CR-B01 | `assert_cb_import_profile_allowed` 於 preview／apply／`_process_cb_rows` 寫入前；服務層＋CLI 雙向拒絕 |
+| CR-B02 | `resolve_account_for_broker(..., content_account=)`；設定＞內容帳戶＞`default`；掃描／Apply 統一 |
+| CR-B03 | 人機模式逐檔跳過原因＋已選／可匯入／拒絕統計；全部／部分拒絕不輸出 raw JSON；非互動 JSON 保留 |
+| RED／GREEN | `tests/test_pr29_cr_b01_b02_b03.py`（含混合目錄 E2E） |
+| REGRESSION | ruff Exit **0**；pytest Exit **0**；**620 passed／1 skipped** |
+| 保留 | 原 Candidate `9872310`／Delta `1c169d1`／Evidence |
+| Development CR | **PASS WITH NOTES**（Notes：人機模式仍可有部分成功＋exit≠0；≠ ChatGPT Re-review／Owner UAT） |
+| Remediation Candidate | （Commit 後填入） |
+
 ### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
 
 | 項目 | 結果 |

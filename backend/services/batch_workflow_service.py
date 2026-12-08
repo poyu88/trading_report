@@ -544,21 +544,30 @@ def resolve_account_for_broker(
     *,
     cli_broker: str | None = None,
     cli_account: str | None = None,
+    profile_id: str | None = None,
+    content_account: str | None = None,
 ) -> str | None:
-    """逐檔帳戶解析。
+    """逐檔帳戶解析（掃描／預覽／Apply 共用）。
 
-    - ``--broker`` + ``--account``：僅覆寫該券商。
-    - 僅 ``--account``：僅在單一券商批次合法（呼叫端須先 ``assert_account_cli_safe_for_batch``）。
-    - 其餘：使用 ``default_accounts``。
+    優先序：
+    1. ``--broker`` + ``--account`` 僅覆寫該券商；僅 ``--account`` 由呼叫端保證單券商。
+    2. 已存在之 ``default_accounts[broker]``（明確設定不得被 default／內容帳戶覆寫）。
+    3. 標準交易 CSV 等內容帳戶（``content_account``）。
+    4. 字面 fallback ``default``（不寫回 settings）。
     """
+    _ = profile_id
     if cli_account and cli_broker:
         if broker_name == cli_broker:
             return cli_account
         if broker_name in settings.default_accounts:
             return settings.default_accounts[broker_name]
+        if content_account:
+            return content_account
         return FALLBACK_DEFAULT_ACCOUNT
     if cli_account and not cli_broker:
         return cli_account
     if broker_name in settings.default_accounts:
         return settings.default_accounts[broker_name]
+    if content_account:
+        return content_account
     return FALLBACK_DEFAULT_ACCOUNT

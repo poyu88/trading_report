@@ -768,12 +768,19 @@ def _scan_rows(input_dir: Path, *, recursive: bool) -> list[dict[str, Any]]:
         try:
             detection = detect_profile_candidates(path)
             broker = detection.suggested_broker
-            account = resolve_account_for_broker(broker, settings) if broker else None
-            # 標準模板：若列內已有 account，且設定缺預設，優先用內容帳戶（仍受 Apply mismatch 防護）
-            if detection.selected_profile == "standard_trade_csv_v1" and not account:
-                _b, peeked_account = peek_standard_trade_broker_account(path)
-                if peeked_account:
-                    account = peeked_account
+            content_account: str | None = None
+            if detection.selected_profile == "standard_trade_csv_v1":
+                _b, content_account = peek_standard_trade_broker_account(path)
+            account = (
+                resolve_account_for_broker(
+                    broker,
+                    settings,
+                    profile_id=detection.selected_profile,
+                    content_account=content_account,
+                )
+                if broker
+                else None
+            )
             rows.append(
                 {
                     "file": str(path),
@@ -850,12 +857,17 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
     if getattr(args, "files", None):
         selected_names = {n.strip() for n in str(args.files).split(",") if n.strip()}
 
+    from backend.services.batch_workflow_service import peek_standard_trade_broker_account
+
+    human = bool(getattr(args, "human_summary", False))
     plans: list[dict[str, str]] = []
     skipped: list[dict[str, str]] = []
     candidate_brokers: set[str] = set()
+    selected_count = 0
     for row in scanned:
         if selected_names is not None and row["file_name"] not in selected_names:
             continue
+        selected_count += 1
         profile = row.get("selected_profile")
         broker = row.get("suggested_broker")
         reason = str(row.get("reason") or "needs_manual")
@@ -899,13 +911,33 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
             }
         )
 
-    if not plans:
-        print("沒有可匯入的檔案（無法辨識、產品不相容或缺少券商）。")
-        for item in skipped:
+    def _print_skip_list(items: list[dict[str, str]]) -> None:
+        if not items:
+            return
+        print("—— 跳過／拒絕檔案 ——")
+        for item in items:
             name = Path(item["file"]).name
             zh = item.get("reason_zh") or label_detect_reason(item.get("reason"))
             print(f" · {name}：{zh}")
-        print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
+        print()
+
+    def _print_batch_counts(*, selected: int, importable: int, rejected: int) -> None:
+        print(
+            "批次統計："
+            f"已選 {format_display_number(selected)}｜"
+            f"可匯入 {format_display_number(importable)}｜"
+            f"拒絕／跳過 {format_display_number(rejected)}"
+        )
+        print()
+
+    if not plans:
+        print("沒有可匯入的檔案（無法辨識、產品不相容或缺少券商）。")
+        _print_skip_list(skipped)
+        _print_batch_counts(
+            selected=selected_count, importable=0, rejected=len(skipped)
+        )
+        if not human:
+            print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
         return 1, False
 
     # CR-03：混合券商 + 無範圍全域 --account → 寫入前拒絕
@@ -917,11 +949,16 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
 
     resolved_plans: list[dict[str, str]] = []
     for plan in plans:
+        content_account: str | None = None
+        if plan["profile"] == "standard_trade_csv_v1":
+            _b, content_account = peek_standard_trade_broker_account(Path(plan["file"]))
         account = resolve_account_for_broker(
             plan["broker"],
             settings,
             cli_broker=args.broker,
             cli_account=args.account,
+            profile_id=plan["profile"],
+            content_account=content_account,
         )
         if not account:
             skipped.append(
@@ -939,11 +976,12 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
 
     if not plans:
         print("沒有可匯入的檔案（缺少帳戶或其他條件未滿足）。")
-        for item in skipped:
-            name = Path(item["file"]).name
-            zh = item.get("reason_zh") or label_detect_reason(item.get("reason"))
-            print(f" · {name}：{zh}")
-        print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
+        _print_skip_list(skipped)
+        _print_batch_counts(
+            selected=selected_count, importable=0, rejected=len(skipped)
+        )
+        if not human:
+            print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
         return 1, False
 
     preview_rows = []
@@ -974,7 +1012,6 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 "guard_account_mismatch": int(guard.get("account_mismatch") or 0),
             }
         )
-    human = bool(getattr(args, "human_summary", False))
     if human:
         print()
         print("—— 預覽摘要 ——")
@@ -986,11 +1023,17 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 )
             )
             print()
+        _print_skip_list(skipped)
+        _print_batch_counts(
+            selected=selected_count,
+            importable=len(preview_rows),
+            rejected=len(skipped),
+        )
         print(
-            f"合計：已選 {format_display_number(len(preview_rows))} 檔｜"
+            f"合計：可匯入 {format_display_number(len(preview_rows))} 檔｜"
             f"初步解析交易 {format_display_number(sum(int(r['trade_count']) for r in preview_rows))}｜"
             f"錯誤 {format_display_number(sum(int(r['error_count']) for r in preview_rows))}｜"
-            f"待人工／跳過 {format_display_number(len(skipped))}"
+            f"拒絕／跳過 {format_display_number(len(skipped))}"
         )
         print("（初步解析 ≠ 保證可入帳；最終以 Apply 實際入帳為準）")
         print()
@@ -1122,8 +1165,14 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
             for row in applied:
                 print(format_apply_result_block(row))
                 print()
+            _print_skip_list(skipped)
             ok = sum(1 for r in applied if int(r.get("error_count") or 0) == 0 and not r.get("move_error"))
             bad = len(applied) - ok
+            _print_batch_counts(
+                selected=selected_count,
+                importable=len(applied),
+                rejected=len(skipped),
+            )
             print(
                 "整體摘要："
                 f"成功／無錯誤 {format_display_number(ok)} 檔｜"
