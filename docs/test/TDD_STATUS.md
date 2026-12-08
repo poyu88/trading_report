@@ -1838,8 +1838,8 @@
 | CR-B01 | **CLEARED**（非阻擋 Warning＋status `completed_with_warnings`；CASH 仍配對） |
 | Development CR | **PASS WITH NOTES**（永豐 `資買` 維持 GAP；正式 Migration 未做；Owner 現用 DB 未動） |
 | 原 Candidate | **保留** `3404ef9`／FAIL Evidence |
-| Delta Candidate | （Commit 後填入） |
-| Freeze tip | （doc Commit 後 tip） |
+| Delta Candidate | **`74fae2d`**（`74fae2daaaff94e8d1f3a77a23ca4b8a0e5c51ee`） |
+| Freeze tip | （本 doc Commit 之後 tip） |
 
 ### 1.107 FR-15 Stage 1 — MARGIN Product Contract／Data Model／Ingest
 
