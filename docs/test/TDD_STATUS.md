@@ -1784,7 +1784,7 @@
 | Temporary Artifact Cleanup | **保留**：全部正式 Evidence／UAT／Gate。**清理**：本 Closeout 輪無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
 | Closeout 文件 Commit | **`2992753`** — `doc：完成 FR-14 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`6e41b15`） |
 | master tip（Closeout 後） | **≥ `2992753`**（≠ Merge `c844a13`；後續純文件 tip 前進不改寫上列不可變 SHA） |
-| GitHub CI（master／Closeout docs） | Push 後回填 |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 47965538792](https://github.com/poyu88/trading_report/actions/runs/47965538792)（tip 含 `2992753`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
