@@ -1702,8 +1702,9 @@
 | Formal DB／Incident | **OPEN**；未存取正式 TW／CB DB |
 | Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s6_cli_dev_20261208/`；UAT DB `data/uat/complex_brokerage/fr14_s6_cli_dev.db`；既有 S2～S5 Evidence。**清理**：無多餘 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
 | 禁止（Freeze 後） | Independent CR、Owner Acceptance、Stage 6 CLOSED 宣告、正式 Migration、Push／PR／Merge、改寫 Stage 2～5 Accepted Candidates |
-| Freeze 文件 Commit | （本 tip；僅 docs；產品碼仍＝Candidate） |
-| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/` |
+| Freeze 文件 Commit | **`b710d3b`** — `doc：登錄 FR-14 Stage 6 Candidate Freeze`（僅 docs；產品碼仍＝`d5c036d`） |
+| Freeze tip／HEAD | **`b710d3b`**（產品 Candidate＝`d5c036d`；Stage 2～5 Accepted 未改寫；**未** Push） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
 
