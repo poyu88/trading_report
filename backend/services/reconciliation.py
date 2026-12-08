@@ -19,6 +19,7 @@ from backend.db.models import (
 )
 from backend.domain.models import OpeningLot, txt_to_decimal
 from backend.services.allocation_service import quantity_conservation
+from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
 
 
 @dataclass
@@ -31,6 +32,7 @@ class AuditSummary:
     allocation_count: int
     issue_count: int
     blocking_issue_count: int
+    margin_excluded_count: int
     conservation_ok: bool
     commission_total: str
     tax_total: str
@@ -88,6 +90,9 @@ def build_audit(session: Session, account_id: str, run_id: str | None = None) ->
     commission = sum((txt_to_decimal(t.commission_txt) for t in trades), Decimal(0))
     tax = sum((txt_to_decimal(t.tax_txt) for t in trades), Decimal(0))
 
+    margin_excluded_count = sum(
+        1 for i in issues if i.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+    )
     return AuditSummary(
         account_id=account_id,
         run_id=run.id if run else None,
@@ -97,6 +102,7 @@ def build_audit(session: Session, account_id: str, run_id: str | None = None) ->
         allocation_count=len(allocations),
         issue_count=len(issues),
         blocking_issue_count=sum(1 for i in issues if i.severity == "blocking"),
+        margin_excluded_count=margin_excluded_count,
         conservation_ok=bool(cons["ok"]),
         commission_total=str(commission),
         tax_total=str(tax),

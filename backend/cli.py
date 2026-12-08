@@ -488,6 +488,11 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
         account_id = _resolve_account_id(session, args.account)
         run, result = match_fifo_for_account(session, account_id)
         session.commit()
+        from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+
+        margin_excluded = sum(
+            1 for i in result.issues if i.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+        )
         print(
             json.dumps(
                 {
@@ -496,6 +501,7 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
                     "allocations": len(result.allocations),
                     "issues": len(result.issues),
                     "blocking": result.blocking,
+                    "margin_excluded_count": margin_excluded,
                     "unsold_lots": len(result.unsold),
                 },
                 ensure_ascii=False,
@@ -749,6 +755,7 @@ def _cmd_audit(args: argparse.Namespace, db_path: Path) -> int:
                     "allocation_count": summary.allocation_count,
                     "issue_count": summary.issue_count,
                     "blocking_issue_count": summary.blocking_issue_count,
+                    "margin_excluded_count": summary.margin_excluded_count,
                     "conservation_ok": summary.conservation_ok,
                     "commission_total": summary.commission_total,
                     "tax_total": summary.tax_total,

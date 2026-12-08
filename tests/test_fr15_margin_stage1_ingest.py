@@ -197,6 +197,11 @@ def test_fifo_skips_margin_does_not_treat_as_cash() -> None:
     unsold_ids = {u.buy_trade_id for u in result.unsold}
     assert "c1" in unsold_ids
     assert "m1" not in unsold_ids
+    margin_issues = [
+        i for i in result.issues if i.issue_code == "MARGIN_EXCLUDED_FROM_FIFO"
+    ]
+    assert len(margin_issues) == 2
+    assert result.blocking is False
 
 
 def test_report_guard_blocks_complete_report_when_margin_present(tmp_path: Path) -> None:

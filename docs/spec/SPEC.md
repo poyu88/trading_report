@@ -390,7 +390,7 @@ ON trades(account_id, symbol, currency, trade_date, trade_time);
 ### 6.1 Scope 與排序
 
 分組鍵：`account_id, symbol, currency, trade_type`；CASH、DAY_TRADE、MARGIN 為獨立 pool。
-- **MARGIN（FR-15 Stage 1）**：僅入庫與隔離；`run_fifo` **略過** MARGIN 組（**禁止**落入 `_run_cash_group`）。MARGIN FIFO Adapter／本金片段投影＝後續 Stage；未完成前財務報表須拒絕誤稱完整輸出（`MARGIN_FINANCE_NOT_IMPLEMENTED`）。
+- **MARGIN（FR-15 Stage 1）**：僅入庫與隔離；`run_fifo` **略過** MARGIN 組（**禁止**落入 `_run_cash_group`）。每筆略過之 MARGIN 須寫入非阻擋 `reconciliation_issues`（`issue_code=MARGIN_EXCLUDED_FROM_FIFO`，`severity=warning`）；AllocationRun 為 `completed_with_warnings`（無其他 blocking 時）；Audit／CLI 須揭露 `margin_excluded_count`。MARGIN FIFO Adapter／本金片段投影＝後續 Stage；未完成前財務報表須拒絕誤稱完整輸出（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 `--allow-partial` 繞過）。
 
 - **CASH（Two-Pass）**：按交易日處理。
   - **Pass 1（不變）**：每日先以**開盤前可用庫存**（含期初 lot 與先前日期買進剩餘）沖減當日全部 SELL，再將當日 BUY 入庫；Pass 1 **不**用當日 BUY 解套當日 SELL。即使來源有 `trade_time`／`trade_sequence`，亦不依真實成交時間穿插買賣。同側決定性會計穩定鍵 `_cash_day_sort_key`＝`(trade_time or "", trade_sequence or INF, source_order, trade_id)`：有 time／seq 時僅用於**同側**排序；`source_order`／CSV 列號**不得**宣稱＝真實成交時間。同日缺序**不再**標 `ORDER_AMBIGUITY`。Pass 1 配對之 `match_type=STANDARD_FIFO`。

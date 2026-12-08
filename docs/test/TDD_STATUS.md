@@ -1828,6 +1828,19 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.108 FR-15 Stage 1 — ChatGPT CR-B01 Delta Remediation
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | PR #30；Candidate `3404ef9`；Freeze tip `179fa6a`；ChatGPT CR **FAIL**（CR-B01） |
+| RED／GREEN | `tests/test_fr15_stage1_cr_b01_margin_warning.py`；`run_fifo` MARGIN → `MARGIN_EXCLUDED_FROM_FIFO` warning；Audit／CLI `margin_excluded_count`；報表閘不可 Allow Partial 繞過；券商合成 E2E；Alembic 保全既有 CASH |
+| REGRESSION | `uv run --locked pytest -q` → **644 passed／1 skipped**／175.82s；Exit **0**；`ruff check .` Exit **0** |
+| CR-B01 | **CLEARED**（非阻擋 Warning＋status `completed_with_warnings`；CASH 仍配對） |
+| Development CR | **PASS WITH NOTES**（永豐 `資買` 維持 GAP；正式 Migration 未做；Owner 現用 DB 未動） |
+| 原 Candidate | **保留** `3404ef9`／FAIL Evidence |
+| Delta Candidate | （Commit 後填入） |
+| Freeze tip | （doc Commit 後 tip） |
+
 ### 1.107 FR-15 Stage 1 — MARGIN Product Contract／Data Model／Ingest
 
 | 項目 | 結果 |

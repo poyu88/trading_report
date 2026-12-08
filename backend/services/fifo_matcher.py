@@ -17,6 +17,7 @@ from backend.domain.models import Allocation, LotRemaining, OpeningLot, Reconcil
 MATCH_TYPE_STANDARD = "STANDARD_FIFO"
 MATCH_TYPE_SAME_DAY = "SAME_DAY_RECONCILED"
 MATCH_TYPE_DAY_TRADE = "DAY_TRADE_FIFO"
+ISSUE_MARGIN_EXCLUDED_FROM_FIFO = "MARGIN_EXCLUDED_FROM_FIFO"
 
 
 @dataclass(frozen=True)
@@ -455,7 +456,25 @@ def run_fifo(
             )
         elif trade_type == "MARGIN":
             # Stage 1 安全閘：禁止誤當 CASH；不建立第二套 FIFO。
-            continue
+            # CR-B01：略過須記非阻擋 Warning，揭露排除筆數／尚未支援融資配對。
+            for t in group_trades:
+                issues.append(
+                    ReconciliationIssue(
+                        issue_code=ISSUE_MARGIN_EXCLUDED_FROM_FIFO,
+                        severity="warning",
+                        trade_id=t.trade_id,
+                        detail={
+                            "excluded_count": 1,
+                            "trade_type": "MARGIN",
+                            "symbol": t.symbol,
+                            "side": t.side,
+                            "message": (
+                                "FR-15 Stage 1：MARGIN 未參與 FIFO 配對"
+                                "（融資 FIFO Adapter 尚未實作）"
+                            ),
+                        },
+                    )
+                )
         else:
             for t in group_trades:
                 issues.append(

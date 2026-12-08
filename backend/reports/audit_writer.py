@@ -44,6 +44,7 @@ def write_audit_files(
         "allocation_count": audit.allocation_count,
         "issue_count": audit.issue_count,
         "blocking_issue_count": audit.blocking_issue_count,
+        "margin_excluded_count": audit.margin_excluded_count,
         "conservation_ok": audit.conservation_ok,
         "commission_total": audit.commission_total,
         "tax_total": audit.tax_total,
