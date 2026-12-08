@@ -263,13 +263,19 @@
 - Independent CR **PASS WITH NOTES**；Owner Excel Preview／讀回／財務對帳／匯出閘 **ACCEPTED**；Owner Final Acceptance **ACCEPTED**。
 - **不**含完整 CLI／正式 Migration。
 
-**後續 Stage（另案授權）**
+**Stage 6（CLI／Product Integration；Owner 授權開發 2026-12-08）**
 
-| Stage | ID（草案） | 內容 |
-|---|---|---|
-| 6+ | CLI／正式 Migration | 完整 CLI／選單等 |
+- Stage ID＝`fr14_stage6_cli_product_integration`；見 SPEC §9.3.10。
+- 台股／複委託產品選擇；重用既有 `workflow menu` 與 Stage 2～5 服務；完整 CLI `cb`（preview／apply／FIFO／財務四態／年度與個股 Excel）。
+- 維持匯出安全閘與產品／DB 隔離；**不**含正式 Migration／Push／PR／Merge。
 
-細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～1.96。
+**後續（另案授權）**
+
+| 項目 | 內容 |
+|---|---|
+| 正式 Migration／交付 | 正式 CB DB、Push／PR／Merge 等 |
+
+細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74 起。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
@@ -365,7 +371,7 @@
 7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
 8. 個股全歷史報表之未實現損益與評價價？**已定案（FR-13）：** 本產品不提供手動評價價、行情下載或外部 API；未結清損益欄位留白；保留剩餘股數／剩餘成本／已有合法費用。K 線關聯屬 Future／DEFERRED。
 9. 個股報表是否新增持久化股票主檔／Schema？**Stage 1 不授權**；**Stage 2（2026-12-03）已核准並授權實作** `stock_master`（`stock_id` 自然主鍵）；Formal DB Migration 另授權。
-10. 複委託／海外市場是否併入台股 `trades` 與同一正式 DB？**已定案（FR-14）**：**否**。獨立產品 DB；共用 FIFO 核心；專屬八費與財務政策；見 SPEC §9.3。Stage 1＝契約 **LOCKED**；Stage 2 Ingest＝**CLOSED WITH NOTES**；Stage 3 FIFO Adapter＝**CLOSED WITH NOTES**；Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted＠`bb79782`；Failed `692e876` 史保留）；Stage 5 Excel＝**CLOSED WITH NOTES**（Accepted＠`3298041`）；Stage 6＋／正式 Migration 另案授權。
+10. 複委託／海外市場是否併入台股 `trades` 與同一正式 DB？**已定案（FR-14）**：**否**。獨立產品 DB；共用 FIFO 核心；專屬八費與財務政策；見 SPEC §9.3。Stage 1＝契約 **LOCKED**；Stage 2 Ingest＝**CLOSED WITH NOTES**；Stage 3 FIFO Adapter＝**CLOSED WITH NOTES**；Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted＠`bb79782`；Failed `692e876` 史保留）；Stage 5 Excel＝**CLOSED WITH NOTES**（Accepted＠`3298041`）；Stage 6 CLI＝**Owner 授權開發中**（§9.3.10）；正式 Migration／交付另案授權。
 
 ## 12. V1 不做的事
 

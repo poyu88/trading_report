@@ -493,7 +493,7 @@ def test_sh43_menu_option_10_and_cancel_paths() -> None:
     """SH-43：workflow menu 新增選項 10；保留 0～9；含取消文案路徑。"""
     from backend import cli as cli_mod
 
-    src = inspect.getsource(cli_mod._run_workflow_menu)
+    src = inspect.getsource(cli_mod._run_tw_workflow_menu)
     assert "_menu_option_label(10," in src or "10." in src
     assert "個股" in src or "股票" in src
     assert "年度 FIFO 交易報表" in src

@@ -440,7 +440,7 @@ def test_s2_10_allow_partial_mode(tmp_path: Path) -> None:
 def test_s2_11_menu_entries_exist_in_cli_source() -> None:
     from backend import cli as cli_mod
 
-    src = inspect.getsource(cli_mod._run_workflow_menu)
+    src = inspect.getsource(cli_mod._run_tw_workflow_menu)
     # 主選單編號可為對齊格式（_menu_option_label）；關鍵是選項名稱仍在
     assert ("_menu_option_label(8," in src or "8." in src) and "FIFO" in src
     assert ("_menu_option_label(9," in src or "9." in src) and (
