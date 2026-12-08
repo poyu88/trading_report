@@ -1256,7 +1256,7 @@
 | 4 | `fr14_stage4_finance_projection` | **CLOSED WITH NOTES**（Accepted Candidate **`bb79782`**；CR-B01 **CLOSED**；Failed **`692e876`** 史保留；§1.92～1.93） |
 | 5 | `fr14_stage5_excel_report` | **CLOSED WITH NOTES**（Accepted Candidate **`3298041`**；§1.96） |
 | 6 | `fr14_stage6_cli_product_integration` | **CLOSED WITH NOTES**（Accepted Candidate **`6e41b15`**；原 Candidate **`d5c036d`** 史保留；§1.97～1.101） |
-| 6+ | 正式 Migration／交付 | 待另案授權 |
+| 6+ | 正式 Migration／正式 CB DB 啟用 | 待另案授權（≠ FR-14 母功能工程結案） |
 
 ### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
 
@@ -1760,7 +1760,30 @@
 | 正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
 | FR-14 整體階段 | Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**；正式 Migration／母功能最終交付（Push／PR／Merge）＝**另案**；**不**宣告 FR-14 母功能已 Merge／CLOSED |
 | Temporary Artifact Cleanup | **保留**：`fr14_s6_cli_dev_20261208/`；`fr14_s6_idcr_cli_20261208/`；`fr14_s6_idcr_ux_20261208/`；`fr14_s6_owner_uat_20261208/`（含 BLOCKED／UX Fix Evidence）；`fr14_s6_owner_retest_20261208/`（Owner 重驗）；UAT DB `fr14_s6_*`；私人 Gate Sample；既有 S2～S5 Evidence。**清理**：本 Closeout 輪無新增 Clean Clone／venv；IDCR 隔離 worktree＋`.venv` 已於 Delta CR 輪移除。**未清理**：正式 DB／Downloads／歷史私人備份／S2～S5 證據 |
-| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`6e41b15`；Commit 後回報實際 SHA） |
+| Closeout 文件 Commit | **`78258ac`** — `doc：完成 FR-14 Stage 6 Final Closeout 登錄`（僅 docs；產品碼仍＝`6e41b15`） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.102 FR-14 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-08：正式授權 PR #28 Merge 及母功能 Final Closeout（文件 Commit／Push／CI 確認） |
+| Merge Gate | master＝`0d02c7d`；PR Head＝`78258ac`；CI `47963702896` SUCCESS；Candidate `6e41b15` ancestor；產品碼無 diff；mergeable **CLEAN**；Blocking **無**；管理審查 **PASS WITH NOTES** |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；完整歷史與 Candidate／Failed／Freeze／Closeout SHA **保留** |
+| PR | [#28](https://github.com/poyu88/trading_report/pull/28) **MERGED** |
+| Merge Commit | **`c844a13`** — `Merge pull request #28 from poyu88/feature/fr14-stage2-ingest`（parents：`0d02c7d`＋`78258ac`） |
+| Accepted Product Candidate | **`6e41b15`**（master ancestor；`backend`／`tests`／lockfile vs tip **零 diff**） |
+| Stage 完成 | Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 **`d5c036d`**／**`692e876`**／**`403f787`**／**`decfa66`** 史保留） |
+| 本機／遠端 master（Merge 後） | tip＝**`c844a13`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | **PASS** — [run 47964396375](https://github.com/poyu88/trading_report/actions/runs/47964396375)（ruff／pytest SUCCESS；head `c844a13`） |
+| Owner UAT／Final Acceptance | **PASS WITH NOTES**／**ACCEPTED**（不變；首次 BLOCKED／重驗分列） |
+| FR-14 母功能結案 | **CLOSED WITH NOTES**（Stage 1～6 工程交付完成；Notes 保留；正式 Migration／正式 CB DB 啟用 **另案**；≠ 正式 DB 恢復安全） |
+| Evidence（保留） | `output/uat_complex_brokerage/fr14_s*`（含 IDCR／Owner UAT BLOCKED／retest）；UAT DB `data/uat/**/fr14_s*`；私人 Gate Sample；S2～S5 Evidence；feature branch 本機／遠端 **保留**（未刪） |
+| Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；Incident **OPEN**；VP-TR-005／VP-TR-009／CR-06C／EB-TR-001／既有 PENDING／FAIL／DEFERRED **維持** |
+| Non-blocking Notes（母功能保留） | （1）台股「離開程式」仍結束整個 menu；（2）部分 CLI／選單工程式文案；（3）私人 Sample 選項依本機 Gate；（4）UAT 預設輸出目錄便利路徑；（5）僅永豐 CB profile；（6）`--allow-partial` 不得繞過 REVIEW／BLOCKING 匯出閘；（7）VP-TR-009／CR-06C **PENDING**；（8）正式 Migration **NOT AUTHORIZED**；（9）歷史 FAIL／首次 UAT BLOCKED／原 Candidate 史保留 |
+| Temporary Artifact Cleanup | **保留**：全部正式 Evidence／UAT／Gate。**清理**：本 Closeout 輪無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`6e41b15`；Commit／Push 後回報實際 SHA） |
+| master tip（Closeout 後） | **≥ 本 tip**（≠ Merge `c844a13`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
@@ -1962,7 +1985,8 @@
 | `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過；最終 Candidate **`ada6891`** | 過期 run 文案微調 | Dev **512／1**；IDCR 隔離 **506／4**；Targeted 19；ruff Exit 0 | Accepted＠`ada6891`；FA **ACCEPT**；PR #27 Merge `ea16138`；FR-13 **CLOSED WITH NOTES**（§1.73）；Incident／VP-TR-005 維持 |
 | `fr14_stage2_ingest_v1` | FR-14 Stage 2：獨立 CbBase／alembic_cb／永豐複委託匯入；DB 隔離閘；Migration URL 防 env 劫持 | 2026-12-05；B01／B02／B03 反例 RED 見各 Remediation 輪 | 產品 Candidate **`763f8c6`**；Failed `403f787`／`decfa66` 史保留 | 共用 `db_guard` | Freeze **533／2**；IDCR 隔離 **527／5**；probe **14／14**；Sample 19／19 | Stage 2 **CLOSED WITH NOTES**（§1.83）；私人 Sample **PASS**；VP-TR-009／Stage 3 **未**；Incident **OPEN** |
 | `fr14_stage6_cli_v1` | FR-14 Stage 6：產品選擇＋`cb` CLI＋複委託子選單；重用 S2～S5；匯出閘不可 Allow Partial 繞過 | 2026-12-08；缺 `cb`／選單 → **9 failed／2 passed** | `cli_orchestration`＋`cli.py`＋§9.3.10；目標 **11 passed** | FR-12／13 選單測改查 `_run_tw_workflow_menu` | Targeted 49；全量 **583／1**；ruff Exit 0 | 原 Candidate **`d5c036d`**／Freeze tip **`0abef29`**；原 IDCR PASS WITH NOTES；Owner UAT 曾 BLOCKED；史保留 |
-| `fr14_stage6_uat_ux_fix_v1` | FR-14 Stage 6：選單結果停留、匯入提示／路徑錯誤、報表完整路徑；私人 Sample 互動選單 E2E | 2026-12-08；ux pause／路徑／提示未滿足 → RED | `cli.py` UX helpers＋`test_fr14_stage6_uat_ux_fix.py`；目標 **17** Stage6 測 passed | 既有 cancel／finance 輸入序列適配 | Targeted 17；全量 **589／1**；ruff Exit 0；IDCR Delta Targeted **73** | Accepted＠**`6e41b15`**；Stage 6 **CLOSED WITH NOTES**（§1.101）；Owner UAT 重驗 PASS WITH NOTES；FA **ACCEPTED**；Migration／Push **未**；Incident **OPEN** |
+| `fr14_stage6_uat_ux_fix_v1` | FR-14 Stage 6：選單結果停留、匯入提示／路徑錯誤、報表完整路徑；私人 Sample 互動選單 E2E | 2026-12-08；ux pause／路徑／提示未滿足 → RED | `cli.py` UX helpers＋`test_fr14_stage6_uat_ux_fix.py`；目標 **17** Stage6 測 passed | 既有 cancel／finance 輸入序列適配 | Targeted 17；全量 **589／1**；ruff Exit 0；IDCR Delta Targeted **73** | Accepted＠**`6e41b15`**；Stage 6 **CLOSED WITH NOTES**（§1.101）；母功能 Merge／Closeout 見 §1.102 |
+| `fr14_final_closeout_v1` | FR-14 母功能 Merge＋Final Closeout：PR #28／Merge `c844a13`／CI／文件結案 | N/A（documentation-only） | PRD／SPEC／TDD_STATUS §1.102；Milestone C9 對齊 | 無產品碼 | Merge CI **47964396375** SUCCESS；Closeout docs CI 見本節 tip | FR-14＝**CLOSED WITH NOTES**；正式 Migration **另案**；Incident **OPEN** |
 
 **記錄欄位最低要求**
 
@@ -2120,4 +2144,6 @@ uv run pytest -v --tb=line
 | 2026-12-08 | **`fr14_stage6_cli_product_integration_v1`**：Owner 授權 Stage 6；§9.3.10；`cb` CLI＋產品選擇／複委託選單；RED 9 failed → GREEN 11 passed；Targeted 49；ruff Exit 0；全量 **583 passed／1 skipped**／106.93s；Evidence `fr14_s6_cli_dev_20261208`；Development CR **PASS WITH NOTES**；見 §1.97；Candidate／Freeze 見 §1.98；Independent CR／Owner Acceptance／正式 Migration／Push／PR／Merge **未**執行；正式 DB 未存取。 |
 | 2026-12-08 | **`fr14_stage6_candidate_freeze_v1`**：Development PASS WITH NOTES 後 Candidate LOCKED；Freeze tip 本列；Freeze 驗證 11 passed／ruff Exit 0／REGRESSION 583／1；Independent CR／Owner Acceptance／CLOSED／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.98。 |
 | 2026-12-08 | **`fr14_stage6_uat_ux_fix_v1`**：Owner UAT BLOCKED（訊息閃失／匯入提示不足）；根因 early-return 無 pause＋裸路徑；RED→GREEN；互動選單 E2E 36／19／PASS／報表；Targeted 17；ruff Exit 0；全量 **589 passed／1 skipped**／125.97s；Development CR **PASS WITH NOTES**；見 §1.99；新 Candidate／Freeze 見 §1.100；原 `d5c036d`／`0abef29`／IDCR Evidence 保留；Independent Delta CR／Owner Acceptance／CLOSED／Push／PR／Merge **未**執行；正式 DB 未存取。 |
-| 2026-12-08 | **`fr14_stage6_final_closeout_v1`**：Owner 裁示 UAT **PASS WITH NOTES**／Final Acceptance **ACCEPTED**／Blocking 0；Accepted Candidate **`6e41b15`**；Stage 6 **CLOSED WITH NOTES**；原 `d5c036d`／首次 IDCR／BLOCKED UAT／Delta IDCR 史保留；documentation-only Closeout；正式 DB 未存取；Migration／Push／PR／Merge **未**執行；見 §1.101。 |
+| 2026-12-08 | **`fr14_stage6_final_closeout_v1`**：Owner 裁示 UAT **PASS WITH NOTES**／Final Acceptance **ACCEPTED**／Blocking 0；Accepted Candidate **`6e41b15`**；Stage 6 **CLOSED WITH NOTES**；原 `d5c036d`／首次 IDCR／BLOCKED UAT／Delta IDCR 史保留；documentation-only Closeout；正式 DB 未存取；見 §1.101。 |
+| 2026-12-08 | **`fr14_pr28_merge_v1`**：Owner 授權 Merge；PR #28 **MERGED**（merge commit **`c844a13`**）；master CI **PASS** run `47964396375`；Accepted `6e41b15` 產品碼等價；完整歷史保留；見管理審查 PASS WITH NOTES。 |
+| 2026-12-08 | **`fr14_final_closeout_v1`**：Owner 授權母功能 Final Closeout；FR-14＝**CLOSED WITH NOTES**；登錄 PR／Merge／CI；Milestone C9 對齊；documentation-only Commit／Push／CI；正式 Migration／Incident／PENDING 維持；見 §1.102。 |

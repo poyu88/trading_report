@@ -778,7 +778,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-08）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted **`bb79782`**；CR-B01 **CLOSED**；§1.93；Failed **`692e876` LOCKED** 史保留）。Stage 5 Excel＝**CLOSED WITH NOTES**（Accepted **`3298041`**；§9.3.9；TDD_STATUS §1.96）。Stage 6 CLI／Product Integration＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；原 Candidate **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101）。正式 Migration／Push／PR／Merge **仍未**授權。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-08）**：FR-14 母功能＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；PR [#28](https://github.com/poyu88/trading_report/pull/28) Merge **`c844a13`**；master CI **`47964396375` SUCCESS**；TDD_STATUS §1.102）。Stage 1＝**LOCKED**（§1.74）。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 **`d5c036d`**／**`692e876`** 史保留）。正式 Migration／正式 CB DB 啟用 **仍未**授權。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -885,7 +885,8 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 3 FIFO adapter | **CLOSED WITH NOTES**（Accepted **`55a15bc`**；§9.3.7；TDD_STATUS §1.86） |
 | 4 Finance projection | **CLOSED WITH NOTES**（Accepted **`bb79782`**；§9.3.8；CR-B01 **CLOSED**；§1.93；Failed `692e876` 史保留） |
 | 5 Excel 報表 | **CLOSED WITH NOTES**（Accepted **`3298041`**；§9.3.9；TDD_STATUS §1.96） |
-| 6 CLI／Product Integration | **CLOSED WITH NOTES**（Accepted **`6e41b15`**；原 **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101；正式 Migration 另案） |
+| 6 CLI／Product Integration | **CLOSED WITH NOTES**（Accepted **`6e41b15`**；原 **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101） |
+| 母功能 | **CLOSED WITH NOTES**（Merge **`c844a13`**／PR #28；§1.102；正式 Migration 另案） |
 | 6+ 正式 Migration／交付 | 待另案 |
 
 #### 9.3.6 Stage 2 Ingest 契約（CLOSED WITH NOTES）
@@ -1297,9 +1298,9 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 
 見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6 Owner UAT **PASS**；FR-13 Final Acceptance **ACCEPT**；Merge **`ea16138`**（§1.73）。
 
-### Milestone C9 — Complex Brokerage（FR-14；見 §9.3／TDD_STATUS §1.74～）
+### Milestone C9 — Complex Brokerage（FR-14；CLOSED WITH NOTES；見 §9.3／TDD_STATUS §1.102）
 
-Stage 1＝**LOCKED**。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 Candidate **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101）。正式 Migration／Push／PR／Merge **另案**。
+FR-14 母功能＝**CLOSED WITH NOTES**。Accepted Candidate **`6e41b15`**；PR #28 **MERGED**（Merge **`c844a13`**；master CI **`47964396375` SUCCESS**）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 Candidate **`d5c036d`** 史保留）。Owner UAT **PASS WITH NOTES**；Final Acceptance **ACCEPTED**。正式 Migration／正式 CB DB 啟用 **另案**（≠ 正式 DB 恢復安全；Incident **OPEN**）。
 
 ### Milestone D（P1）— Stats / UI
 
