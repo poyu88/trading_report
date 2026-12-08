@@ -232,7 +232,7 @@ def test_mixed_brokers_use_default_accounts_without_cli_account() -> None:
     )
     assert resolve_account_for_broker("富邦", settings) == "acct-fubon"
     assert resolve_account_for_broker("永豐", settings) == "acct-sinopac"
-    assert resolve_account_for_broker("群益", settings) is None
+    assert resolve_account_for_broker("群益", settings) == "default"
 
 
 def test_single_broker_global_account_allowed() -> None:

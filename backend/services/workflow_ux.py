@@ -47,9 +47,12 @@ def apply_file_selection_command(
 ) -> tuple[set[int], str]:
     """解析檔案選擇指令。
 
-    回傳 (新 selected, action)；action ∈ toggle|select_auto|clear|continue|back。
+    回傳 (新 selected, action)；action ∈ toggle|select_all|clear|continue|back。
+
+    ``a``＝選取清單內 **全部** ``0..total-1``（不靜默排除；``auto_indices`` 僅供相容保留，不再限制全選範圍）。
     編號為 1-based；內部索引 0-based。非法多選不得部分變更。
     """
+    _ = auto_indices
     text = raw.strip()
     if text == "0":
         return selected, "back"
@@ -57,7 +60,7 @@ def apply_file_selection_command(
         return selected, "continue"
     lower = text.lower()
     if lower == "a":
-        return set(auto_indices or set()), "select_auto"
+        return set(range(total)), "select_all"
     if lower == "n":
         return set(), "clear"
     if "," in text or text.isdigit():
@@ -228,6 +231,11 @@ def label_detect_reason(reason: object) -> str:
         "REFERENCE": "參考資料",
         "missing_account": "缺少帳戶",
         "needs_manual": "需人工確認",
+        "no_profile_match": "無法辨識格式",
+        "ambiguous_profile": "格式歧義，需人工確認",
+        "incompatible_complex_brokerage": "複委託內容，與台股資料庫不相容",
+        "incompatible_taiwan_equity": "台股內容，與複委託資料庫不相容",
+        "missing_broker": "無法判定券商",
     }
     key = str(reason or "").strip()
     return mapping.get(key, format_display_value(reason))

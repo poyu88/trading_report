@@ -31,7 +31,9 @@ from backend.services.batch_workflow_service import (
     ImportArchiveConfig,
     assert_account_cli_safe_for_batch,
     assert_isolated_db_path,
+    assert_tw_import_profile_allowed,
     classify_existing_batch,
+    classify_file_for_cb_import,
     detect_profile_candidates,
     evaluate_batch_exit_code,
     get_batch_archive_path,
@@ -856,17 +858,36 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
             continue
         profile = row.get("selected_profile")
         broker = row.get("suggested_broker")
+        reason = str(row.get("reason") or "needs_manual")
         if not profile:
             skipped.append(
                 {
                     "file": row["file"],
-                    "reason": str(row.get("reason") or "needs_manual"),
+                    "reason": reason,
+                    "reason_zh": label_detect_reason(reason),
                     "candidates": ",".join(row.get("profile_candidates") or []),
                 }
             )
             continue
+        try:
+            assert_tw_import_profile_allowed(str(profile))
+        except TradingReportError:
+            skipped.append(
+                {
+                    "file": row["file"],
+                    "reason": "incompatible_complex_brokerage",
+                    "reason_zh": label_detect_reason("incompatible_complex_brokerage"),
+                }
+            )
+            continue
         if not broker:
-            skipped.append({"file": row["file"], "reason": "missing_broker"})
+            skipped.append(
+                {
+                    "file": row["file"],
+                    "reason": "missing_broker",
+                    "reason_zh": label_detect_reason("missing_broker"),
+                }
+            )
             continue
         candidate_brokers.add(str(broker))
         plans.append(
@@ -879,7 +900,11 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
         )
 
     if not plans:
-        print("無可自動套用的檔案；請先設定券商預設帳戶或手動確認 Profile。")
+        print("沒有可匯入的檔案（無法辨識、產品不相容或缺少券商）。")
+        for item in skipped:
+            name = Path(item["file"]).name
+            zh = item.get("reason_zh") or label_detect_reason(item.get("reason"))
+            print(f" · {name}：{zh}")
         print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
         return 1, False
 
@@ -903,6 +928,7 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 {
                     "file": plan["file"],
                     "reason": "missing_account",
+                    "reason_zh": label_detect_reason("missing_account"),
                     "broker": plan["broker"],
                 }
             )
@@ -912,7 +938,11 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
     plans = resolved_plans
 
     if not plans:
-        print("無可自動套用的檔案；請先設定券商預設帳戶或手動確認 Profile。")
+        print("沒有可匯入的檔案（缺少帳戶或其他條件未滿足）。")
+        for item in skipped:
+            name = Path(item["file"]).name
+            zh = item.get("reason_zh") or label_detect_reason(item.get("reason"))
+            print(f" · {name}：{zh}")
         print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
         return 1, False
 
@@ -1017,6 +1047,7 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 )
                 continue
 
+            assert_tw_import_profile_allowed(plan["profile"])
             result = apply_import(
                 session,
                 source_path,
@@ -2710,16 +2741,25 @@ def _menu_cb_import(cb_db: Path, settings) -> None:
         _cb_wait_return()
         return
 
-    broker = input("券商名稱（Enter＝永豐複委託）：").strip() or "永豐複委託"
-    account = input("帳戶標籤（必填，例如 owner_uat）：").strip()
-    if not account:
-        print("帳戶標籤不可空白。")
+    compat = classify_file_for_cb_import(path)
+    if compat == "incompatible_taiwan_equity":
+        print("此檔案內容為台股格式，與複委託資料庫不相容。")
+        print("請改用「台股交易管理」匯入；不會依檔名關鍵字猜測產品。")
         _cb_wait_return()
         return
+    if compat == "unrecognized":
+        print("無法以複委託 Profile 辨識此檔案內容。")
+        print("請確認是否為永豐複委託 Excel（.xlsx）且表頭符合契約；不會猜測券商或產品。")
+        _cb_wait_return()
+        return
+
+    broker = input("券商名稱（Enter＝永豐複委託）：").strip() or "永豐複委託"
+    account = input("帳戶標籤（Enter＝default）：").strip() or "default"
     try:
         preview = preview_cb_import_cli(path, profile_id=PROFILE_SINOPAC_CB_XLSX_V1)
     except Exception as exc:  # noqa: BLE001
         print(f"預覽失敗：{exc}")
+        print("未寫入資料庫。")
         _cb_wait_return()
         return
     print(

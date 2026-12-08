@@ -1062,11 +1062,13 @@ uv run python -m backend.cli --db data/uat/example/target.db import trace --batc
 |---|---|
 | 命令 | `workflow menu`／`workflow scan`／`workflow apply-batch`；既有非互動 CLI 契約不變 |
 | 掃描 | 預設非遞迴；排除 `imported`／`review`／`failed`／`TEST_ONLY`；副檔名限 `.csv`／`.xls`／`.xlsx`／`.html`／`.htm`（遞迴同規則） |
-| 辨識 | 內容＋Profile Preview 可行性；單一明確匹配才自動選；歧義／未知交人工 |
-| 券商／帳戶 | Profile → 建議券商；帳戶＝券商私人預設；`--broker`+`--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account` |
+| 辨識 | **內容**＋Profile Preview 可行性；不以檔名／檔名關鍵字作為券商、Profile 或產品最終依據；單一明確匹配才自動選；歧義／未知／跨產品不相容須明示原因，不得猜測 |
+| 產品隔離 | 台股與複委託可共用 `input/`；台股流程排除複委託 Profile；複委託匯入拒絕台股內容；禁止跨產品錯誤寫入 |
+| 券商／帳戶 | Profile 契約 → 建議券商；帳戶＝各券商 `default_accounts`（已設定者不得靜默覆寫）；未設定時使用字面帳戶標籤 `default`（各券商獨立）；`--broker`+`--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account` |
+| 選檔 | 選單 `a`＝清單內全部檔案（不靜默排除未就緒項）；預覽／確認後才寫入 |
 | Preview／Apply | 先 Preview；確認 `YES` 後才寫入；`--yes` 仍執行 Preview 與安全閘門 |
 | DB 安全 | 拒絕正式 reserved `data/trading.db`；CLI 無 `--db`／無 `TRADING_DB_PATH` 時預設 `data/uat/tw_dev.db`；複委託預設 `data/uat/complex_brokerage/cb_dev.db`；UAT／歸檔建議另設 `TRADING_SOURCE_ARCHIVE_DIR` |
-| 選單 UX | 台股／複委託互動選單：執行結果、錯誤、取消、空資料訊息均須等待 Enter 後才返回上層（清屏前可閱讀） |
+| 選單 UX | 台股／複委託互動選單：執行結果、錯誤、取消、空資料訊息均須等待 Enter 後才返回上層（清屏前可閱讀）；自然繁體中文 |
 | 歸檔 | 使用者層：`imported`／`review`／`failed`；預設依券商、不依年月；移動前驗證 Archive 實體 SHA；不覆寫同名 |
 | Exit Code | 取消＝0；`auto_move_success=false`→`SKIPPED_BY_SETTING` 且可 Exit 0；真正 `move_error`／`error_count>0`／被跳過＝1；交易成功不因歸檔失敗回滾 |
 | 設定 | `data/user_workflow_settings.json` 或 `TRADING_WORKFLOW_SETTINGS_PATH`（私人；勿提交） |

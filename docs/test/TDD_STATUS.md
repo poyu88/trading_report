@@ -1787,6 +1787,28 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 47965538792](https://github.com/poyu88/trading_report/actions/runs/47965538792)（tip 含 `2992753`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | Formal `be1ad79`；原 Product Candidate **`9872310`**；Freeze tip `237f27b`；Independent CR **PASS WITH NOTES**；Owner UAT 未接受 |
+| Owner 裁示 | 各券商獨立 `default`；共用 input；不以檔名最終辨識；已設帳戶不覆寫 |
+| RED | `tests/test_owner_uat_dev_db_ux_delta.py`（全選／default／CB 誤選台股／CB 拒台股檔） |
+| GREEN | `a`→全清單；`FALLBACK_DEFAULT_ACCOUNT`；TW 偵測排除 CB Profile＋不相容標註；CB 匯入前內容相容檢查；繁中原因；寫入閘 |
+| 目標測 | `test_owner_uat_dev_db_ux_delta`＋相關 workflow UX／batch：**40 passed**（含既有） |
+| REGRESSION | `uv run --locked ruff check .` Exit **0**；`uv run --locked pytest -q` Exit **0**；**608 passed／1 skipped**／147.85s |
+| 保留 | 原 Candidate `9872310`／IDCR／Owner UAT 問題 Evidence |
+| 未改 | FIFO／核心財務／去重；不重開 FR-12／13／14；不 Push／PR／Merge |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Delta Candidate SHA | （Commit 後填入） |
+
+#### Development CR（Delta；≠ Independent Delta CR）
+
+| 判定 | **PASS WITH NOTES** |
+|---|---|
+| 通過 | 全選不再限 auto；未設定帳戶→`default` 且不寫回 settings；CB Profile 不再被台股選中；跨產品寫入有閘；繁中原因；回歸 608／1 |
+| Notes | （1）複委託選單帳戶空白改預設 `default`；（2）不相容檔仍可被 `a` 選入但匯入前跳過並明示原因；（3）原 Candidate `9872310` 保留；（4）本 Freeze ≠ Independent Delta CR／Owner UAT 接受 |
+
 ### 1.103 Development DB Policy／CLI UX Fix（Candidate Freeze）
 
 | 項目 | 結果 |
