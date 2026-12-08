@@ -1800,7 +1800,7 @@
 | 保留 | 原 Candidate `9872310`／Delta `1c169d1`／Evidence |
 | Development CR | **PASS WITH NOTES**（Notes：人機模式仍可有部分成功＋exit≠0；≠ ChatGPT Re-review／Owner UAT） |
 | Remediation Candidate | **`8e10129`**（`8e101290ea0343288d62847054edde02466666cb`） |
-| Freeze tip | （見後續 doc Commit） |
+| Freeze tip | **`40b2071`** |
 
 ### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
 
