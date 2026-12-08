@@ -1824,8 +1824,8 @@
 | Evidence（保留） | Candidate `9872310`／Delta `1c169d1`／Remediation `8e10129`／Freeze tip `c54fa0f`；Owner UAT 實測紀錄；feature branch 本機／遠端 **保留**（未刪） |
 | Temporary Artifact Cleanup | **保留**：UAT Evidence／開發 DB／gitignore `data/`／`input/`／`output/`。**清理**：本 Closeout 輪無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
 | Closeout 文件 Commit | **`26106b1`** — `doc：完成 PR #29 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`8e10129`） |
-| master tip（Closeout 後） | **≥ `26106b1`**（≠ Merge `d5797d4`；後續純文件 tip 前進不改寫上列不可變 SHA） |
-| GitHub CI（master／Closeout docs） | （Push 後補登） |
+| master tip（Closeout 後） | **≥ `d45d26e`**（Closeout `26106b1`；補登 tip `d45d26e`；≠ Merge `d5797d4`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
