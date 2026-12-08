@@ -85,7 +85,7 @@ def test_s6_main_menu_option_numbers_right_aligned_width_2() -> None:
     assert _menu_option_label(10, "個股全歷史交易報表") == "10. 個股全歷史交易報表"
     assert _menu_option_label(0, "離開程式") == " 0. 離開程式"
 
-    src = inspect.getsource(cli_mod._run_workflow_menu)
+    src = inspect.getsource(cli_mod._run_tw_workflow_menu)
     expected_titles = [
         (1, "批次匯入交易資料"),
         (2, "單一檔案預覽（不入帳）"),
@@ -104,6 +104,9 @@ def test_s6_main_menu_option_numbers_right_aligned_width_2() -> None:
     # 不得再使用未對齊的舊主選單字面量
     assert 'print("1. 批次匯入交易資料")' not in src
     assert 'print("10. 個股全歷史交易報表")' not in src
+    # FR-14：產品選擇層仍存在
+    root = inspect.getsource(cli_mod._run_workflow_menu)
+    assert "台股" in root and "複委託" in root
 
 
 def test_s6_stock_mode_prompts_clarify_fifo_not_settlement() -> None:

@@ -1,0 +1,83 @@
+"""複委託產品路徑與隔離閘門。"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from backend.config import DEFAULT_DB_PATH, PROJECT_ROOT
+from backend.domain.exceptions import TradingReportError
+
+DEFAULT_CB_DB_PATH = PROJECT_ROOT / "data" / "complex_brokerage.db"
+CB_PROFILES_DIR = PROJECT_ROOT / "configs" / "profiles"
+CB_SOURCE_ARCHIVE_DIR = PROJECT_ROOT / "data" / "cb_source_archive"
+
+
+def resolve_cb_db_path(cli_path: str | None = None) -> Path:
+    """解析複委託 DB 路徑（CLI 或 ``COMPLEX_BROKERAGE_DB_PATH``）。"""
+    if cli_path:
+        return Path(cli_path).expanduser().resolve()
+    env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
+    if env:
+        return Path(env).expanduser().resolve()
+    return DEFAULT_CB_DB_PATH.resolve()
+
+
+def resolve_cb_source_archive_dir(cli_path: str | None = None) -> Path:
+    """複委託來源歸檔目錄。"""
+    if cli_path:
+        return Path(cli_path).expanduser().resolve()
+    env = os.environ.get("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR")
+    if env:
+        return Path(env).expanduser().resolve()
+    return CB_SOURCE_ARCHIVE_DIR.resolve()
+
+
+def _has_exact_uat_path_segment(resolved: Path) -> bool:
+    """路徑分段精確等於 ``uat``（非 ``non_uat``／``evaluation`` 等子字串）。"""
+    return any(part.lower() == "uat" for part in resolved.parts)
+
+
+def _is_uat_prefixed_db_filename(resolved: Path) -> bool:
+    """Workflow §2.8：``data/uat_<主題>.db`` 檔名型。"""
+    name = resolved.name.lower()
+    return name.startswith("uat_") and name.endswith(".db")
+
+
+def is_cb_allowed_isolation_location(resolved: Path) -> bool:
+    """合法隔離範圍：精確 ``uat`` 路徑分段，或 ``uat_*.db`` 檔名。"""
+    return _has_exact_uat_path_segment(resolved) or _is_uat_prefixed_db_filename(
+        resolved
+    )
+
+
+def assert_cb_isolated_db_path(db_path: Path) -> Path:
+    """拒絕正式庫與非合法隔離路徑；不以裸 ``uat`` 子字串判定。"""
+    resolved = db_path.expanduser().resolve()
+    if resolved == DEFAULT_DB_PATH.resolve():
+        raise TradingReportError(
+            "拒絕使用台股正式 data/trading.db；複委託請使用隔離產品 DB"
+        )
+    if resolved == DEFAULT_CB_DB_PATH.resolve():
+        raise TradingReportError(
+            "拒絕使用正式 data/complex_brokerage.db；Stage 2 僅允許 disposable／UAT DB"
+        )
+    # 複委託產品永不寫入檔名 trading.db（即使位於 uat 分段下）
+    if resolved.name.lower() == "trading.db":
+        raise TradingReportError(
+            f"複委託拒絕目標檔名 trading.db：{resolved}；請改用隔離複委託 DB 檔名"
+        )
+    if (
+        resolved.name.lower() == "complex_brokerage.db"
+        and not is_cb_allowed_isolation_location(resolved)
+    ):
+        raise TradingReportError(
+            f"資料庫路徑疑似複委託正式庫：{resolved}；"
+            "請改用含路徑分段 uat 或檔名 uat_*.db 的隔離路徑"
+        )
+    if not is_cb_allowed_isolation_location(resolved):
+        raise TradingReportError(
+            f"資料庫路徑不在合法隔離範圍（須含路徑分段 uat 或檔名 uat_*.db）："
+            f"{resolved}"
+        )
+    return resolved

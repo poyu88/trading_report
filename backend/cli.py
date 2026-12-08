@@ -253,11 +253,65 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     wf_sub.add_parser("menu", help="互動式主選單（B1-A）", parents=[db_parent])
 
+    cb = sub.add_parser("cb", help="複委託產品線（FR-14；獨立 DB）")
+    cb.add_argument(
+        "--cb-db",
+        default=None,
+        help="複委託隔離 SQLite 路徑（或設 COMPLEX_BROKERAGE_DB_PATH）",
+    )
+    cb_sub = cb.add_subparsers(dest="cb_command", required=True)
+    cb_db = cb_sub.add_parser("db", help="複委託資料庫")
+    cb_db_sub = cb_db.add_subparsers(dest="cb_db_command", required=True)
+    cb_db_sub.add_parser("init", help="初始化／升級隔離複委託 schema")
+
+    cb_imp = cb_sub.add_parser("import", help="複委託匯入")
+    cb_imp_sub = cb_imp.add_subparsers(dest="cb_import_command", required=True)
+    cb_prev = cb_imp_sub.add_parser("preview", help="預覽（不入庫）")
+    cb_prev.add_argument("--file", required=True)
+    cb_prev.add_argument("--profile", default=None)
+    cb_apply = cb_imp_sub.add_parser("apply", help="確認後入庫")
+    cb_apply.add_argument("--file", required=True)
+    cb_apply.add_argument("--broker", required=True)
+    cb_apply.add_argument("--account", required=True)
+    cb_apply.add_argument("--profile", default=None)
+
+    cb_match = cb_sub.add_parser("match", help="複委託配對")
+    cb_match_sub = cb_match.add_subparsers(dest="cb_match_command", required=True)
+    cb_fifo = cb_match_sub.add_parser("fifo", help="執行 FIFO")
+    cb_fifo.add_argument("--broker", default=None)
+    cb_fifo.add_argument("--account", default=None)
+    cb_fifo.add_argument("--account-id", default=None, dest="account_id")
+
+    cb_rep = cb_sub.add_parser("report", help="複委託報表／財務")
+    cb_rep_sub = cb_rep.add_subparsers(dest="cb_report_command", required=True)
+    cb_fin = cb_rep_sub.add_parser("finance", help="財務投影與四態（不匯出）")
+    cb_fin.add_argument("--broker", default=None)
+    cb_fin.add_argument("--account", default=None)
+    cb_fin.add_argument("--account-id", default=None, dest="account_id")
+    cb_fin.add_argument("--as-of", default=None, dest="as_of")
+    cb_ann = cb_rep_sub.add_parser("annual", help="年度 Excel")
+    cb_ann.add_argument("--year", type=int, required=True)
+    cb_ann.add_argument("--broker", default=None)
+    cb_ann.add_argument("--account", default=None)
+    cb_ann.add_argument("--account-id", default=None, dest="account_id")
+    cb_ann.add_argument("--as-of", default=None, dest="as_of")
+    cb_ann.add_argument("--allow-partial", action="store_true", dest="allow_partial")
+    cb_ann.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    cb_stock = cb_rep_sub.add_parser("stock", help="個股 Excel")
+    cb_stock.add_argument("--broker", default=None)
+    cb_stock.add_argument("--account", default=None)
+    cb_stock.add_argument("--account-id", default=None, dest="account_id")
+    cb_stock.add_argument("--symbol", action="append", dest="symbols", default=None)
+    cb_stock.add_argument("--layout", default="per_stock")
+    cb_stock.add_argument("--as-of", default=None, dest="as_of")
+    cb_stock.add_argument("--allow-partial", action="store_true", dest="allow_partial")
+    cb_stock.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI 進入點：db／import／match／report／audit。
+    """CLI 進入點：db／import／match／report／audit／cb。
 
     Args:
         argv: 參數清單；``None`` 時使用 ``sys.argv``。
@@ -267,9 +321,11 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = _build_parser()
     args = parser.parse_args(argv)
-    db_path = resolve_db_path(args.db)
 
     try:
+        if args.command == "cb":
+            return _cmd_cb(args)
+        db_path = resolve_db_path(args.db)
         if args.command == "db":
             return _cmd_db(args, db_path)
         if args.command == "import":
@@ -1682,6 +1738,31 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
 
 
 def _run_workflow_menu(db_path: Path) -> int:
+    """產品線選擇：台股／複委託。"""
+    while True:
+        clear_terminal_if_tty()
+        print("=== 交易報表 — 產品選擇 ===")
+        print()
+        print(_menu_option_label(1, "台股交易管理"))
+        print(_menu_option_label(2, "複委託交易管理"))
+        print(_menu_option_label(0, "離開程式"))
+        print()
+        choice = input("請輸入選項：").strip()
+        if choice == "0":
+            print("已離開。")
+            return 0
+        if choice == "1":
+            code = _run_tw_workflow_menu(db_path)
+            if code == 0:
+                return 0
+            continue
+        if choice == "2":
+            _run_cb_workflow_menu()
+            continue
+        print("輸入無效。請輸入 0～2 的選項編號。")
+
+
+def _run_tw_workflow_menu(db_path: Path) -> int:
     settings = load_workflow_settings()
     while True:
         settings = load_workflow_settings()
@@ -2198,6 +2279,600 @@ def _menu_settings(settings) -> None:
             continue
         path = save_workflow_settings(settings)
         print(f"已儲存私人設定：{shorten_display_path(path, project_root=PROJECT_ROOT)}")
+
+
+def _parse_optional_date(raw: str | None):
+    if not raw:
+        return None
+    from datetime import date
+
+    return date.fromisoformat(raw)
+
+
+def _cmd_cb(args: argparse.Namespace) -> int:
+    """複委託產品 CLI（獨立 ``--cb-db``）。"""
+    from backend.complex_brokerage import PROFILE_SINOPAC_CB_XLSX_V1
+    from backend.complex_brokerage.services.cli_orchestration import (
+        apply_cb_import_cli,
+        ensure_cb_db_initialized,
+        export_cb_annual_cli,
+        export_cb_stock_cli,
+        format_cb_finance_summary,
+        open_cb_session_factory,
+        preview_cb_import_cli,
+        project_cb_finance_cli,
+        resolve_cb_account_ref,
+        resolve_cb_cli_db_path,
+        run_cb_fifo_cli,
+    )
+
+    cb_db = resolve_cb_cli_db_path(getattr(args, "cb_db", None))
+
+    if args.cb_command == "db":
+        if args.cb_db_command == "init":
+            ensure_cb_db_initialized(cb_db)
+            print(f"複委託資料庫已初始化：{cb_db}")
+            return 0
+        return 2
+
+    if args.cb_command == "import":
+        if args.cb_import_command == "preview":
+            profile = args.profile or PROFILE_SINOPAC_CB_XLSX_V1
+            preview = preview_cb_import_cli(Path(args.file), profile_id=profile)
+            print(
+                json.dumps(
+                    {
+                        "file_path": preview.file_path,
+                        "file_sha256": preview.file_sha256,
+                        "profile_id": preview.profile_id,
+                        "trade_count": preview.trade_count,
+                        "buy_count": preview.buy_count,
+                        "sell_count": preview.sell_count,
+                        "excluded_count": preview.excluded_count,
+                        "error_count": preview.error_count,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            print(
+                f"摘要：交易 {preview.trade_count}（買 {preview.buy_count}／賣 {preview.sell_count}），"
+                f"排除 {preview.excluded_count}，錯誤 {preview.error_count}"
+            )
+            return 0
+        if args.cb_import_command == "apply":
+            profile = args.profile or PROFILE_SINOPAC_CB_XLSX_V1
+            Session = open_cb_session_factory(cb_db)
+            with Session() as session:
+                result = apply_cb_import_cli(
+                    session,
+                    Path(args.file),
+                    broker_name=args.broker,
+                    account_label=args.account,
+                    profile_id=profile,
+                )
+                session.commit()
+            print(
+                json.dumps(
+                    {
+                        "batch_id": result.batch_id,
+                        "already_imported": result.already_imported,
+                        "trade_count": result.trade_count,
+                        "excluded_count": result.excluded_count,
+                        "error_count": result.error_count,
+                        "message": result.message,
+                        "broker": args.broker,
+                        "account": args.account,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+        return 2
+
+    if args.cb_command == "match":
+        if args.cb_match_command == "fifo":
+            Session = open_cb_session_factory(cb_db)
+            with Session() as session:
+                ref = resolve_cb_account_ref(
+                    session,
+                    broker_name=args.broker,
+                    account_label=args.account,
+                    account_id=args.account_id,
+                )
+                run, result = run_cb_fifo_cli(session, ref.account_id)
+                run_id = run.id
+                run_status = run.status
+                matched_n = len(result.allocations)
+                issues_n = len(result.issues)
+                broker_name = ref.broker_name
+                account_label = ref.account_label
+                session.commit()
+            print(
+                f"FIFO 完成：broker={broker_name} account={account_label} "
+                f"run={run_id} status={run_status} "
+                f"matched={matched_n} issues={issues_n}"
+            )
+            return 0
+        return 2
+
+    if args.cb_command == "report":
+        as_of = _parse_optional_date(getattr(args, "as_of", None))
+        Session = open_cb_session_factory(cb_db)
+        if args.cb_report_command == "finance":
+            with Session() as session:
+                ref = resolve_cb_account_ref(
+                    session,
+                    broker_name=args.broker,
+                    account_label=args.account,
+                    account_id=args.account_id,
+                )
+                proj = project_cb_finance_cli(session, ref.account_id, as_of=as_of)
+            print(f"帳戶：{ref.broker_name}／{ref.account_label}")
+            print(format_cb_finance_summary(proj))
+            return 0
+        if args.cb_report_command == "annual":
+            out = Path(args.output_dir)
+            out.mkdir(parents=True, exist_ok=True)
+            with Session() as session:
+                ref = resolve_cb_account_ref(
+                    session,
+                    broker_name=args.broker,
+                    account_label=args.account,
+                    account_id=args.account_id,
+                )
+                path = export_cb_annual_cli(
+                    session,
+                    account_id=ref.account_id,
+                    report_year=args.year,
+                    output_dir=out,
+                    as_of=as_of,
+                    allow_partial=bool(args.allow_partial),
+                )
+            print(f"已匯出：{path}")
+            return 0
+        if args.cb_report_command == "stock":
+            out = Path(args.output_dir)
+            out.mkdir(parents=True, exist_ok=True)
+            with Session() as session:
+                ref = resolve_cb_account_ref(
+                    session,
+                    broker_name=args.broker,
+                    account_label=args.account,
+                    account_id=args.account_id,
+                )
+                paths = export_cb_stock_cli(
+                    session,
+                    account_id=ref.account_id,
+                    output_dir=out,
+                    symbols=args.symbols,
+                    as_of=as_of,
+                    allow_partial=bool(args.allow_partial),
+                    layout=args.layout,
+                )
+            for p in paths:
+                print(f"已匯出：{p}")
+            return 0
+        return 2
+    return 2
+
+
+def _cb_wait_return(message: str = "按 Enter 返回複委託選單…") -> None:
+    """複委託選單結果停留：成功／失敗／取消／空資料皆須等待確認。"""
+    input(message)
+
+
+def _resolve_cb_user_file_path(raw: str) -> Path:
+    """解析使用者輸入之路徑（去引號；相對路徑先試 CWD 再試專案根）。"""
+    cleaned = raw.strip().strip('"').strip("'")
+    path = Path(cleaned).expanduser()
+    if path.is_absolute():
+        return path.resolve()
+    cwd_cand = (Path.cwd() / path).resolve()
+    if cwd_cand.is_file():
+        return cwd_cand
+    root_cand = (PROJECT_ROOT / path).resolve()
+    if root_cand.is_file():
+        return root_cand
+    return cwd_cand
+
+
+def _cb_default_output_dir(settings) -> Path:
+    """預設輸出：settings.output_dir；若仍為專案根 ``output/`` 且 UAT 目錄存在則改用專屬 UAT。"""
+    configured = Path(settings.output_dir).expanduser().resolve()
+    generic = (PROJECT_ROOT / "output").resolve()
+    preferred = (
+        PROJECT_ROOT / "output" / "uat_complex_brokerage" / "fr14_s6_owner_uat_20261208"
+    ).resolve()
+    if configured == generic and preferred.is_dir():
+        return preferred
+    return configured
+
+
+def _menu_pick_cb_output_directory(settings) -> Path | None:
+    """複委託報表輸出目錄（顯示完整路徑；核准 output／uat_complex_brokerage）。"""
+    default = _cb_default_output_dir(settings)
+    approved = [
+        default,
+        Path(settings.output_dir).expanduser().resolve(),
+        (PROJECT_ROOT / "output").resolve(),
+        (PROJECT_ROOT / "output" / "uat_complex_brokerage").resolve(),
+    ]
+    print()
+    print(f"預設輸出資料夾：{default}")
+    print("直接按 Enter 使用預設；可輸入子資料夾或核准範圍內完整路徑。輸入 0 返回。")
+    print()
+    raw = input("> ").strip().strip('"').strip("'")
+    if raw == "0":
+        return None
+    if not raw:
+        default.mkdir(parents=True, exist_ok=True)
+        print(f"將寫入：{default}")
+        return default
+    try:
+        cand = Path(raw).expanduser()
+        if not cand.is_absolute():
+            cand = (default / raw).resolve()
+        else:
+            cand = cand.resolve()
+        if not any(cand == root or root in cand.parents for root in approved):
+            # 亦允許位於 output/uat_complex_brokerage 下
+            uat = (PROJECT_ROOT / "output" / "uat_complex_brokerage").resolve()
+            if not (cand == uat or uat in cand.parents):
+                raise TradingReportError(
+                    "輸出路徑須位於 output／uat_complex_brokerage 或設定之輸出範圍"
+                )
+        cand.mkdir(parents=True, exist_ok=True)
+        print(f"將寫入：{cand}")
+        return cand
+    except TradingReportError as exc:
+        print(f"路徑錯誤：{exc}")
+        return None
+
+
+def _print_cb_export_paths(paths: list[Path]) -> None:
+    """顯示匯出檔數量與完整絕對路徑。"""
+    print(f"已匯出 {len(paths)} 個檔案：")
+    for p in paths:
+        resolved = p.resolve()
+        print(f"  {resolved}")
+    if paths:
+        print(f"完整輸出目錄：{paths[0].resolve().parent}")
+
+
+def _resolve_cb_db_for_menu() -> Path | None:
+    """選單用：自環境或輸入取得隔離複委託 DB。"""
+    from backend.complex_brokerage.services.cli_orchestration import resolve_cb_cli_db_path
+
+    env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
+    if env:
+        try:
+            return resolve_cb_cli_db_path(env)
+        except TradingReportError as exc:
+            print(f"安全閘門：{exc}")
+            _cb_wait_return()
+            return None
+    raw = input("請輸入複委託隔離 DB 路徑（含 uat 分段或 uat_*.db）：").strip()
+    if not raw:
+        print("已取消。")
+        _cb_wait_return()
+        return None
+    try:
+        return resolve_cb_cli_db_path(raw)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        _cb_wait_return()
+        return None
+
+
+def _menu_pick_cb_account(session) -> Any | None:
+    from backend.complex_brokerage.services.cli_orchestration import list_cb_brokers_and_accounts
+
+    refs = list_cb_brokers_and_accounts(session)
+    if not refs:
+        print("尚無複委託帳戶，請先匯入。")
+        return None
+    print()
+    print("選擇複委託帳戶：")
+    for idx, ref in enumerate(refs, start=1):
+        print(f"  {idx}. {ref.broker_name}／{ref.account_label}")
+    print("  0. 返回")
+    while True:
+        raw = input("請輸入選項：").strip()
+        if raw == "0":
+            return None
+        if raw.isdigit() and 1 <= int(raw) <= len(refs):
+            return refs[int(raw) - 1]
+        print("輸入無效。請輸入清單編號。")
+
+
+def _run_cb_workflow_menu() -> None:
+    settings = load_workflow_settings()
+    cb_db = _resolve_cb_db_for_menu()
+    if cb_db is None:
+        return
+    while True:
+        settings = load_workflow_settings()
+        clear_terminal_if_tty()
+        print("=== 複委託交易管理 ===")
+        print()
+        print(f"CB DB：{cb_db.resolve()}")
+        print(f"預設輸出：{_cb_default_output_dir(settings)}")
+        print()
+        print(_menu_option_label(1, "預覽／確認匯入複委託交易"))
+        print(_menu_option_label(2, "FIFO 配對執行"))
+        print(_menu_option_label(3, "財務投影與四態預覽"))
+        print(_menu_option_label(4, "年度 Excel 報表"))
+        print(_menu_option_label(5, "個股 Excel 報表（分檔／合併）"))
+        print(_menu_option_label(0, "返回產品選擇"))
+        print()
+        choice = input("請輸入選項：").strip()
+        if choice == "0":
+            return
+        if choice == "1":
+            _menu_cb_import(cb_db, settings)
+            continue
+        if choice == "2":
+            _menu_cb_fifo(cb_db, settings)
+            continue
+        if choice == "3":
+            _menu_cb_finance_preview(cb_db, settings)
+            continue
+        if choice == "4":
+            _menu_cb_annual_report(cb_db, settings)
+            continue
+        if choice == "5":
+            _menu_cb_stock_report(cb_db, settings)
+            continue
+        print("輸入無效。請輸入 0～5 的選項編號。")
+        _cb_wait_return()
+
+
+def _menu_cb_import(cb_db: Path, settings) -> None:
+    from backend.complex_brokerage import PROFILE_SINOPAC_CB_XLSX_V1
+    from backend.complex_brokerage.services.cli_orchestration import (
+        apply_cb_import_cli,
+        open_cb_session_factory,
+        preview_cb_import_cli,
+    )
+
+    _ = settings
+    sample = PROJECT_ROOT / "data" / "golden" / "private_fixtures" / (
+        "sinopac_complex_brokerage_2021_sample.xlsx"
+    )
+    print()
+    print("=== 複委託匯入（預覽後確認）===")
+    print("支援格式：永豐複委託 Excel（.xlsx）")
+    print(f"Profile：{PROFILE_SINOPAC_CB_XLSX_V1}")
+    print("必要：券商名稱、帳戶標籤；預覽不入庫，確認後才寫入隔離 CB DB。")
+    print()
+    print("1. 手動輸入檔案路徑（建議完整路徑；可用引號）")
+    if sample.is_file():
+        print("2. 使用私人 Sample 預設路徑（本機 Gate 有檔）")
+    print("0. 返回")
+    print()
+    pick = input("請輸入選項：").strip()
+    if pick == "0" or pick == "":
+        print("已取消。")
+        _cb_wait_return()
+        return
+    if pick == "2" and sample.is_file():
+        path = sample.resolve()
+        print(f"已選私人 Sample：{path}")
+    elif pick == "1":
+        raw = input("完整檔案路徑（0 取消）：").strip()
+        if raw == "0" or raw == "":
+            print("已取消。")
+            _cb_wait_return()
+            return
+        path = _resolve_cb_user_file_path(raw)
+        if not path.is_file():
+            print(f"找不到檔案或無法讀取：{path}")
+            print("請確認：副檔名 .xlsx、路徑無誤、工作目錄或改用完整絕對路徑。")
+            _cb_wait_return()
+            return
+        print(f"已解析路徑：{path.resolve()}")
+    else:
+        print("輸入無效。請輸入清單選項。")
+        _cb_wait_return()
+        return
+
+    broker = input("券商名稱（Enter＝永豐複委託）：").strip() or "永豐複委託"
+    account = input("帳戶標籤（必填，例如 owner_uat）：").strip()
+    if not account:
+        print("帳戶標籤不可空白。")
+        _cb_wait_return()
+        return
+    try:
+        preview = preview_cb_import_cli(path, profile_id=PROFILE_SINOPAC_CB_XLSX_V1)
+    except Exception as exc:  # noqa: BLE001
+        print(f"預覽失敗：{exc}")
+        _cb_wait_return()
+        return
+    print(
+        f"預覽：交易 {preview.trade_count}（買 {preview.buy_count}／賣 {preview.sell_count}），"
+        f"排除 {preview.excluded_count}，錯誤 {preview.error_count}"
+    )
+    print(f"檔案 SHA-256：{preview.file_sha256}")
+    if not ask_strict_yn("確認匯入此檔？(y/n)：", input_func=input):
+        print("已取消匯入（未寫入資料庫）。")
+        _cb_wait_return()
+        return
+    try:
+        Session = open_cb_session_factory(cb_db)
+        with Session() as session:
+            result = apply_cb_import_cli(
+                session,
+                path,
+                broker_name=broker,
+                account_label=account,
+                profile_id=PROFILE_SINOPAC_CB_XLSX_V1,
+            )
+            session.commit()
+        print(
+            f"匯入完成：already={result.already_imported} trades={result.trade_count} "
+            f"errors={result.error_count}（{result.message}）"
+        )
+        print(f"券商／帳戶：{broker}／{account}")
+        print(f"CB DB：{cb_db.resolve()}")
+    except TradingReportError as exc:
+        print(f"匯入失敗：{exc}")
+    _cb_wait_return()
+
+
+def _menu_cb_fifo(cb_db: Path, settings) -> None:
+    from backend.complex_brokerage.services.cli_orchestration import (
+        open_cb_session_factory,
+        run_cb_fifo_cli,
+    )
+
+    _ = settings
+    try:
+        Session = open_cb_session_factory(cb_db)
+        with Session() as session:
+            ref = _menu_pick_cb_account(session)
+            if ref is None:
+                _cb_wait_return()
+                return
+            if not ask_strict_yn(
+                f"對 {ref.broker_name}／{ref.account_label} 執行 FIFO？(y/n)：",
+                input_func=input,
+            ):
+                print("已取消。")
+                _cb_wait_return()
+                return
+            run, result = run_cb_fifo_cli(session, ref.account_id)
+            run_id = run.id
+            run_status = run.status
+            matched_n = len(result.allocations)
+            issues_n = len(result.issues)
+            session.commit()
+        print(
+            f"FIFO 完成：run={run_id} status={run_status} "
+            f"matched={matched_n} issues={issues_n}"
+        )
+    except TradingReportError as exc:
+        print(f"FIFO 失敗：{exc}")
+    _cb_wait_return()
+
+
+def _menu_cb_finance_preview(cb_db: Path, settings) -> None:
+    from backend.complex_brokerage.services.cli_orchestration import (
+        format_cb_finance_summary,
+        open_cb_session_factory,
+        project_cb_finance_cli,
+    )
+
+    _ = settings
+    try:
+        Session = open_cb_session_factory(cb_db)
+        with Session() as session:
+            ref = _menu_pick_cb_account(session)
+            if ref is None:
+                _cb_wait_return()
+                return
+            proj = project_cb_finance_cli(session, ref.account_id)
+        print(f"帳戶：{ref.broker_name}／{ref.account_label}")
+        print(format_cb_finance_summary(proj))
+    except TradingReportError as exc:
+        print(f"財務預覽失敗：{exc}")
+    _cb_wait_return()
+
+
+def _menu_cb_annual_report(cb_db: Path, settings) -> None:
+    from backend.complex_brokerage.services.cli_orchestration import (
+        export_cb_annual_cli,
+        open_cb_session_factory,
+        project_cb_finance_cli,
+    )
+
+    try:
+        Session = open_cb_session_factory(cb_db)
+        with Session() as session:
+            ref = _menu_pick_cb_account(session)
+            if ref is None:
+                _cb_wait_return()
+                return
+            year_raw = input("報表年度（買入年）：").strip()
+            if not year_raw.isdigit():
+                print("年度無效（請輸入西元年數字，例如 2021）。")
+                _cb_wait_return()
+                return
+            year = int(year_raw)
+            proj = project_cb_finance_cli(session, ref.account_id)
+            print(f"目前 overall_verdict={proj.overall_verdict}")
+            if proj.overall_verdict in ("REVIEW_REQUIRED", "BLOCKING"):
+                print("REVIEW REQUIRED／BLOCKING 不得匯出（Allow Partial 不可繞過）。")
+                _cb_wait_return()
+                return
+            out = _menu_pick_cb_output_directory(settings)
+            if out is None:
+                print("已取消輸出目錄選擇。")
+                _cb_wait_return()
+                return
+            if not ask_strict_yn("確認匯出年度報表？(y/n)：", input_func=input):
+                print("已取消。")
+                _cb_wait_return()
+                return
+            path = export_cb_annual_cli(
+                session,
+                account_id=ref.account_id,
+                report_year=year,
+                output_dir=out,
+            )
+        _print_cb_export_paths([path])
+    except TradingReportError as exc:
+        print(f"匯出失敗：{exc}")
+    _cb_wait_return()
+
+
+def _menu_cb_stock_report(cb_db: Path, settings) -> None:
+    from backend.complex_brokerage.services.cli_orchestration import (
+        export_cb_stock_cli,
+        open_cb_session_factory,
+        project_cb_finance_cli,
+    )
+
+    try:
+        Session = open_cb_session_factory(cb_db)
+        with Session() as session:
+            ref = _menu_pick_cb_account(session)
+            if ref is None:
+                _cb_wait_return()
+                return
+            print("布局：1=個股分檔 per_stock（預設） 2=合併 merged 0=取消")
+            layout_pick = input("請輸入選項：").strip()
+            if layout_pick == "0":
+                print("已取消。")
+                _cb_wait_return()
+                return
+            layout = "merged" if layout_pick == "2" else "per_stock"
+            proj = project_cb_finance_cli(session, ref.account_id)
+            print(f"目前 overall_verdict={proj.overall_verdict}")
+            if proj.overall_verdict in ("REVIEW_REQUIRED", "BLOCKING"):
+                print("REVIEW REQUIRED／BLOCKING 不得匯出（Allow Partial 不可繞過）。")
+                _cb_wait_return()
+                return
+            out = _menu_pick_cb_output_directory(settings)
+            if out is None:
+                print("已取消輸出目錄選擇。")
+                _cb_wait_return()
+                return
+            if not ask_strict_yn("確認匯出個股報表？(y/n)：", input_func=input):
+                print("已取消。")
+                _cb_wait_return()
+                return
+            paths = export_cb_stock_cli(
+                session,
+                account_id=ref.account_id,
+                output_dir=out,
+                layout=layout,
+            )
+        _print_cb_export_paths(list(paths))
+    except TradingReportError as exc:
+        print(f"匯出失敗：{exc}")
+    _cb_wait_return()
 
 
 if __name__ == "__main__":

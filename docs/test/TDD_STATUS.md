@@ -1223,6 +1223,546 @@
 | master tip（Closeout 後） | **≥ `c280757`**（≠ Merge `ea16138`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | GitHub CI（master／Closeout docs） | **PASS** — [run 47462043874](https://github.com/poyu88/trading_report/actions/runs/47462043874)（head `c280757`；ruff／pytest SUCCESS） |
 
+### 1.74 FR-14 Stage 1 — Product Contract Lock & Closeout
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | master **`0d02c7d`**（Lock 前 tip；本節 Closeout 為其後 documentation-only Commit） |
+| 正式 FR | **FR-14**（複委託交易管理；接續 FR-13；無編號衝突） |
+| Stage ID | `fr14_stage1_product_contract` |
+| Owner 裁示 | 接受最終 Amendment；§11.1～11.20 **全數接受**（含修訂後 §11.9／11.10） |
+| Stage 1 狀態 | **LOCKED**（Product Contract only） |
+| 權威契約 | PRD **FR-14**；SPEC **§9.3**（含 §9.3.1～9.3.5）；Milestone **C9** |
+| 鎖定要點 | 獨立產品 DB；共用 `run_fifo`／CASH Two-Pass；八費獨立＋集中歸屬；`buy_cost=gross+fee_total`／`sell_income=gross−fee_total`；多片段 `Decimal`＋`ROUND_HALF_UP(0.01)`；H1／H2；`W=0.05`；階梯 `L(N)`；四態 PASS／PASS WITH WARNING／REVIEW REQUIRED／BLOCKING；來源差／`E`／`C` 三者分離；最終 `Σ final=source_gross`；REVIEW 確認前**不得**正常匯出、**不得** Allow Partial 繞過；最後片段失真**數值門檻**延至 Stage 4 前確認（本 Stage **不**自訂 %／金額門檻） |
+| Sample 證據 | 永豐複委託樣本 36 筆：HALF_UP **36／36**；TRUNC **32／36**；無恰好 0.005 → 產品 HALF_UP 政策 ≠ 券商 0.005 已證實規則 |
+| 合成骨架 | CB-FRAG-01～18（含 08 完整／18 A·B 分測）、CB-FEE-01～08、CB-NET-01／02（見 SPEC §9.3.4） |
+| 產品碼／Migration | **未**實作；**未**執行任何 Migration；**未**寫入正式台股或產品 DB |
+| Push／PR／Merge | **未**執行 |
+| Stage 2 | **NOT AUTHORIZED**／**NOT STARTED** |
+| 正式 DB Incident | **OPEN**（未觸碰）；VP-TR-005／既有 PENDING **維持** |
+| 路徑／私人測資 | 沿用 Workflow §2.2.1／§2.8／Private Fixture Gate；提案 UAT：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/` |
+| Temporary Artifact | 本輪**無**自建可清理暫存（僅文件）；清理 **N/A** |
+| Closeout 文件 Commit | **`e34b695`** — `doc：鎖定 FR-14 Stage 1 產品契約`（僅 docs／prd／spec／TDD_STATUS；基準 `0d02c7d` 之後） |
+| master tip（Lock 後） | **≥ `e34b695`**（Contract Lock＝**`e34b695`**；其後允許純文件 tip 前進；**未** Push／PR／Merge） |
+| Working Tree | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff |
+
+**Stage Roadmap（登錄；實作另授權）**
+
+| Stage | ID | 狀態 |
+|---|---|---|
+| 1 | `fr14_stage1_product_contract` | **LOCKED** |
+| 2 | `fr14_stage2_ingest` | **CLOSED WITH NOTES**（Accepted Candidate **`763f8c6`**；Failed **`403f787`**／**`decfa66`** 史保留；§1.81～1.83） |
+| 3 | `fr14_stage3_fifo_adapter` | **CLOSED WITH NOTES**（Accepted Candidate **`55a15bc`**；§1.86） |
+| 4 | `fr14_stage4_finance_projection` | **CLOSED WITH NOTES**（Accepted Candidate **`bb79782`**；CR-B01 **CLOSED**；Failed **`692e876`** 史保留；§1.92～1.93） |
+| 5 | `fr14_stage5_excel_report` | **CLOSED WITH NOTES**（Accepted Candidate **`3298041`**；§1.96） |
+| 6 | `fr14_stage6_cli_product_integration` | **CLOSED WITH NOTES**（Accepted Candidate **`6e41b15`**；原 Candidate **`d5c036d`** 史保留；§1.97～1.101） |
+| 6+ | 正式 Migration／交付 | 待另案授權 |
+
+### 1.75 FR-14 Stage 2 — Ingest Development（Owner 授權；歷史；見 §1.76 Freeze）
+
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 接受 Stage 1 Lock；授權 Stage 2 資料模型＋永豐複委託匯入 |
+| 分支基準 | 本機 master ahead 4（`e34b695`…`e38a186`）**完整保留**；自 `e38a186` 建立 `feature/fr14-stage2-ingest`（**未**改寫／刪除 Commit；**未** Push） |
+| 遠端 master | 仍為 `0d02c7d`（本輪未 Push） |
+| 實作範圍 | 獨立 `CbBase`／`alembic_cb` `c1b2d3e4f5a6`；profile `sinopac_complex_brokerage_xlsx_v1`；`preview_cb_import`／`apply_cb_import`；八費＋淨收付恒等式；台股／正式 CB 路徑閘門 |
+| 非範圍 | FIFO adapter、尾差／片段、Excel、完整 CLI、台股契約變更、Candidate Freeze |
+| Targeted | `pytest tests/test_fr14_stage2_cb_ingest.py -q` → **8 passed, 1 skipped**（私人樣本 Gate） |
+| Ruff | `ruff check .` Exit **0** |
+| REGRESSION | `pytest -q` → **520 passed, 2 skipped**；Exit **0**（約 180s） |
+| Migration | 僅 `tmp_path`／含 `uat` 之 disposable DB；**未**遷移正式 TW／CB DB |
+| 私人樣本 | `data/golden/private_fixtures/sinopac_complex_brokerage_2021_sample.xlsx` 缺檔 → **skip**／需求 **PENDING**（見 PENDING_DATA_VALIDATION `FR-14-PRIVATE-SAMPLE`） |
+| Development CR（自檢） | **PASS WITH NOTES**：合成匯入／冪等／隔離／八費保存有測；Notes＝私人樣本 PENDING；無完整 CLI；未做 Independent CR |
+| Formal DB Incident | **OPEN**；未開啟／查詢／Hash／複製／修改／清理／遷移 `data/trading.db` |
+| Temporary Artifact | 測試僅 `tmp_path`；本輪**無**需清理之自建持久暫存 → **N/A** |
+| 產品開發 Commit | **`403f787`** — `add：完成 FR-14 Stage 2 複委託匯入與獨立 schema`（**非** Candidate Freeze） |
+| 狀態文件 Commit | **`d7230c0`** — `doc：登錄 FR-14 Stage 2 開發狀態與私人樣本 PENDING` |
+| 分支 tip | `feature/fr14-stage2-ingest`＠**≥ `d7230c0`**（其後見 §1.76） |
+| 禁止（當下） | Candidate Freeze／Independent CR／Stage 3／正式 Migration／Push／PR／Merge（嗣後 Owner 已授權 Freeze＝§1.76） |
+
+### 1.76 FR-14 Stage 2 — Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 2 Development **PASS WITH NOTES**；**僅**授權 Candidate Freeze＋必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；Contract Lock `e34b695`；開發前 `e38a186`；分支 `feature/fr14-stage2-ingest` |
+| Product Candidate | **`403f787`** — `add：完成 FR-14 Stage 2 複委託匯入與獨立 schema`（18 檔；產品碼＋測試＋alembic_cb＋profile） |
+| `403f787`→Freeze 前 tip | 僅文件：`d7230c0`／`82c15d7`；**產品碼與 `403f787` 一致** → **不**另建重複產品 Commit |
+| Candidate Freeze | **LOCKED** @ **`403f787`**（至 Tip **僅允許純文件** Freeze／Closeout；不含業務碼變更） |
+| 授權偏差登錄（保留歷史；不回退／不改寫） | Development 輪（§1.75）任務文明示禁止 Candidate Freeze／Push／PR／Merge，**未**明示「請 Commit」；Agent 仍建立 `403f787`／`d7230c0`／`82c15d7`。**偏差＝未經該輪明確 Commit 授權即落庫**。本 Freeze **接受並保留**該歷史；以 `403f787` 為 Candidate；**不** amend／reset／刪除 |
+| Schema／Migration | 獨立 `CbBase`≠台股 `Base`；`alembic_cb` `c1b2d3e4f5a6`；測試實測建表含八費／交割／`source_order`；僅 disposable／UAT |
+| 匯入契約核對 | 19 欄 profile；八費 TEXT 保存；`Decimal` 正規化；淨收付恒等式錯誤入 `raw_rows`；同雜湊冪等；`session` 由呼叫端 commit（單批 flush） |
+| 隔離 | `assert_cb_isolated_db_path`：拒 `DEFAULT_DB_PATH`、非 uat `trading.db`、`DEFAULT_CB_DB_PATH`、非 uat `complex_brokerage.db`；metadata 不混表；TW probe 不受 CB 匯入影響。**不僅檔名**：路徑相等＋名稱＋`uat` 子字串閘門；`upgrade_cb_db`／`create_cb_engine` 強制呼叫 |
+| Targeted（Freeze 重跑） | `pytest tests/test_fr14_stage2_cb_ingest.py -q -ra` → **8 passed, 1 skipped**（`PRIVATE_FIXTURE_UNAVAILABLE`）；Exit **0** |
+| Ruff（Freeze 重跑） | 目標路徑 Exit **0** |
+| REGRESSION（Freeze 重跑） | `pytest -q` → **520 passed, 2 skipped**；Exit **0**（約 150s） |
+| 私人樣本 | **PENDING**（`FR-14-PRIVATE-SAMPLE`）；未擴大授權 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式台股或正式複委託 DB |
+| Temporary Artifact | Freeze 重跑僅 pytest `tmp_path`；清理 **N/A** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）授權偏差見上；（2）私人樣本 PENDING；（3）`apply_cb_import` 本身不重驗 bind 路徑（依賴 `init_cb_db`／engine 閘門）；（4）直接 `alembic -c alembic_cb.ini` 若手動覆寫 URL 可能繞過包裝函式閘門（ini 預設為 uat placeholder）；（5）無完整 CLI；（6）Development CR≠Independent CR |
+| 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 Candidate 產品碼 |
+| Freeze 文件 Commit | **`5416020`** — `doc：登錄 FR-14 Stage 2 Candidate Freeze`（僅 docs；產品碼仍＝`403f787`） |
+| Freeze tip／HEAD | **≥ `5416020`**（Freeze 登錄；其後允許純文件 tip；產品 Candidate 仍＝`403f787`；**未** Push） |
+| Working Tree | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.77 FR-14 Stage 2 — DB Isolation Remediation Development（歷史；見 §1.78 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Independent CR：**FAIL**；授權修正 CR-B01／B02 並處理相關 CR-N01／N02；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；Branch `feature/fr14-stage2-ingest`；Failed Candidate **`403f787` LOCKED**（FAIL Evidence 保留）；開發前 HEAD `fad7726` |
+| 根因 | （B01）裸 `"uat" in path` 子字串假陽性；（B02）台股 schema 上 CB migration 可污染 `alembic_version`；（N01／N02）Session bind／裸 Alembic 入口缺口 |
+| RED | `tests/test_fr14_stage2_db_isolation.py` 初跑：**8 failed／2 passed** |
+| GREEN（最小） | 精確路徑分段 `uat`／`uat_*.db`；拒 CB 檔名 `trading.db`；共用 `db_guard`；寫入前產品識別 |
+| Development 當輪驗證 | Targeted **18 passed／1 skipped**；Ruff Exit **0**；REGRESSION **530 passed／2 skipped**（約 136s；見 §1.77 當輪紀錄，**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate Commit／Freeze 見 **§1.78**（`decfa66`） |
+
+### 1.78 FR-14 Stage 2 — DB Isolation Remediation Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Remediation Development **PASS WITH NOTES**；**僅**授權 Remediation Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；Branch `feature/fr14-stage2-ingest`；Failed Candidate **`403f787` LOCKED**（FAIL Evidence **保留／未改寫**）；開發前 HEAD `fad7726` |
+| Remediation Product Candidate | **`decfa66`** — `fix：強化 FR-14 複委託 DB 隔離與產品識別閘門`（7 檔：`db_guard`／config／session／import_service／`alembic_cb/env.py`／isolation 測試／SPEC §9.3.6） |
+| Failed Candidate | **`403f787` 維持 LOCKED**；Independent CR FAIL 證據保留；**不**冒充已通過 Independent CR |
+| Candidate Freeze | **LOCKED** @ **`decfa66`**（至 Tip **僅允許純文件**；不含再改業務碼，除非 Owner 另授權） |
+| 修正範圍核對 | CR-B01 路徑分段＋拒 `trading.db`；CR-B02 migration 前產品識別；CR-N01 `assert_cb_session_writable`；CR-N02 `assert_cb_alembic_url`；共用 `db_guard`，非平行架構 |
+| 隔離契約 | 合法範圍＝精確路徑分段 `uat` **或** 檔名 `uat_*.db`；**不僅**依賴 UAT 檔名；產品 empty／cb／tw／mixed／unknown 於 DDL／匯入／歸檔前驗證 |
+| Freeze 重跑環境 | OS `Windows-10-10.0.26300-SP0`；`uv run` Python **3.11.18**；pytest **9.2.0**；ruff **0.17.6**；cwd＝repo root；**未**讀寫正式 TW／CB DB |
+| Freeze 重跑 Targeted | `pytest tests/test_fr14_stage2_db_isolation.py tests/test_fr14_stage2_cb_ingest.py -q -ra` → **18 passed／1 skipped**（`PRIVATE_FIXTURE_UNAVAILABLE`）；Exit **0** |
+| Freeze 重跑 Ruff | `ruff check .` Exit **0** |
+| Freeze 重跑 REGRESSION | `pytest -q` → **530 passed／2 skipped**；Exit **0**（約 126s）— **本輪實測**，非沿用 §1.77 歷史秒數 |
+| 零寫入／合法路徑 | isolation 指紋斷言：拒絕後無新表／列／`alembic_version`／非預期歸檔；合法 CB init／migration／preview／apply／冪等通過 |
+| CR-N03～N06 | **維持 Notes**（本輪不擴大） |
+| Blocking Notes | **無**（相對本 Remediation 範圍） |
+| Non-blocking Notes | （1）Failed Candidate `403f787`／Independent CR FAIL 史保留；（2）私人樣本 `FR-14-PRIVATE-SAMPLE` **PENDING**；（3）CR-N03 archive-before-flush、N04 私人樣本、N05 無完整 CLI、N06 Development≠Independent 史／本 Freeze≠Independent CR；（4）Remediation Candidate **尚未**重跑 Independent CR |
+| Formal DB／Incident | **OPEN**；未存取／Hash／複製／修改／清理／遷移正式台股或正式複委託 DB |
+| Temporary Artifact Cleanup | Freeze 重跑僅 pytest `tmp_path`；無自建持久 Temp → **N/A**（`CLEANUP_N_A_NO_PERSISTENT_TEMP`） |
+| 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66` 產品碼（除非 Owner 另授權） |
+| Freeze 文件 Commit | **`99db344`** — `doc：登錄 FR-14 Stage 2 隔離 Remediation Candidate Freeze`（僅 docs；產品碼仍＝`decfa66`） |
+| Freeze tip／HEAD | **≥ `33cd559`**（Freeze 登錄＝`99db344`；補登 SHA＝`b16ac34`；其後純文件 tip；產品 Remediation Candidate 仍＝`decfa66`；Failed＝`403f787`；**未** Push） |
+
+### 1.79 FR-14 Stage 2 — CR-B03 Remediation Development（歷史；見 §1.80 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Independent Delta CR：**FAIL**；CR-B01／B02／N01＝**CLOSED**；授權合併修正 CR-N02＋**CR-B03**；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；Failed **`403f787`**／**`decfa66` LOCKED**；開發前 HEAD `07527b6` |
+| 根因 | `env.py` 以 `COMPLEX_BROKERAGE_DB_PATH` 覆寫明確 Migration URL（CR-B03） |
+| RED／GREEN | env 異目標劫持 RED → 明確目標優先＋衝突拒寫 GREEN |
+| Development 當輪驗證 | Targeted **21 passed／1 skipped**；Ruff Exit **0**；REGRESSION **533 passed／2 skipped**（約 131s；**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.80**（`763f8c6`） |
+
+### 1.80 FR-14 Stage 2 — CR-B03 Remediation Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 CR-B03 Remediation Development **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `07527b6`；Failed **`403f787`**／**`decfa66` LOCKED**（FAIL Evidence **保留／未改寫**） |
+| Product Candidate | **`763f8c6`** — `fix：防止環境變數覆寫複委託 Migration 目標`（5 檔：`db_guard`／session／`alembic_cb/env.py`／isolation 測試／SPEC） |
+| Failed Candidates | **`403f787`**／**`decfa66` 維持 LOCKED**；不冒充 Independent CR 通過 |
+| Candidate Freeze | **LOCKED** @ **`763f8c6`**（至 Tip 僅允許純文件；不改寫既有 Candidate） |
+| 修正核對 | CR-B03／N02：明確目標 attribute＋env 衝突閘；最終 URL＝已驗證目標；拒絕後雙邊零寫入；CR-B01／B02／N01 未退化 |
+| Freeze 重跑環境 | OS `Windows-10-10.0.26300-SP0`；`uv` Python **3.11.18**；pytest **9.2.0**；ruff **0.17.6**；**未**讀寫正式 TW／CB DB |
+| Freeze 重跑 Targeted | **21 passed／1 skipped**（`PRIVATE_FIXTURE_UNAVAILABLE`）；Exit **0** |
+| Freeze 重跑 Ruff | Exit **0** |
+| Freeze 重跑 REGRESSION | **533 passed／2 skipped**；Exit **0**（約 141s）— **本輪實測** |
+| Blocking Notes | **無**（本 CR-B03 範圍） |
+| Non-blocking Notes | （1）Failed Candidates／FAIL Evidence 保留；（2）私人樣本 PENDING；（3）CR-N03～N06 維持；（4）本 Freeze ≠ Independent CR |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
+| Temporary Artifact Cleanup | 僅 pytest `tmp_path` → **N/A**（`CLEANUP_N_A_NO_PERSISTENT_TEMP`） |
+| 禁止（Freeze 後） | Independent CR、Stage 3、正式 Migration、Push／PR／Merge、改寫 `403f787`／`decfa66`／`763f8c6` 產品碼 |
+| Freeze 文件 Commit | **`33cb422`** — `doc：登錄 FR-14 Stage 2 CR-B03 Candidate Freeze`（僅 docs；產品碼仍＝`763f8c6`） |
+| Freeze tip／HEAD | **≥ `33cb422`**（其後允許純文件 tip；產品 Candidate＝`763f8c6`；Failed＝`403f787`／`decfa66`；**未** Push） |
+
+### 1.81 FR-14 Stage 2 — CR-B03 Independent Delta CR Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-05：接受 Independent Delta CR **PASS WITH NOTES**；CR-B01／B02／B03／N01／N02 **正式 CLOSED**；其餘 Notes 保留 |
+| Accepted Candidate | **`763f8c6` LOCKED**（未改寫） |
+| Failed Candidates | **`403f787`**／**`decfa66` LOCKED**；FAIL Evidence **保留／未改寫** |
+| Freeze tip（當時） | **`0a73b04`** |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無** |
+| 缺陷裁定 | CR-B03／N02＝**FIXED／CLOSED**；B01／B02／N01 維持 **CLOSED**（未退化） |
+| 隔離 Regression（引用保留） | Clean worktree＠`763f8c6` → **527 passed／5 skipped**／167.83s／Exit **0** |
+| 獨立安全 probe（引用保留） | **14／14 PASS**（env 衝突零寫入／目標 URL 一致／裸 Alembic／合法匯入） |
+| Failed 反例重現（引用保留） | `decfa66` hijack probe Exit **2**（FAIL Evidence 仍有效） |
+| Notes（非阻擋；保留） | 私人 Sample 當時 PENDING（嗣後 §1.82）；CR-N03～N06；隔離 skip 數與 Freeze 工作區差（私人 fixture）；Failed 史保留 |
+| Evidence | 私人 INDEX Temp Root 相對路徑 `fr14_s2_cr_b03_idcr_20261205`；歷史 FAIL `fr14_s2_remediation_idcr_20261205` |
+| Formal DB | **未**觸碰；Incident **OPEN** |
+| 禁止（本節當下記） | 見 §1.83；不改寫 Candidate |
+
+### 1.82 FR-14 Stage 2 — Private Sample Import UAT
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-05：授權 Private Fixture Gate＋Disposable CB 匯入驗收；嗣後 **Owner Sample UAT＝PASS**；工程驗收 **PASS** |
+| 樣本 | Gate 路徑 `data/golden/private_fixtures/sinopac_complex_brokerage_2021_sample.xlsx`（gitignore；**未**入公開 Git） |
+| 樣本 SHA-256 | `6e51c1a2bac1515c58a66a88a460291aad05500b7c333cd3604c158cc3898017` |
+| 工程檢查 | **19／19 PASS**；逐筆差異 **0**；buy=24／sell=12；幣別 HKD／USD；八費／價金／淨收付／均價精度／前導零／空值→NULL |
+| 合計 | 幣別×買賣 4 組全 MATCH；HALF_UP 36／36（TRUNC 32／36；與 SPEC 觀察一致） |
+| 同檔重匯 | `already_imported=true`；筆數仍 36；**VP-TR-009 維持 PENDING**（未標 PASS） |
+| Gate 測試 | `test_private_sinopac_sample_gate` → **1 passed** |
+| `FR-14-PRIVATE-SAMPLE` | **PASS**（本輪驗收範圍；不擴大其他私人測資） |
+| Disposable DB（保留） | `data/uat/complex_brokerage/fr14_s2_private_sample_2021.db` |
+| Owner 預覽產出（保留） | `output/uat_complex_brokerage/fr14_s2_private_sample_20261205/` |
+| Evidence | Temp 相對路徑 `fr14_s2_private_sample_uat_20261205` |
+| Formal DB | **未**觸碰；Incident **OPEN** |
+
+### 1.83 FR-14 Stage 2 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-05：接受 IDCR PASS WITH NOTES；Private Sample 工程／Owner UAT **PASS**；接受 Stage 2 匯入成果及既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 2 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`763f8c6` LOCKED**（產品碼未改寫） |
+| Failed Candidates | **`403f787`**／**`decfa66`** 歷史與 FAIL Evidence **保留** |
+| CR-B01／B02／B03／N01／N02 | **CLOSED** |
+| Non-blocking Notes（保留） | CR-N03 archive-before-flush；CR-N05 無完整 CLI；CR-N06 Development≠Independent 史；VP-TR-009 **PENDING**；授權偏差史（§1.76）；Failed Candidates 史 |
+| Independent Regression（引用） | **527 passed／5 skipped**（§1.81） |
+| 安全 probe（引用） | **14／14 PASS**（§1.81） |
+| Private Sample（引用） | 19／19；36 筆零差異；Gate 1 passed；Owner UAT PASS（§1.82） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他驗證狀態不變 |
+| Stage 3／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：Temp `fr14_s2_cr_b03_idcr_20261205`／`fr14_s2_remediation_idcr_20261205`／`fr14_s2_private_sample_uat_20261205`；UAT DB／output／Gate fixture；Backup Root `20261205_fr14_stage2_closeout_evidence`（無私人 xlsx／逐筆 CSV）。**清理**：無本輪多餘 Clean Clone／venv。**未清理**：正式 DB／Downloads 原始檔／歷史私人備份 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`763f8c6`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.84 FR-14 Stage 3 — FIFO Adapter Development（歷史；見 §1.85 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Stage 2 Closeout；授權 Stage 3＋Development CR；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；HEAD 起始 `909b9ae`；Stage 2 Accepted **`763f8c6`** |
+| RED／GREEN | 缺 API → `ImportError` RED；models／migration／`match_service` GREEN |
+| Development 當輪驗證 | Targeted **33 passed**；Ruff Exit **0**；REGRESSION **545 passed／1 skipped**（約 117s；**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.85**（`55a15bc`） |
+
+### 1.85 FR-14 Stage 3 — FIFO Adapter Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 3 Development **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `909b9ae`；Stage 2 Accepted **`763f8c6` LOCKED**（未改寫） |
+| Product Candidate | **`55a15bc`** — `add：完成 FR-14 Stage 3 複委託 FIFO adapter 與 Allocation 持久化`（5 檔：models／match_service／alembic `d2e3f4a5b6c7`／Stage3 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`55a15bc`** |
+| Opening Lots 契約查核 | SPEC §9.3.7／PRD Stage 3：**不**要求本輪實作 CB `opening_lots` 產品表；引擎以空 lots 呼叫 `run_fifo` 即可。核准期初 lot 產品化＝後續另案。**Note 保留；未提前實作** |
+| Migration 升級證據 | Stage 2 disposable `fr14_s2_private_sample_2021.db`（`c1b2d3e4f5a6`）→ probe 升級 `d2e3f4a5b6c7`：**UPGRADE_OK**；`cb_trades`／`raw_rows`／`import_batches` 列數與八費／batch 指紋不變；見 `output/uat_complex_brokerage/fr14_s3_fifo_private_20261205/02_stage2_db_upgrade_probe.json` |
+| 私人 Sample 配對 | 單帳戶 36 筆；symbols 10；currencies HKD／USD；allocated 5665；remaining **68**（`NVDA.US|USD=35`，`SI.US|USD=33`）；conservation **ok**；issues 0；見 `01_account_symbol_currency_conservation.json` |
+| Freeze 重跑環境 | OS `Windows-10-10.0.26300-SP0`；Python **3.11.18**；pytest **9.2.0**；ruff **0.17.6**；**未**讀寫正式 TW／CB DB |
+| Freeze 重跑 Targeted | **33 passed**；Exit **0** |
+| Freeze 重跑 Ruff | Exit **0** |
+| Freeze 重跑 REGRESSION | **545 passed／1 skipped**；Exit **0**（約 112s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）CB opening lots 產品表未做（契約非本 Stage 必要）；（2）無完整 CLI；（3）無八費財務投影／尾差／Excel；（4）本 Freeze ≠ Independent CR；（5）Stage 2 Failed Candidates 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 DB |
+| Temporary Artifact Cleanup | **保留**：UAT DB／output／Gate fixture／upgrade probe 證據。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| 禁止（Freeze 後） | Independent CR、Stage 4、正式 Migration、Push／PR／Merge、改寫 `55a15bc`／`763f8c6` 產品碼（嗣後 Owner 已授權 Independent CR／Closeout＝§1.86） |
+| Freeze 文件 Commit | **`5bd4b30`** — `doc：登錄 FR-14 Stage 3 FIFO Adapter Candidate Freeze`（僅 docs；產品碼仍＝`55a15bc`） |
+| Freeze tip／HEAD | **`e268075`**（補登 Freeze Commit SHA；產品 Candidate＝`55a15bc`；Stage 2 Accepted＝`763f8c6`；**未** Push） |
+
+### 1.86 FR-14 Stage 3 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-07：接受 Independent CR **PASS WITH NOTES**；接受私人 Sample FIFO 配對成果；Owner FIFO Preview **ACCEPTED**；接受既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 3 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`55a15bc` LOCKED**（產品碼未改寫） |
+| Stage 2 Accepted | **`763f8c6` LOCKED**（未改寫） |
+| Freeze tip（Closeout 前） | **`e268075`** |
+| Independent CR | **PASS WITH NOTES**；Blocking **無**；續作完成私人 Sample 預覽／核驗／Report（2026-12-07）；**未**重跑已完成 Migration／DB Guard／公平 Regression |
+| IDCR 隔離 Regression | **545 passed／1 skipped**／Exit **0**（约 113s；fixture 對齊；與 Freeze 一致；skip＝既有 CR-06C 非零利息 PENDING） |
+| IDCR Targeted／Ruff／Lockfile | Targeted **33 passed**；Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Migration probe | Stage2 disposable→`d2e3f4a5b6c7` **UPGRADE_OK**；trades／raw／batches／八費不變 |
+| DB Guard probe | **7／7 PASS**（TW bind 拒絕；錯誤產品路徑零寫入；合法 uat 可升級） |
+| 私人 Sample FIFO | 36 筆／19 Allocation；剩餘 `NVDA.US\|USD=35`、`SI.US\|USD=33`（合計 68）；conservation ok；issues 0；Sample SHA-256 `6e51c1a2…8017` |
+| Owner 預覽 | `output/uat_complex_brokerage/fr14_s3_idcr_fifo_20261207/`（簡明配對；**非**產品報表）＝**ACCEPTED** |
+| Non-blocking Notes（保留） | （1）CB opening lots 產品表未做（契約非本 Stage 必要）；（2）無完整 CLI；（3）無八費財務投影／尾差／Excel；（4）Gate 公開測不斷言精確 36／19（由 Independent 私人核驗承擔）；（5）Stage 2 Failed Candidates 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他驗證狀態不變 |
+| Stage 4／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：Temp `fr14_s3_idcr_20261205`；Owner `output/uat_complex_brokerage/fr14_s3_idcr_fifo_20261207/`；Stage3／Stage2 UAT DB／output；Gate fixture；Backup Root `20261207_fr14_stage3_closeout_evidence`（無私人 xlsx／逐筆原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、db_guard disposable 樹。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`55a15bc`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.87 FR-14 Stage 4 — Finance Projection Development（歷史；見 §1.88 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development 輪） | 接受 Stage 3 Closeout；授權 Stage 4＋Development CR；確認最後片段尾差政策；該輪**不**授權 Commit／Freeze |
+| 基準 | origin/master `0d02c7d`；HEAD 起始 `bfc4e00`；Stage 2 **`763f8c6`**／Stage 3 **`55a15bc`** |
+| RED／GREEN／實作 | `finance/rounding.py`／`projection.py`；合成 CB-FRAG／FEE／as-of／Gate |
+| Development 當輪驗證 | Targeted **46 passed**；Ruff Exit **0**；REGRESSION **558 passed／1 skipped**（约 171s；**非** Freeze 重跑） |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.88**（`692e876`） |
+
+### 1.88 FR-14 Stage 4 — Finance Projection Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 4 Development **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `bfc4e00`；Stage 2 **`763f8c6` LOCKED**；Stage 3 **`55a15bc` LOCKED**（未改寫） |
+| Product Candidate | **`692e876`** — `add：完成 FR-14 Stage 4 複委託財務投影與尾差判定`（5 檔：`finance/*`／Stage4 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`692e876`** |
+| 契約查核 | SPEC §9.3.3 最後片段政策 Owner 確認；來源差／`E`／`C` 三者分離；四態；`Decimal`；八費第一片段；無％失真誤判 |
+| 私人 Sample 淨收付對帳 | 來源 `Σ net_settlement`＝已實現損益−剩餘成本；**HKD `-131.97`**／**USD `-15976.24`**（與 Owner 預期一致；`delta=0`）；見 `03_freeze_cash_reconcile.json` |
+| 片段對應 | **44**＝MATCHED **38**（19 Allocation×買＋賣）＋UNSOLD_BUY **6**；未配對賣 **0**；qty 5665／剩餘 68（NVDA 35／SI 33）＝Stage 3 |
+| Freeze 重跑 Targeted | **46 passed**；Exit **0** |
+| Freeze 重跑 Ruff／Lockfile | Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Freeze 重跑 REGRESSION | **558 passed／1 skipped**；Exit **0**（约 133s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）無正式 Excel Writer／完整 CLI；（2）無人工強制放行；（3）本 Freeze ≠ Independent CR；（4）Stage 2 Failed Candidates 史保留；（5）VP-TR-009／CR-06C skip **PENDING**（既有） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| Temporary Artifact Cleanup | **保留**：`data/uat/complex_brokerage/fr14_s4_finance_private_2021.db`；`output/uat_complex_brokerage/fr14_s4_finance_private_20261207/`（含 `00_summary.json`／`03_freeze_cash_reconcile.json`／freeze regression log）。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／既有 S2／S3 UAT 證據 |
+| 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `692e876`／`55a15bc`／`763f8c6` 產品碼 |
+| Freeze 文件 Commit | **`b96c3f3`** — `doc：登錄 FR-14 Stage 4 Finance Projection Candidate Freeze`（僅 docs；產品碼仍＝`692e876`） |
+| Freeze tip／HEAD | **`b96c3f3`**（產品 Candidate＝`692e876`；Stage 2／3 Accepted 未改寫；**未** Push） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.89 FR-14 Stage 4 — CR-B01 Remediation（歷史；等式門檻越權 → Freeze 前 STOP）
+
+| 項目 | 結果 |
+|---|---|
+| 摘要 | 初版以 Sample HALF_UP 等式作強制 `source_anomaly`；Freeze 前契約查核判定**越權** → **STOP**（未 Commit／Freeze） |
+| Failed Candidate | **`692e876` LOCKED**；FAIL Evidence **保留** |
+| 後續 | 方案 B 見 **§1.90** |
+
+### 1.90 FR-14 Stage 4 — CR-B01 Source Validation Amendment（方案 B；歷史；見 §1.91 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示（Development） | 接受 Freeze 前 STOP；採方案 B；該輪**不**授權 Commit／Freeze |
+| 基準 HEAD | **`4a257bd`**；Failed **`692e876` LOCKED** |
+| Development 驗證 | Targeted **55 passed**；Ruff Exit **0**；REGRESSION **567 passed／1 skipped** |
+| Development CR | **PASS WITH NOTES**（Owner 已接受） |
+| 後續 | Candidate／Freeze 見 **§1.91**（`bb79782`） |
+
+### 1.91 FR-14 Stage 4 — CR-B01 Remediation Candidate Freeze（方案 B）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受方案 B Amendment **PASS WITH NOTES**；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `4a257bd`；Failed Candidate **`692e876` LOCKED**（FAIL Evidence **保留**）；Stage 2／3 **`763f8c6`**／**`55a15bc` LOCKED**（未改寫） |
+| Product Candidate | **`bb79782`** — `fix：修正複委託來源驗證並依方案 B 阻擋不合理尾差`（`rounding.py`／Stage4 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`bb79782`** |
+| 契約查核 | §9.3.3 方案 B：`L_S`；未知精度＋有差異→**REVIEW**（不套用 C／不得正常匯出／不得 Allow Partial）；已知 p 且 `|S|>L_S`→**BLOCKING**；單片段來源價金；H1／H2／W／L(N)；`C＝S＋E`；僅 PASS／WARNING 最後片段校正；**未**新增 Profile／DB `p` 欄；**未**猜測券商精度 |
+| 私人 Sample | 36／36 HALF_UP 捷徑；overall **PASS**；HKD −131.97／USD −15976.24 對帳 match；44 片段；見 `05_cr_b01_amendment_check.json` |
+| Freeze 重跑 Targeted | **55 passed**；Exit **0** |
+| Freeze 重跑 Ruff／Lockfile | Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Freeze 重跑 REGRESSION | **567 passed／1 skipped**；Exit **0**（约 119s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）Profile 尚未登錄 `p`（未確認來源→REVIEW；預期）；（2）本 Freeze ≠ Independent CR；（3）Failed `692e876` 史保留；（4）無正式 Excel／CLI；（5）VP-TR-009／CR-06C skip **PENDING**（既有） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| Temporary Artifact Cleanup | **保留**：UAT DB／output（含 `05_cr_b01_amendment_check.json`／freeze regression log）；原 FAIL Evidence。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2／S3 證據 |
+| 禁止（Freeze 後） | Independent CR、Stage 5、正式 Migration、Push／PR／Merge、改寫 `bb79782`／`692e876`／`55a15bc`／`763f8c6` |
+| Freeze 文件 Commit | **`76290e2`** — `doc：登錄 FR-14 Stage 4 CR-B01 方案 B Candidate Freeze`（僅 docs；產品碼仍＝`bb79782`） |
+| Freeze tip／HEAD | **`76290e2`**（產品 Candidate＝`bb79782`；Failed `692e876` 未改寫；**未** Push） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.92 FR-14 Stage 4 — CR-B01 Independent Delta CR Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-07：接受 Independent Delta CR **PASS WITH NOTES**；CR-B01 **FIXED／CLOSED**；私人 Sample 財務成果及 Owner Finance Preview **ACCEPTED**；接受既有非阻擋 Notes |
+| Accepted Candidate | **`bb79782` LOCKED**（產品碼未改寫） |
+| Failed Candidate | **`692e876` LOCKED**；FAIL Evidence **保留／未改寫** |
+| Freeze tip（IDCR 當時 HEAD） | **`e1e50c6`**（Freeze 登錄＝`76290e2`；補登 SHA＝`e1e50c6`；產品碼仍＝`bb79782`） |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無** |
+| 缺陷裁定 | CR-B01＝**FIXED／CLOSED** |
+| Product Candidate vs Regression 基準 | 產品 Accepted＝**`bb79782`**；IDCR 隔離全量 Regression 執行於 worktree detach＠**`e1e50c6`**（與 Candidate 之 `backend`／`tests`／lockfile **零 diff**；僅 docs tip 前進）。**不**將 docs tip 冒稱為產品碼 SHA |
+| 暫存環境核對 | 重用既有 repo＋`uv`；IDCR 採 **git worktree**（非完整 Clean Clone）＠Freeze tip；私人 fixture 以 junction 掛載；worktree＋`.venv` 已於 IDCR Closeout 清理。偏差＝未另建 Clean Clone（產品碼等價已核對）→ **據實登錄；不另開 Audit** |
+| IDCR 隔離 Regression（引用） | **567 passed／1 skipped**／Exit **0**（约 118s；skip＝既有 CR-06C 非零利息 PENDING） |
+| IDCR Targeted／Ruff／Lockfile | Targeted **28 passed**；Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| CR-B01 反例 | 未知 p→`REVIEW_REQUIRED` 不套用 C；已確認 p→`BLOCKING` 不套用 C（`01_cr_b01_counterexample_probe.json`） |
+| 私人 Sample 財務 | 36／36 HALF_UP；overall **PASS**；44 片段；USD −15976.24／HKD −131.97 對帳 match；Owner Preview **ACCEPTED** |
+| Evidence | `output/uat_complex_brokerage/fr14_s4_idcr_b01_20261207/`；原 FAIL `fr14_s4_idcr_finance_20261207/`；私人預覽 `fr14_s4_finance_private_20261207/` |
+| Formal DB | **未**觸碰；Incident **OPEN** |
+| 禁止（本節當下記） | 見 §1.93；不改寫 Candidate |
+
+### 1.93 FR-14 Stage 4 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-07：接受 Independent Delta CR **PASS WITH NOTES**；CR-B01 **CLOSED**；私人 Sample 財務／Owner Finance Preview **ACCEPTED**；接受既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 4 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`bb79782` LOCKED**（產品碼未改寫） |
+| Failed Candidate | **`692e876`** 歷史與 FAIL Evidence **保留** |
+| Stage 2／3 Accepted | **`763f8c6`**／**`55a15bc` LOCKED**（未改寫） |
+| Freeze tip（Closeout 前） | **`e1e50c6`** |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無**（§1.92） |
+| CR-B01 | **CLOSED** |
+| Product Candidate vs Regression | 產品＝`bb79782`；IDCR 全量＝worktree＠`e1e50c6`（產品碼等價；§1.92）；Freeze 重跑＝Candidate Freeze 當輪＠產品 `bb79782`（567／1；§1.91）— **分列不混稱** |
+| 私人 Sample 財務對帳 | 36／36；HKD −131.97／USD −15976.24；44 片段；overall PASS；Owner Finance Preview **ACCEPTED** |
+| Non-blocking Notes（保留） | （1）Profile 尚未登錄 `p`（未確認→REVIEW；預期）；（2）單片段 `applied_last_fragment_correction` 旗標語意與多片段不同（財務阻擋仍正確）；（3）Stage 5+ 須實作 REVIEW／BLOCKING **匯出安全閘**（本 Stage 投影已傳 verdict／notes；**不得**以 Allow Partial 繞過）；（4）無正式 Excel Writer／完整 CLI；（5）原 fee_total=0 第一片段旗標 Note；（6）Failed `692e876` 史保留；（7）VP-TR-009／CR-06C skip **PENDING** |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他 PENDING／FAIL／DEFERRED 狀態不變 |
+| Stage 5／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s4_idcr_b01_20261207/`（IDCR）；`fr14_s4_idcr_finance_20261207/`（FAIL Evidence）；`fr14_s4_finance_private_20261207/`（Owner Preview／amendment）；UAT DB `data/uat/complex_brokerage/fr14_s4_*`；Gate fixture；Backup Root `20261207_fr14_stage4_closeout_evidence`（無私人 xlsx／逐筆原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、evidence `_archive_tmp`。**本 Closeout 輪**：無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2／S3 證據 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`bb79782`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.94 FR-14 Stage 5 — Excel Report Development（歷史；見 §1.95 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 4 Closeout **CLOSED WITH NOTES**；授權 Stage 5 Excel＋Development CR；**不**授權完整 CLI／Commit／Freeze／Independent CR／正式 Migration／Push／PR／Merge |
+| 基準 | origin/master `0d02c7d`；HEAD 起始 `39fdf5c`；Stage 4 Accepted **`bb79782`**；CR-B01 **CLOSED** |
+| 契約 | SPEC §9.3.9；重用 Stage 4 投影；CB 八費欄；REVIEW／BLOCKING 匯出閘禁止 Allow Partial；PASS WITH WARNING 不標 DRAFT |
+| 實作 | `reports/field_schema.py`／`cb_writer.py`；`services/report_export_service.py`；重用 `unique_output_path`／`sanitize_sheet_title` |
+| RED／GREEN | 缺模組 → `ModuleNotFoundError`；安全閘／WARNING／投影數值／不呼叫 match 通過 |
+| Targeted | Stage2～5 → **60 passed**；Exit **0** |
+| Ruff | Exit **0** |
+| REGRESSION | **572 passed／1 skipped**／Exit **0**（约 137s） |
+| 私人 Sample Preview | overall **PASS**；年度 1 檔＋個股 per_stock 10 檔＋merged 1 檔；損益 HKD −131.97／USD −2282.12；剩餘 USD 13694.12；見 `output/uat_complex_brokerage/fr14_s5_excel_preview_20261207/` |
+| Development CR（自檢） | **PASS WITH NOTES**（≠ Independent）：Notes＝無完整 CLI；CB 欄位為原生布局（非台股 A～W）；Profile `p` 未登錄（既有） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| Temporary Artifact Cleanup | **保留**：Owner Preview output／UAT DB。**清理**：無多餘 Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| 後續 | Candidate／Freeze 見 **§1.95**（`3298041`） |
+
+### 1.95 FR-14 Stage 5 — Excel Report Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 接受 Stage 5 Excel Preview 欄位／布局／呈現；**僅**授權 Candidate Commit、Freeze 及必要文件 Commit |
+| 基準 | origin/master `0d02c7d`；開發前 HEAD `39fdf5c`；Stage 2／3／4 **`763f8c6`**／**`55a15bc`**／**`bb79782` LOCKED**（未改寫）；Failed Stage 4 **`692e876` LOCKED** |
+| Product Candidate | **`3298041`** — `add：完成 FR-14 Stage 5 複委託 Excel 報表匯出`（6 檔：`reports/*`／`report_export_service.py`／Stage5 測試／SPEC） |
+| Candidate Freeze | **LOCKED** @ **`3298041`** |
+| 契約查核 | SPEC §9.3.9：重用 Stage 4 投影；CB 八費欄；REVIEW／BLOCKING 匯出閘禁止 Allow Partial；PASS WITH WARNING 不標 DRAFT；零 DB 寫入；不呼叫 `match_cb_fifo` |
+| Excel 實際讀回 | **12／12** xlsx；`overall_ok=true`；明細列 25；損益 HKD −131.97／USD −2282.12；剩餘 USD 13694.12；八費合計 HKD 326.97／USD 475.37；per_stock＝annual；merged＝annual 列數；見 `01_freeze_excel_readback.json` |
+| 匯出閘 | REVIEW＋Allow Partial＝**REJECTED**（無 xlsx）；BLOCKING＋Allow Partial＝**REJECTED**（無 xlsx）；PASS WITH WARNING＝**ALLOWED**（不標 DRAFT） |
+| 財務核心漂移 | Stage 4 `finance/*`／共用 FIFO／FR-12／FR-13 Writer **無** diff vs Candidate／HEAD |
+| Freeze 重跑 Targeted | Stage2～5 → **60 passed**；Exit **0** |
+| Freeze 重跑 Ruff／Lockfile | Ruff Exit **0**；`uv sync --locked --dev` Exit **0** |
+| Freeze 重跑 REGRESSION | **572 passed／1 skipped**；Exit **0**（约 192s）— **本輪實測** |
+| Blocking Notes | **無** |
+| Non-blocking Notes | （1）無完整 CLI／選單；（2）本 Freeze ≠ Independent CR；（3）Profile `p` 未登錄（既有 REVIEW 路徑）；（4）CB 原生欄位布局（非台股 A～W）；（5）VP-TR-009／CR-06C skip **PENDING**（既有）；（6）Failed `692e876` 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；禁令及驗證狀態不變 |
+| Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s5_excel_preview_20261207/`（12 xlsx／`00_summary.json`／`01_freeze_excel_readback.json`／README）；既有 S2～S4 UAT／IDCR Evidence；UAT DB。**清理**：無多餘 Clone／venv／本輪可丟棄暫存。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| 禁止（Freeze 後） | Independent CR、Stage 6、正式 Migration、Push／PR／Merge、改寫 `3298041`／`bb79782`／`55a15bc`／`763f8c6`／`692e876` |
+| Freeze 文件 Commit | **`c7958fc`** — `doc：登錄 FR-14 Stage 5 Excel Report Candidate Freeze`（僅 docs；產品碼仍＝`3298041`） |
+| Freeze tip／HEAD | **`c7958fc`**（產品 Candidate＝`3298041`；Stage 2～4 Accepted 未改寫；**未** Push；補登後 tip 前進） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.96 FR-14 Stage 5 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-08：接受 Independent CR **PASS WITH NOTES**；Excel Preview／實際讀回／財務對帳／匯出安全閘 **ACCEPTED**；Owner Final Acceptance **ACCEPTED**；接受既有非阻擋 Notes；**僅**授權 documentation-only Closeout Commit |
+| Stage 5 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`3298041` LOCKED**（產品碼未改寫） |
+| Stage 2／3／4 Accepted | **`763f8c6`**／**`55a15bc`**／**`bb79782` LOCKED**（未改寫） |
+| Failed Stage 4 | **`692e876` LOCKED**（史／FAIL Evidence **保留**） |
+| Freeze tip（Closeout 前） | **`a47139e`**（Freeze 登錄＝`c7958fc`；補登 tip＝`a47139e`） |
+| Independent CR | **PASS WITH NOTES**；Blocking **無**；Evidence＝`output/uat_complex_brokerage/fr14_s5_idcr_excel_20261208/` |
+| Owner Final Acceptance | **ACCEPTED** |
+| Product Candidate vs Regression | 產品 Accepted＝**`3298041`**；IDCR 隔離全量＝worktree＠**`a47139e`**（與 Candidate 之 `backend`／`tests`／lockfile **零 diff**；僅 docs tip 前進）。Freeze 重跑＝Candidate Freeze 當輪＠產品 `3298041`（572／1；§1.95）— **分列不混稱** |
+| Excel 驗收 | Owner Preview **ACCEPTED**；Freeze 讀回 12／12 `overall_ok`；IDCR 私人讀回 cell mismatch＝0；損益 HKD −131.97／USD −2282.12；剩餘 USD 13694.12；八費 HKD 326.97／USD 475.37 |
+| 匯出安全閘 | REVIEW＋Allow Partial＝**REJECTED**；BLOCKING＋Allow Partial＝**REJECTED**（無 xlsx）；PASS WITH WARNING＝**ALLOWED**（不標 DRAFT） |
+| 跨年度資料選取（既有證據核對） | Stage 4 **CB-FRAG-15／16**（Accepted＠`bb79782`）：合成 2020／2021／2022 as-of／跨年投影＋重複投影穩定（`test_as_of_and_repeat_projection_stable`）。Stage 5 年報＝Stage 4 投影（as-of）後再依買入年過濾（對齊 FR-12 簿冊語意；不先篩再配）。私人 Sample／IDCR 僅 2021 單年 → `annual_equals_all_history=true`（無法於私人樣本觀測多年份差集）。§9.3.9 **未**另列 Stage 5 Excel 層多年份年篩獨立 CB 驗收 ID；必要跨年投影證據＝Stage 4 已 CLOSED。**不**構成 Closeout STOP。 |
+| Non-blocking Notes（保留） | （1）無完整 CLI／選單；（2）CB 原生欄位布局（非台股 A～W；Owner Preview 已 ACCEPTED）；（3）Profile `p` 未登錄（既有 REVIEW 路徑）；（4）私人 Sample 單年 → Stage 5 Excel 年篩多年份差集未於私人樣本觀測（合成跨年投影見 Stage 4）；（5）VP-TR-009／CR-06C skip **PENDING**（既有）；（6）Failed `692e876` 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他 PENDING／FAIL／DEFERRED 狀態不變 |
+| Stage 6／正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s5_excel_preview_20261207/`（Owner Preview）；`fr14_s5_idcr_excel_20261208/`（IDCR；含 xlsx／閘／對帳 JSON）；UAT DB `data/uat/complex_brokerage/fr14_s5_*`；既有 S2～S4 Evidence；Backup Root `20261208_fr14_stage5_closeout_evidence`（**無**私人 xlsx／原始對帳單）。**清理（IDCR 輪已做）**：隔離 worktree＋`.venv`、gate 暫存 DB。**本 Closeout 輪**：刪除空 `_gate_tmp`；無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份／S2～S4 證據 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`3298041`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.97 FR-14 Stage 6 — CLI／Product Integration Development（歷史；見 §1.98 Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-08（恢復開發；授權 Stage 6 CLI／選單整合；**不**授權 Independent CR／Owner Acceptance／正式 Migration／Push／PR／Merge） |
+| Baseline | 分支 `feature/fr14-stage2-ingest`；HEAD＠Stage 5 Closeout **`a96043f`**；`origin/master` **`0d02c7d`**；Stage 5 Accepted **`3298041`** |
+| 契約 | SPEC **§9.3.10**；PRD FR-14 Stage 6；重用 Stage 2～5 服務；台股選單 0～10 不弱化 |
+| RED | 2026-12-08；`tests/test_fr14_stage6_cb_cli.py` → **9 failed／2 passed**（缺 `cb` 子命令／產品選單／`_menu_cb_*`） |
+| GREEN | `cli_orchestration`＋`cb` CLI＋產品選擇／複委託子選單；目標測 **11 passed**；相關 FR-12／13 選單測適配 `_run_tw_workflow_menu` |
+| Targeted | `pytest tests/test_fr14_stage6_cb_cli.py tests/test_fr12_stage2_workflow.py tests/test_fr13_stage5_stock_cli.py tests/test_fr13_stage6_uat_ui.py -q` → **49 passed** |
+| REGRESSION | `uv run --locked pytest -q` → **583 passed／1 skipped**／106.93s；Exit **0** |
+| Ruff | `uv run --locked ruff check .` → Exit **0** |
+| Lockfile | 未變更；`uv sync --locked --dev` 未另需 |
+| Disposable Evidence | `output/uat_complex_brokerage/fr14_s6_cli_dev_20261208/`（合成 e2e：init→apply→fifo→finance PASS→annual／merged xlsx）；UAT DB `data/uat/complex_brokerage/fr14_s6_cli_dev.db` |
+| Development CR | **PASS WITH NOTES**（本輪；≠ Independent CR） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| 禁止（本輪當下） | Candidate／Freeze 見 §1.98；Independent CR／Owner Acceptance／正式 Migration／Push／PR／Merge |
+
+### 1.98 FR-14 Stage 6 — CLI／Product Integration Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-08（Development 通過後建立 Candidate＋Freeze；**不**授權 Independent CR／Owner Acceptance／正式 Migration／Push／PR／Merge） |
+| Product Candidate | **`d5c036d` LOCKED** — `add：完成 FR-14 Stage 6 複委託 CLI 與選單整合`（8 檔：`cli.py`／`cli_orchestration.py`／Stage6 測＋FR-12／13 選單適配／PRD／SPEC；不含 data／input／output） |
+| 契約查核 | SPEC §9.3.10：產品選擇；`cb` CLI；隔離 `--cb-db`；preview 零寫入；重用 FIFO／財務／Excel；REVIEW／BLOCKING 禁止 Allow Partial 繞過；台股 0～10 保留於 `_run_tw_workflow_menu` |
+| Freeze 重跑 Targeted | `pytest tests/test_fr14_stage6_cb_cli.py -q` → **11 passed**；Exit **0** |
+| Freeze 重跑 REGRESSION | 同 §1.97：**583 passed／1 skipped**／Exit **0**（Candidate 後若 tip 僅 docs 則產品碼零 diff） |
+| Ruff | Exit **0** |
+| Development CR Notes（非阻擋） | （1）台股選單「離開程式」仍結束整個 menu（切換產品須重進 `workflow menu`）；（2）複委託選單 DB 路徑依 env／手動輸入，尚未納入私人 settings schema；（3）CLI `--allow-partial` 仍接受但 Stage 5 閘門忽略且不得繞過 REVIEW／BLOCKING；（4）僅永豐 CB profile；（5）VP-TR-009／CR-06C／Incident／VP-TR-005 維持；（6）本 Freeze ≠ Independent CR／Owner Acceptance／Stage CLOSED |
+| Formal DB／Incident | **OPEN**；未存取正式 TW／CB DB |
+| Temporary Artifact Cleanup | **保留**：`output/uat_complex_brokerage/fr14_s6_cli_dev_20261208/`；UAT DB `data/uat/complex_brokerage/fr14_s6_cli_dev.db`；既有 S2～S5 Evidence。**清理**：無多餘 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| 禁止（Freeze 後） | Independent CR、Owner Acceptance、Stage 6 CLOSED 宣告、正式 Migration、Push／PR／Merge、改寫 Stage 2～5 Accepted Candidates |
+| Freeze 文件 Commit | **`b710d3b`** — `doc：登錄 FR-14 Stage 6 Candidate Freeze`（僅 docs；產品碼仍＝`d5c036d`） |
+| Freeze tip／HEAD | **`0abef29`**（補登後 tip；產品 Candidate＝`d5c036d`；Stage 2～5 Accepted 未改寫；**未** Push） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
+### 1.99 FR-14 Stage 6 — Owner UAT Blocking Fix（Development）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-08（Owner UAT BLOCKED 後授權 CLI／互動 UX 修正；**不**授權 Owner Acceptance／Stage CLOSED／正式 Migration／Push／PR／Merge） |
+| 基準保留 | Product Candidate **`d5c036d`**；Freeze tip **`0abef29`**；Independent CR **PASS WITH NOTES**（`output/uat_complex_brokerage/fr14_s6_idcr_cli_20261208/`）；Owner UAT 問題 Evidence 保留於同 UAT 目錄 |
+| Owner UAT 根因 | （1）結果訊息未經 pause 即被選單清屏；（2）匯入僅裸路徑、提示不足、相對路徑／錯誤原因難讀；（3）報表未統一顯示檔數與完整絕對路徑 |
+| RED | 2026-12-08；`tests/test_fr14_stage6_uat_ux_fix.py` → 舊行為下路徑／pause／提示斷言失敗（實務：2 failed／4 passed 後補齊至全套） |
+| GREEN | `backend/cli.py`：`_cb_wait_return`／路徑解析／匯入提示（手動／私人 Sample）／`_print_cb_export_paths`／UAT 預設輸出；**不**改財務契約／Stage 2～5 |
+| Targeted | `pytest tests/test_fr14_stage6_uat_ux_fix.py tests/test_fr14_stage6_cb_cli.py -q` → **17 passed**；Exit **0** |
+| 互動 E2E | 單一 `_run_cb_workflow_menu` session＋私人 Sample：`36` trades／`19` FIFO／Finance **PASS**／年報 1／分檔 10／合併 1；Evidence `output/uat_complex_brokerage/fr14_s6_owner_uat_20261208/evidence_ux_fix/`；UAT DB `data/uat/complex_brokerage/fr14_s6_owner_uat_ux_fix.db` |
+| REGRESSION | `uv run --locked pytest -q` → **589 passed／1 skipped**／125.97s；Exit **0** |
+| Ruff | `uv run --locked ruff check .` → Exit **0** |
+| Development CR | **PASS WITH NOTES**（Evidence：`…/evidence_ux_fix/DEVELOPMENT_CR.md`；≠ Independent Delta CR） |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB |
+| 禁止（本輪當下） | Owner Acceptance／Stage 6 CLOSED；正式 Migration；Push／PR／Merge；改寫 `d5c036d`／`0abef29` |
+
+### 1.100 FR-14 Stage 6 — Owner UAT UX Fix Candidate Freeze
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-08（Development 通過後新 Candidate＋Freeze；等待 **Independent Delta CR**；**不**宣告 Owner Acceptance／CLOSED） |
+| 原 Candidate（保留） | **`d5c036d`**＠Freeze tip **`0abef29`** |
+| 新 Product Candidate | **`6e41b15` LOCKED** — `fix：修正複委託選單結果停留與匯入提示`（3 檔：`cli.py`／`test_fr14_stage6_uat_ux_fix.py`／`test_fr14_stage6_cb_cli.py`；不含 data／input／output） |
+| Freeze tip／HEAD | **`d5396c3`**（產品 Candidate＝`6e41b15`；原 `d5c036d`／`0abef29` 保留；**未** Push） |
+| Freeze 文件 Commit | **`d5396c3`** — `doc：登錄 FR-14 Stage 6 UAT UX Fix Candidate Freeze`（僅 docs；產品碼仍＝`6e41b15`） |
+| 契約邊界 | 僅 CLI／互動 UX；SPEC 財務／FIFO／Excel 契約不變；台股選單無回歸（`test_s6_10`） |
+| Freeze 驗證 | Targeted 17 passed；REGRESSION **589／1**；Ruff Exit 0 |
+| Development CR Notes（非阻擋） | （1）台股「離開程式」仍結束整個 menu；（2）僅永豐 CB profile；（3）VP-TR-009／Incident／正式 Migration 維持；（4）本 Freeze ≠ Independent Delta CR／Owner Acceptance／Stage CLOSED |
+| Temporary Artifact Cleanup | **保留**：原 IDCR／Owner UAT 目錄；`evidence_ux_fix/`；UAT DB `fr14_s6_owner_uat*.db`。**清理**：無多餘 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| 禁止（Freeze 後） | 自行宣告 Owner Acceptance／Stage CLOSED；正式 Migration；Push／PR／Merge；改寫原 Candidate／Stage 2～5 Accepted |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/` |
+
+### 1.101 FR-14 Stage 6 — Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示日 | 2026-12-08：Owner UAT **PASS WITH NOTES**；Owner Final Acceptance **ACCEPTED**；Blocking **0**；接受 Independent Delta CR **PASS WITH NOTES**；**僅**授權 documentation-only Closeout Commit |
+| Stage 6 | **CLOSED WITH NOTES** |
+| Accepted Candidate | **`6e41b15` LOCKED**（產品碼未改寫） |
+| 原 Candidate（保留） | **`d5c036d` LOCKED**（首次 CLI 整合；史／Evidence **保留**） |
+| Freeze 登錄／tip（Closeout 前） | 登錄 **`d5396c3`**；tip／HEAD **`cbbe586`**（僅 docs 前進；`backend`／`tests`／lockfile vs `6e41b15` **零 diff**） |
+| Stage 2～5 Accepted | **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041` LOCKED**（未改寫） |
+| Independent CR（原；保留） | **PASS WITH NOTES**；Evidence＝`output/uat_complex_brokerage/fr14_s6_idcr_cli_20261208/` |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **無**；Evidence＝`output/uat_complex_brokerage/fr14_s6_idcr_ux_20261208/`；隔離 Targeted **73 passed**；隔離 Regression **589 passed／1 skipped** |
+| Owner UAT（首次） | **BLOCKED**（訊息閃失／匯入提示不足；Evidence 保留於 `fr14_s6_owner_uat_20261208/`） |
+| Owner UAT（重驗） | **PASS WITH NOTES**：36 筆交易；19 筆 FIFO Allocation；Finance **PASS**；六項財務數值零差異；年度／分檔／合併報表 **1／10／1**；結果停留及完整輸出路徑正常；重驗環境＝`fr14_s6_owner_retest_20261208/`＋`fr14_s6_owner_retest.db` |
+| Owner Final Acceptance | **ACCEPTED** |
+| Product Candidate vs Evidence 分列 | 產品 Accepted＝**`6e41b15`**；Independent Delta 隔離＝worktree＠**`6e41b15`**（Targeted 73／Regression 589／1）；Owner 實測＝重驗 UAT 目錄／DB — **分列不混稱**；不擴張驗收聲明 |
+| Non-blocking Notes（保留） | （1）台股「離開程式」仍結束整個 menu（切換產品須重進）；（2）部分 CLI／選單工程式文案（Owner 接受非阻擋）；（3）私人 Sample 選項依本機 Gate 有檔才顯示；（4）`_cb_default_output_dir` 在 settings＝根 `output/` 時可能偏好固定 UAT 目錄名（可用 settings／明示路徑覆寫）；（5）僅永豐 CB profile；（6）CLI `--allow-partial` 仍接受但 Stage 5 閘門忽略且不得繞過 REVIEW／BLOCKING；（7）VP-TR-009／CR-06C skip **PENDING**；（8）原 Candidate `d5c036d`／首次 IDCR／首次 UAT BLOCKED／UX Fix 史保留 |
+| Formal DB／Incident | **OPEN**；未存取／遷移正式 TW／CB DB；其他 PENDING／FAIL／DEFERRED **不變** |
+| 正式 Migration／Push／PR／Merge | **未**授權／**未**執行 |
+| FR-14 整體階段 | Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**；正式 Migration／母功能最終交付（Push／PR／Merge）＝**另案**；**不**宣告 FR-14 母功能已 Merge／CLOSED |
+| Temporary Artifact Cleanup | **保留**：`fr14_s6_cli_dev_20261208/`；`fr14_s6_idcr_cli_20261208/`；`fr14_s6_idcr_ux_20261208/`；`fr14_s6_owner_uat_20261208/`（含 BLOCKED／UX Fix Evidence）；`fr14_s6_owner_retest_20261208/`（Owner 重驗）；UAT DB `fr14_s6_*`；私人 Gate Sample；既有 S2～S5 Evidence。**清理**：本 Closeout 輪無新增 Clean Clone／venv；IDCR 隔離 worktree＋`.venv` 已於 Delta CR 輪移除。**未清理**：正式 DB／Downloads／歷史私人備份／S2～S5 證據 |
+| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`6e41b15`；Commit 後回報實際 SHA） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？
@@ -1420,6 +1960,9 @@
 | `fr13_stage5_stock_cli_v1` | FR-13 Stage 5：`report stock`＋menu 10；選股／雙布局／Allow Partial；重用 Stage1～4；零寫入／不 FIFO | 2026-12-04；缺 CLI 模組／`stock` 子命令 → **10 failed** | 2026-12-04；`stock_report_cli_service`＋`cli.py`＋§9.2.7；目標 **10 passed**；Candidate **`6f12fb9`** | CLI 錯誤訊息改寫 annual→stock hint | Dev／WC **503／1**；IDCR 隔離 **497／4**；ruff Exit 0 | Candidate **LOCKED**＠`6f12fb9`；Freeze `94ab5e4`；Independent CR **PASS WITH NOTES**（§1.64；CR-N02 隔離補正）；Stage 6／Push **未**授權；Incident／VP-TR-005 維持 |
 | `fr13_stage6_uat_ui_fix_v1` | FR-13 Stage 6：主選單編號對齊；完整／Allow Partial 提示澄清；CR-N01 選單 annual→stock | 2026-12-04；`test_fr13_stage6_uat_ui` **4 failed** | 2026-12-04；`cli.py` 呈現 helper＋提示文案；目標 **4 passed**；Delta Candidate **`dc6b66a`** | 選單測試斷言適配對齊格式 | Dev **507／1**；IDCR 隔離 **501／4**；ruff Exit 0 | Delta **LOCKED**＠`dc6b66a`；IDCR **PASS WITH NOTES**（§1.69）；Owner UAT **PASS**（§1.71）；Incident／VP-TR-005 維持 |
 | `fr13_stage6_error_msg_v1` | FR-13 Stage 6：錯誤訊息三行繁中；選單／CLI 分渠道；Allow Partial 僅允許代碼 | 2026-12-04；缺 `report_error_presentation`／舊長文 → 失敗後 GREEN | 2026-12-04；`report_error_presentation`＋cli 接線；目標測通過；最終 Candidate **`ada6891`** | 過期 run 文案微調 | Dev **512／1**；IDCR 隔離 **506／4**；Targeted 19；ruff Exit 0 | Accepted＠`ada6891`；FA **ACCEPT**；PR #27 Merge `ea16138`；FR-13 **CLOSED WITH NOTES**（§1.73）；Incident／VP-TR-005 維持 |
+| `fr14_stage2_ingest_v1` | FR-14 Stage 2：獨立 CbBase／alembic_cb／永豐複委託匯入；DB 隔離閘；Migration URL 防 env 劫持 | 2026-12-05；B01／B02／B03 反例 RED 見各 Remediation 輪 | 產品 Candidate **`763f8c6`**；Failed `403f787`／`decfa66` 史保留 | 共用 `db_guard` | Freeze **533／2**；IDCR 隔離 **527／5**；probe **14／14**；Sample 19／19 | Stage 2 **CLOSED WITH NOTES**（§1.83）；私人 Sample **PASS**；VP-TR-009／Stage 3 **未**；Incident **OPEN** |
+| `fr14_stage6_cli_v1` | FR-14 Stage 6：產品選擇＋`cb` CLI＋複委託子選單；重用 S2～S5；匯出閘不可 Allow Partial 繞過 | 2026-12-08；缺 `cb`／選單 → **9 failed／2 passed** | `cli_orchestration`＋`cli.py`＋§9.3.10；目標 **11 passed** | FR-12／13 選單測改查 `_run_tw_workflow_menu` | Targeted 49；全量 **583／1**；ruff Exit 0 | 原 Candidate **`d5c036d`**／Freeze tip **`0abef29`**；原 IDCR PASS WITH NOTES；Owner UAT 曾 BLOCKED；史保留 |
+| `fr14_stage6_uat_ux_fix_v1` | FR-14 Stage 6：選單結果停留、匯入提示／路徑錯誤、報表完整路徑；私人 Sample 互動選單 E2E | 2026-12-08；ux pause／路徑／提示未滿足 → RED | `cli.py` UX helpers＋`test_fr14_stage6_uat_ux_fix.py`；目標 **17** Stage6 測 passed | 既有 cancel／finance 輸入序列適配 | Targeted 17；全量 **589／1**；ruff Exit 0；IDCR Delta Targeted **73** | Accepted＠**`6e41b15`**；Stage 6 **CLOSED WITH NOTES**（§1.101）；Owner UAT 重驗 PASS WITH NOTES；FA **ACCEPTED**；Migration／Push **未**；Incident **OPEN** |
 
 **記錄欄位最低要求**
 
@@ -1568,3 +2111,13 @@ uv run pytest -v --tb=line
 | 2026-12-04 | **`fr13_stage6_uat_closeout_preflight_v1`**：Owner UAT **PASS**；接受 UI／Error 兩次 Independent Delta CR **PASS WITH NOTES**；N03 核對＝非實質缺陷；登錄 §1.69～1.71；產品碼＝`ada6891` 未改；documentation-only Commit；Delivery Preflight；Final Acceptance 見 §1.72；正式 DB 未存取；Incident／PENDING 維持。 |
 | 2026-12-04 | **`fr13_final_acceptance_delivery_v1`**：Owner **Final Acceptance＝ACCEPT**；Accepted Candidate **`ada6891`**；方案 A 不改寫歷史；歷史路徑例外已更正並接受；documentation-only FA Commit；Push／PR／CI 見 §1.72；Merge 見 §1.73；正式 DB 未存取；Incident／PENDING 維持。 |
 | 2026-12-05 | **`fr13_merge_final_closeout_v1`**：Owner 授權 Merge；Gate 通過；PR #27 **MERGED**（merge commit **`ea16138`**；非 Squash／Rebase）；master CI **PASS** run `47461858650`；FR-13 **CLOSED WITH NOTES**；Evidence／UAT 保留；documentation-only Closeout；正式 DB 未存取；Incident／PENDING 維持；見 §1.73。 |
+| 2026-12-05 | **`fr14_stage2_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；Private Sample 工程／Owner UAT **PASS**；Accepted Candidate **`763f8c6`**；CR-B01／B02／B03／N01／N02 **CLOSED**；`FR-14-PRIVATE-SAMPLE`＝**PASS**；Stage 2 **CLOSED WITH NOTES**；Failed／FAIL Evidence 保留；documentation-only Closeout；UAT DB／output／Gate fixture／IDCR Evidence 保留；正式 DB 未存取；Stage 3／Push／PR／Merge **未**執行；見 §1.81～1.83。 |
+| 2026-12-05 | **`fr14_stage3_fifo_adapter_dev_freeze_v1`**：Stage 3 FIFO adapter Development＋Candidate **`55a15bc`** LOCKED；Freeze tip **`e268075`**；Targeted 33／Ruff 0／REGRESSION **545／1**；Opening Lots Note 保留；正式 DB 未存取；Independent CR 當時未授權；見 §1.84～1.85。 |
+| 2026-12-07 | **`fr14_stage3_independent_cr_v1`**：Independent CR **PASS WITH NOTES**；隔離 fair Regression **545／1**；Migration UPGRADE_OK；DB Guard 7／7；私人 Sample 36／19／NVDA35／SI33；Evidence Temp `fr14_s3_idcr_20261205`；Owner 預覽 `fr14_s3_idcr_fifo_20261207`；**未**改產品碼；見 §1.86（Closeout 登錄）。 |
+| 2026-12-07 | **`fr14_stage3_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；Owner FIFO Preview **ACCEPTED**；Accepted Candidate **`55a15bc`**；Stage 3 **CLOSED WITH NOTES**；Notes 保留；documentation-only Closeout；UAT／Gate／IDCR Evidence／Backup Root 保留；正式 DB 未存取；Stage 4／Push／PR／Merge **未**執行；見 §1.86。 |
+| 2026-12-07 | **`fr14_stage4_cr_b01_idcr_closeout_v1`**：Independent Delta CR **PASS WITH NOTES**；CR-B01 **FIXED／CLOSED**；隔離 Regression **567／1**＠worktree `e1e50c6`（產品碼＝`bb79782`）；私人 Sample 財務／Owner Preview **ACCEPTED**；Failed `692e876`／FAIL Evidence 保留；見 §1.92。 |
+| 2026-12-07 | **`fr14_stage4_final_closeout_v1`**：Owner 接受 IDCR **PASS WITH NOTES**；CR-B01 **CLOSED**；Accepted Candidate **`bb79782`**；Stage 4 **CLOSED WITH NOTES**；Notes 保留（含 Stage 5 匯出安全閘契約）；documentation-only Closeout；UAT／Gate／IDCR／FAIL Evidence／Backup Root 保留；正式 DB 未存取；Stage 5／Push／PR／Merge **未**執行；見 §1.92～1.93。 |
+| 2026-12-08 | **`fr14_stage6_cli_product_integration_v1`**：Owner 授權 Stage 6；§9.3.10；`cb` CLI＋產品選擇／複委託選單；RED 9 failed → GREEN 11 passed；Targeted 49；ruff Exit 0；全量 **583 passed／1 skipped**／106.93s；Evidence `fr14_s6_cli_dev_20261208`；Development CR **PASS WITH NOTES**；見 §1.97；Candidate／Freeze 見 §1.98；Independent CR／Owner Acceptance／正式 Migration／Push／PR／Merge **未**執行；正式 DB 未存取。 |
+| 2026-12-08 | **`fr14_stage6_candidate_freeze_v1`**：Development PASS WITH NOTES 後 Candidate LOCKED；Freeze tip 本列；Freeze 驗證 11 passed／ruff Exit 0／REGRESSION 583／1；Independent CR／Owner Acceptance／CLOSED／Push／PR／Merge **未**執行；正式 DB 未存取；見 §1.98。 |
+| 2026-12-08 | **`fr14_stage6_uat_ux_fix_v1`**：Owner UAT BLOCKED（訊息閃失／匯入提示不足）；根因 early-return 無 pause＋裸路徑；RED→GREEN；互動選單 E2E 36／19／PASS／報表；Targeted 17；ruff Exit 0；全量 **589 passed／1 skipped**／125.97s；Development CR **PASS WITH NOTES**；見 §1.99；新 Candidate／Freeze 見 §1.100；原 `d5c036d`／`0abef29`／IDCR Evidence 保留；Independent Delta CR／Owner Acceptance／CLOSED／Push／PR／Merge **未**執行；正式 DB 未存取。 |
+| 2026-12-08 | **`fr14_stage6_final_closeout_v1`**：Owner 裁示 UAT **PASS WITH NOTES**／Final Acceptance **ACCEPTED**／Blocking 0；Accepted Candidate **`6e41b15`**；Stage 6 **CLOSED WITH NOTES**；原 `d5c036d`／首次 IDCR／BLOCKED UAT／Delta IDCR 史保留；documentation-only Closeout；正式 DB 未存取；Migration／Push／PR／Merge **未**執行；見 §1.101。 |

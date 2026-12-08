@@ -627,6 +627,7 @@ class DetailRow:
 - 不跨幣別無匯率加總；統計報表可以有合計列，**但明細報表嚴格沒有**。
 - **FR-12 年度 FIFO 交易明細**（§9.1）屬 P0 明細系譜：依**已歸檔**配對做截止日投影後再依買入年過濾；**不是** P1 `report stats`，亦**不得**改寫 §8 明細無底部合計契約。
 - **FR-13 個股全歷史交易報表**（§9.2）屬 P0 明細系譜：以**股票代號／名稱識別**為主軸整合全歷史；**不是** FR-12 年度簿冊，亦**不是** P1 `report stats`／獨立庫存報表。
+- **FR-14 複委託交易管理**（§9.3）屬**獨立產品線**（獨立 DB、專屬八費／財務）；共用 FIFO 核心；**不是**台股 `trades` 擴充，亦**不是** P1 stats。
 
 ### 9.1 年度 FIFO 交易明細報表（FR-12；Contract Frozen；Stage 1 CLOSED WITH NOTES）
 
@@ -774,6 +775,191 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 | 選單 | 於既有 `workflow menu` **新增選項 10**（保留既有 0～9）；互動：選股→布局→完整／Allow Partial→輸出目錄→嚴格 y/Y／n/N 確認；支援取消；錯誤輸入提示；**不得**暗中切換 Allow Partial 或執行 FIFO |
 | 安全閘 | 重用 `assert_isolated_db_path`；正式 DB 路徑拒絕；匯出路徑 rollback（零交易 DB 寫入） |
 | 非範圍 | 不改 Stage 1～4 Candidate；不改 FR-12 annual／detail／既有選單 1～9；Formal Migration **未授權**（Stage 6／Owner UAT 嗣後見 §9.2 狀態／TDD_STATUS §1.71；Final Acceptance 仍待授權） |
+
+### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
+
+> **狀態（2026-12-08）**：Stage 1＝**LOCKED**（§1.74）。Stage 2＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**）。Stage 3＝**CLOSED WITH NOTES**（Accepted **`55a15bc`**；§1.86）。Stage 4 Finance Projection＝**CLOSED WITH NOTES**（Accepted **`bb79782`**；CR-B01 **CLOSED**；§1.93；Failed **`692e876` LOCKED** 史保留）。Stage 5 Excel＝**CLOSED WITH NOTES**（Accepted **`3298041`**；§9.3.9；TDD_STATUS §1.96）。Stage 6 CLI／Product Integration＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；原 Candidate **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101）。正式 Migration／Push／PR／Merge **仍未**授權。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+
+產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
+
+#### 9.3.1 已鎖定原則（摘要）
+
+| 主題 | 契約 |
+|---|---|
+| 符號 | 來源「市場」全文（含 `.US`／`.SEHK`、前導零）；name 可 null |
+| 八費 | 手續費／交易稅／印花稅／交所稅／匯費／管理費／服務費／交易徵費 **獨立 TEXT 保存**；`fee_total` 僅衍生；**禁止**冒充台股 `interest` |
+| 財務 | `buy_cost = gross + fee_total`；`sell_income = gross − fee_total`；`pnl = income − cost`（幣別內；無 FX） |
+| 費用歸屬 | 集中歸屬第一片段完整 `fee_total`；**禁止**比例分攤；八費**不**參與價金尾差分攤 |
+| 單片段價金 | 直接採用來源 `gross`；不走系統拆分捨入 |
+| 純費稅變更 | 投影讀當前八費；**不**因純費稅變更要求重跑 FIFO；**不**影響台股 fingerprint |
+| `source_order` | 同日穩定排序鍵；**不代表**實際成交時間 |
+| Sample 捨入觀察 | 永豐樣本 36 筆：`ROUND_HALF_UP(量×均價, 0.01)`＝來源價金 **36／36**；TRUNC **32／36**。樣本**無**恰好 0.005 案例 → **無法**證實券商半分子規則；此為 **Sample 觀察**，**不得**逕升為所有來源之強制等式；產品多片段政策見 §9.3.2；來源驗證見 §9.3.3 |
+
+#### 9.3.2 多片段捨入與尾差（LOCKED）
+
+對同一原始交易之**完整分配集合**（已配 ∪ 未結清 ∪ 未配對殘量；`N`＝片段數），全程 **`Decimal`**（禁止 float 計算／比較）：
+
+```text
+exact_i   = qty_i × unit_price
+rounded_i = exact_i.quantize(0.01, rounding=ROUND_HALF_UP)
+e_i       = exact_i − rounded_i
+E         = Σ e_i
+C         = source_gross − Σ rounded_i    # 實際校正額（與 E、來源差分離）
+```
+
+| 門檻 | 條件 | 說明 |
+|---|---|---|
+| **H1** | 每一片段 `abs(e_i) ≤ 0.005` | `abs(e_i) = 0.005` 為合法捨入邊界 |
+| **H2** | `abs(E) ≤ N × 0.005` | 此為**理論累積上限**。驗收時**必須逐片段核對實際 `e_i`（含符號與是否達 0.005）**並驗證加總為 `E`；**禁止**只檢查 `|E|` 未超過上限就推定資料正確 |
+
+固定警示 `W = 0.05`。**僅當** `abs(E) > 0.05` 時啟動階梯式管理上限：
+
+```text
+L(N) = N × 0.005                         , N ≤ 10
+L(N) = 0.05 + 0.005 × ceil((N − 10) / 2)  , N > 10
+```
+
+（N>10：每兩筆片段共用 0.005 新增額度。）`L(N)` 為風險控制上限，**非**數學必然上限（數學必然上限仍為 `N×0.005`）。
+
+**三者分離（強制）**：來源差 `source_gross − (整筆 qty×unit_price)`、系統淨尾差 `E`、實際校正 `C`（可選持久化 `rounding_delta`）**不得**混為同一數值。禁止跨交易／商品／帳戶／幣別／報表執行次數累積或抵銷尾差。不採用尾差遞延或非必要分攤演算法。合理 `C` 由**最後片段**承接，使 `Σ final_i = source_gross`（差額須為 0）。**不得**反向修改原始交易。
+
+#### 9.3.3 四態放行與匯出（LOCKED）
+
+| 判定 | 條件 | 處置 |
+|---|---|---|
+| PASS | H1／H2 與來源驗證通過；`abs(E) ≤ 0.05` | 可正常匯出 |
+| PASS WITH WARNING | `0.05 < abs(E) ≤ L(N)` 且可由實際 `e_i` 解釋 | 可匯出＋CLI／audit 短警示；**不**標 DRAFT |
+| **REVIEW REQUIRED** | `L(N) < abs(E) ≤ N×0.005`；**或**無法確認來源均價精度／捨入方式 | 須進一步人工／流程確認。**確認完成前不得正常匯出**；**不得**以 `--allow-partial`／Allow Partial／強制補差／人工強制放行繞過；**不得**靜默套用最後片段 `C` |
+| BLOCKING | 違反 H1／H2、來源差異超過適用 `L_S`、數量不守恆、校正後不合理負價金等 | 阻擋；**不得** Allow Partial 繞過；**不得**靜默套用 `C` |
+
+**來源驗證政策（Owner 2026-12-07 方案 B；產品政策，不冒稱券商已證實細則）**：
+
+```text
+S   = source_gross − quantity × unit_price
+L_S = quantity × 10^(-p) / 2 + 0.005
+```
+
+1. **S 與 E 分別驗證**（見 §9.3.2 三者分離）；恒等式 `C = S + E` 必須成立。
+2. 若 `source_gross == ROUND_HALF_UP(quantity × unit_price, 0.01)` → 來源金額一致性**通過**（Sample 觀察可走此捷徑；**非**強制所有來源必須如此）。
+3. 若已確認該來源採**最接近值捨入**、均價精度為整數 `p`、價金精度 `0.01`：當存在來源差時，若 `abs(S) ≤ L_S` → 來源驗證通過；若 `abs(S) > L_S` → **BLOCKING**。
+4. 若**無法確認**來源精度 `p` 或捨入方式 → **不**猜測精度、**不**補差 → **REVIEW REQUIRED**。
+5. `p`／捨入確認須來自已鎖定 Profile／來源政策；現行 `sinopac_complex_brokerage_xlsx_v1` **尚未**登錄 `p`（僅有 `gross_tolerance`）；未登錄前不得由均價字串推斷 `p`。
+6. 單片段仍**直接採用**來源 `gross` 作為最終價金；來源驗證失敗時仍標 REVIEW／BLOCKING，**不得**覆寫原始價金。
+
+**最後片段尾差政策（Owner 2026-12-07 確認；解除 Stage 1 待決）**：
+
+1. 經來源驗證、數學門檻（H1／H2）及管理門檻（`W`／`L(N)`）確認**合理**之尾差，由**最後片段**承接 `C`，使 `Σ final_i = source_gross`（僅 PASS／PASS WITH WARNING）。
+2. 接受因此造成之**局部**成本／收入／損益／利潤率差異；以**整體**財務正確性與完全守恆為準。
+3. **不**另設最後片段校正金額或相對變動百分比限制；最後片段局部差異**本身不構成** REVIEW REQUIRED 或 BLOCKING。
+4. 校正後不得產生不合理負價金；真正來源異常、無法解釋尾差、守恆失敗仍須 BLOCKING。
+5. REVIEW REQUIRED 沿用上表；**不**新增人工強制放行；**禁止** Allow Partial 繞過；REVIEW／BLOCKING **禁止**靜默套用 `C`。
+6. **不**引入尾差遞延、比例分攤或其他補償演算法。
+
+尾差為系統內部衍生資訊，**不**顯示於一般 Excel；不新建尾差表；最多可選一個帶正負號、完整精度之 `rounding_delta`（對應配對／投影／as-of，非不可變原始屬性）。`e_i`／`E`／`N`／`L(N)` 驗證時推導。
+
+#### 9.3.4 合成驗收骨架（公開 CI；非私人樣本）
+
+| ID | 預期（契約） |
+|---|---|
+| CB-FRAG-01 | 單片段＝來源價金；不計拆分 `E` |
+| CB-FRAG-02／03 | 多片段正／負尾差；H1／H2；最後片段承接 `C`；`Σ final=gross` |
+| CB-FRAG-04 | `abs(e_i)=0.005` 合法 |
+| CB-FRAG-05 | 正負抵銷使 `abs(E)` 小 → PASS（不假設必然抵銷） |
+| CB-FRAG-06 | 同股數近零尾差 |
+| CB-FRAG-07 | 不同股數、同方向近極值；逐片段可解釋 |
+| **CB-FRAG-08** | **低片段數 N** 卻出現**無法由 HALF_UP／來源政策解釋**的偏大 `|E|`／`|C|`／`|S|`（`abs(S)>L_S`→BLOCKING；精度未確認→REVIEW），或違反 H1 → **BLOCKING**／**REVIEW**；**禁止**靜默補差或改寫來源 `gross` |
+| CB-FRAG-09～13 | `W`／`L(N)` 階梯（含 N=10／11／12／13／14）、WARNING／REVIEW／理論上限突破 |
+| CB-FRAG-14 | 來源差、`E`、`C` 三值分離斷言 |
+| CB-FRAG-15／16 | 未結清／as-of／跨年；重複投影一致、不累積前次報表尾差 |
+| CB-FRAG-17 | 最後片段承接合理 `C` 後：局部損益率差異**不**因相對％誤判；僅不合理負價金／無法解釋／守恆失敗 → BLOCKING（§9.3.3 Owner 裁示） |
+| **CB-FRAG-18** | **分兩類、不得混測**：（A）**正數金額**上 HALF_UP 實際產生之半分尾差（例如 `exact` 使 `e_i = +0.005` 或因進位得 `e_i = −0.005` 的真實乘積案例）；（B）**純門檻函式**對邊界值 `±0.005`、`±0.05`、`L(N)` 的比較／分類測試（不依賴具体成交均價）。兩者皆須 `Decimal`，禁用 float |
+| CB-FEE-01～08 | 八費、成本／收入、集中歸屬、幣別、Two-Pass／`source_order`、純費稅不重跑 FIFO |
+| CB-NET-01／02 | 淨收付恒等式 |
+
+#### 9.3.5 Stage Roadmap 與禁止事項
+
+| Stage | 狀態 |
+|---|---|
+| 1 Product Contract | **LOCKED**（本節） |
+| 2 Ingest | **CLOSED WITH NOTES**（Accepted **`763f8c6`**；Failed `403f787`／`decfa66` 史保留；§1.83） |
+| 3 FIFO adapter | **CLOSED WITH NOTES**（Accepted **`55a15bc`**；§9.3.7；TDD_STATUS §1.86） |
+| 4 Finance projection | **CLOSED WITH NOTES**（Accepted **`bb79782`**；§9.3.8；CR-B01 **CLOSED**；§1.93；Failed `692e876` 史保留） |
+| 5 Excel 報表 | **CLOSED WITH NOTES**（Accepted **`3298041`**；§9.3.9；TDD_STATUS §1.96） |
+| 6 CLI／Product Integration | **CLOSED WITH NOTES**（Accepted **`6e41b15`**；原 **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101；正式 Migration 另案） |
+| 6+ 正式 Migration／交付 | 待另案 |
+
+#### 9.3.6 Stage 2 Ingest 契約（CLOSED WITH NOTES）
+
+| 項目 | 契約 |
+|---|---|
+| Profile | `sinopac_complex_brokerage_xlsx_v1`（19 欄） |
+| Schema | 獨立 `CbBase`：`brokers`／`accounts`／`import_batches`／`raw_rows`／`cb_trades`（八費＋交割欄） |
+| Migration | `alembic_cb` revision `c1b2d3e4f5a6`；**僅** disposable／UAT；拒絕檔名 `trading.db`、正式 `complex_brokerage.db`；合法隔離＝路徑分段精確 `uat` 或檔名 `uat_*.db`（**禁止**裸 `uat` 子字串） |
+| 產品識別 | Migration／DDL／匯入／歸檔**前**識別 empty／cb／tw／mixed／unknown；拒絕台股、混合、未知；空庫僅允許授權之複委託隔離初始化 |
+| 入口閘 | `upgrade_cb_db`／`create_cb_engine`／`apply_cb_import` Session bind／`alembic_cb/env.py` 共用 `db_guard`（不平行另建） |
+| Migration URL | 明確指定目標優先，**不得**被 `COMPLEX_BROKERAGE_DB_PATH` 覆寫；與 env 解析目標不一致 → 任何連線／DDL／檔案建立前拒絕；最終 URL＝已驗證目標；裸 Alembic 仍走同一閘 |
+| 匯入 API | `preview_cb_import`／`apply_cb_import`（本 Stage **無**完整 CLI） |
+| 淨收付 | 買 `-(gross+fee_total)`；賣 `gross-fee_total`；不符 → `NET_SETTLEMENT_MISMATCH` |
+| 非範圍 | FIFO adapter、尾差／片段、Excel 報表、完整 CLI、台股契約變更 |
+
+路徑與私人測資**僅**引用 Workflow §2.2.1／§2.8 與既有 Private Fixture Gate；不另訂重複規範。
+
+#### 9.3.7 Stage 3 FIFO Adapter 契約（CLOSED WITH NOTES；Accepted＠`55a15bc`）
+
+| 項目 | 契約 |
+|---|---|
+| 核心重用 | **直接**呼叫 `run_fifo`／`MatchInputTrade`／`input_fingerprint`／CASH Two-Pass；**不**另建海外 FIFO；不改 `ALGORITHM_VERSION` |
+| 轉接 | `CbTradeRow`→`MatchInputTrade`（`trade_type=CASH`；完整 `symbol`；`source_order` 僅穩定鍵） |
+| 持久化 | CB DB：`allocation_runs`／`fifo_allocations`／`reconciliation_issues`（Alembic `d2e3f4a5b6c7`）；舊 run 不覆寫 |
+| 有效性 | 現行版本＋fingerprint；八費純變更**不**使 fingerprint 失效；配對輸入變更則失效 |
+| 隔離 | 帳戶／商品代號／幣別分組；重用 Stage 2 `db_guard`（Session bind／產品識別） |
+| Opening Lots | 本 Stage **不**新增 CB `opening_lots` 表；`run_fifo` 以空 lots 呼叫（仍支援引擎能力）。核准期初 lot 產品化＝**後續 Stage／另案**（非本輪必要） |
+| 非範圍 | 八費財務投影、價金拆分、HALF_UP 尾差、Excel、完整 CLI、CB opening lots 產品表、台股契約變更、正式 Migration |
+
+#### 9.3.8 Stage 4 Finance Projection 契約（CLOSED WITH NOTES；Accepted＠`bb79782`；CR-B01 CLOSED）
+
+| 項目 | 契約 |
+|---|---|
+| 財務公式 | `buy_cost = gross + fee_total`；`sell_income = gross − fee_total`；`pnl = income − cost`（幣別內；無 FX） |
+| 八費 | 獨立 TEXT；完整納入計算；**第一片段**集中歸屬完整 `fee_total`；不比例分攤；不參與價金尾差 |
+| 價金拆分 | 單片段＝來源 `gross`；多片段 `ROUND_HALF_UP(qty×price, 0.01)`＋H1／H2／`W`／`L(N)`／四態；`C` 僅於 PASS／WARNING 由最後片段承接（§9.3.2～9.3.3） |
+| 來源驗證 | 方案 B：`L_S`；HALF_UP 一致可通過；未確認 `p`→REVIEW；**不**將 Sample 觀察升強制等式 |
+| 三者分離 | 來源差、`E`、`C`（可選 `rounding_delta`）不得混用；`C＝S＋E` |
+| 投影 | 已結清／未結清／未配對殘量；as-of／跨年；重複投影一致；**唯讀**（不寫 DB、不重跑 FIFO） |
+| 純費稅 | 讀當前八費；**不**要求重跑 FIFO |
+| 重用 | Stage 3 Allocation／Validity；`Decimal` only |
+| 匯出閘（Stage 5 必須） | REVIEW／BLOCKING **確認完成前不得正常匯出**；**禁止** `--allow-partial`／Allow Partial／強制補差繞過（§9.3.3）；本 Stage 投影傳遞 `overall_verdict`／notes；正式匯出閘見 §9.3.9 |
+| 非範圍 | 正式 Excel Writer、完整 CLI、Stage 5 匯出實作、台股財務契約變更、正式 Migration |
+
+#### 9.3.9 Stage 5 Excel 報表契約（CLOSED WITH NOTES；Accepted＠`3298041`）
+
+| 項目 | 契約 |
+|---|---|
+| 模式 | **年度交易報表**（對齊 FR-12 簿冊語意）＋**個股全歷史報表**（對齊 FR-13 `per_stock`／可選合併） |
+| 資料 | **直接**使用 Stage 4 `project_cb_finance_for_account`；Writer／匯出層**禁止**重算 FIFO、成本、收入、損益、尾差或改寫原始交易 |
+| 欄位 | CB 原生明細（非台股 A～W 覆寫）：完整商品代號、帳戶、幣別、八費獨立欄、成本／收入／損益；**不**輸出 `rounding_delta` |
+| 彙總 | 依**幣別**分別；**禁止**無匯率跨幣別加總；**禁止** FX |
+| 匯出安全閘 | `overall_verdict`∈{`REVIEW_REQUIRED`,`BLOCKING`} → **拒絕**寫入正式／DRAFT 檔；**禁止** Allow Partial／`--allow-partial`／強制匯出繞過 |
+| PASS WITH WARNING | 可正常匯出；meta／摘要標警示；**不**標 DRAFT、**不**因 WARNING 改檔名 |
+| 重用 | `unique_output_path`、Sheet 名合法化、openpyxl 新建簿、凍結／篩選慣例；**不**呼叫台股 `write_detail_row_cells` 冒充八費 |
+| 副作用 | 零 CB／TW DB 寫入；不呼叫 `match_cb_fifo` 持久化 |
+| 非範圍 | 完整 CLI／選單、正式 Migration、台股 Writer／財務契約變更、Allow Partial 放行 REVIEW／BLOCKING |
+
+#### 9.3.10 Stage 6 CLI／Product Integration（CLOSED WITH NOTES；Accepted＠`6e41b15`）
+
+| 項目 | 契約 |
+|---|---|
+| 狀態 | **CLOSED WITH NOTES**（TDD_STATUS §1.101）；Owner Final Acceptance **ACCEPTED**；原 Candidate **`d5c036d`**／首次 UAT BLOCKED／Independent CR／Delta CR 史保留 |
+| 產品隔離 | 台股與複委託產品、DB、財務政策隔離；CLI／選單不得把 CB 寫入台股 `--db`／`trading.db`，亦不得把台股寫入 CB DB |
+| 產品選擇 | `workflow menu` 進入後先選產品線：`1` 台股、`2` 複委託、`0` 離開；台股子選單保留既有 0～10 行為與文案（不弱化） |
+| 複委託 DB | 一律 `--cb-db` 或 `COMPLEX_BROKERAGE_DB_PATH`；經 `assert_cb_isolated_db_path`；**拒絕**正式 TW／CB DB；本 Stage **不**授權正式 Migration |
+| 非互動 CLI | 頂層 `cb`：`db init`、`import preview`／`apply`、`match fifo`、`report finance`／`annual`／`stock`；券商／帳戶以 `--broker`＋`--account`（或既有帳戶列表）正確傳至服務層 |
+| 匯入 | 預覽＝`preview_cb_import`（零 DB 寫入）；套用＝確認後 `apply_cb_import`；取消／拒絕確認不入庫；選單須提示格式／Profile，並支援手動路徑或本機私人 Sample Gate 選項 |
+| FIFO／財務 | 重用 `match_cb_fifo_for_account`／`project_cb_finance_for_account`；CLI **不**重算 FIFO／成本／損益／尾差 |
+| Excel | 重用 `export_cb_annual_xlsx`／`export_cb_stock_xlsx`（`per_stock`／`merged`）；匯出前呈現／傳遞 `overall_verdict`；選單須顯示檔數與完整絕對路徑 |
+| 匯出閘 | `REVIEW_REQUIRED`／`BLOCKING` **不得**匯出；**禁止** Allow Partial／`--allow-partial` 繞過；`PASS_WITH_WARNING` 可匯出且**不**標 DRAFT |
+| 選單 UX | 複委託子選單：預覽／確認匯入、FIFO、財務四態預覽、年度 Excel、個股分檔／合併 Excel；支援取消、錯誤輸入提示、服務失敗呈現；確認採嚴格 y/Y／n/N；**成功／失敗／空資料／取消／錯誤皆須停留待按鍵確認後才返回選單** |
+| 非範圍 | 正式 Migration、正式 CB／TW DB 存取、Push／PR／Merge、改寫 Stage 2～5 Accepted Candidate、台股財務／FIFO／Allow Partial 語意變更 |
 
 ## 10. CLI 介面約定
 
@@ -1110,6 +1296,10 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 ### Milestone C8 — Individual Stock CLI（FR-13 Stage 5；Candidate LOCKED＠`6f12fb9`）
 
 見 §9.2.7／§10.6／TDD_STATUS §1.62～1.64。`report stock`＋workflow menu 選項 10；重用 Stage 1～4 API；**不**重算財務／FIFO；**不**改 Excel 布局。Independent CR **PASS WITH NOTES**。Stage 6 Owner UAT **PASS**；FR-13 Final Acceptance **ACCEPT**；Merge **`ea16138`**（§1.73）。
+
+### Milestone C9 — Complex Brokerage（FR-14；見 §9.3／TDD_STATUS §1.74～）
+
+Stage 1＝**LOCKED**。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 Candidate **`d5c036d`** 史保留；§9.3.10；TDD_STATUS §1.101）。正式 Migration／Push／PR／Merge **另案**。
 
 ### Milestone D（P1）— Stats / UI
 
