@@ -26,22 +26,27 @@ Copy-Item ".\來源檔.xls" ".\input\statement.xls"
 
 ### 2. 標準流程（匯入 → 配對 → 報表）
 
+開發期預設 DB：台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`（缺檔才建立；不覆寫既有庫）。`data/trading.db`／`data/complex_brokerage.db` 為正式 reserved 路徑，workflow 寫入閘門會拒絕。
+
 ```powershell
-# 初始化資料庫
-uv run python -m backend.cli db init --db data/trading.db
+# 一般啟動互動選單（使用開發預設測試 DB）
+uv run python -m backend.cli workflow menu
+
+# 初始化開發預設庫（可省略；選單／apply 缺檔時會建立）
+uv run python -m backend.cli db init
 
 # （可選）先預覽，不入庫
-uv run python -m backend.cli import preview --file "input/statement.xls" --profile statement_html_v1 --db data/trading.db
+uv run python -m backend.cli import preview --file "input/statement.xls" --profile statement_html_v1
 
-# 正式入庫（指定券商與帳戶標籤）
-uv run python -m backend.cli import apply --file "input/statement.xls" --broker "群益" --account "main" --profile statement_html_v1 --db data/trading.db
+# 入庫（指定券商與帳戶標籤；預設寫入 tw_dev.db）
+uv run python -m backend.cli import apply --file "input/statement.xls" --broker "群益" --account "main" --profile statement_html_v1
 
 # FIFO 買賣配對
-uv run python -m backend.cli match fifo --account "main" --db data/trading.db
+uv run python -m backend.cli match fifo --account "main"
 
 # 產出明細報表
 # --allow-partial：僅在存在 blocking 例外時產出 DRAFT 檔名；無 blocking 時仍為正式檔名
-uv run python -m backend.cli report detail --account "main" --allow-partial --output-dir output --db data/trading.db
+uv run python -m backend.cli report detail --account "main" --allow-partial --output-dir output
 ```
 
 輸出會在 `output/`：

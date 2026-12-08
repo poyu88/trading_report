@@ -1787,6 +1787,33 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 47965538792](https://github.com/poyu88/trading_report/actions/runs/47965538792)（tip 含 `2992753`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.103 Development DB Policy／CLI UX Fix（Candidate Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 HEAD | `be1ad79`（FR-14 Closeout tip） |
+| Owner 裁示 | 既有 DB＝開發／測試；Incident 結案不調查／不清理；日後新建正式 DB；一般 CLI 須可操作 |
+| 根因 | （1）CLI 預設仍解析至 reserved `data/trading.db`，workflow 寫入閘門拒絕；（2）台股選單安全閘／結果路徑未 `_tw_wait_return`，清屏後訊息不可讀 |
+| RED | `tests/test_dev_db_policy.py`／`tests/test_tw_menu_ux_pause.py`（ImportError／pause 斷言失敗） |
+| GREEN | 預設 `DEFAULT_DEV_TW_DB_PATH`＝`data/uat/tw_dev.db`、`DEFAULT_DEV_CB_DB_PATH`＝`data/uat/complex_brokerage/cb_dev.db`；`ensure_dev_*` 僅缺檔建立；台股選單 `_tw_wait_return`；CB 選單用開發預設；保留 formal 閘門 |
+| 目標測 | **11 passed**（dev policy＋TW UX） |
+| REGRESSION | `uv run --locked ruff check .` Exit **0**；`uv run --locked pytest -q` Exit **0**；**600 passed／1 skipped**／213.29s；XFailed／XPassed＝0 |
+| Smoke | `resolve_db_path(None)`→`data/uat/tw_dev.db`；`resolve_cb_db_path(None)`→`data/uat/complex_brokerage/cb_dev.db`；`ensure_dev_*` 建立缺檔；`data/trading.db` mtime 仍 `2026-11-29T15:10:02+08:00`（未寫入） |
+| Incident | `INC-20261129-TRADING-DB-ESUN-MISWRITE`＝**CLOSED WITH NOTES** |
+| VP-TR-008 | **PASS**（Owner 裁示結案） |
+| 維持 PENDING | VP-TR-005／VP-TR-009／CR-06C 等**不**因本輪自動 PASS |
+| 未執行 | 正式 DB 建立／Migration／污染清理／Push／PR／Merge／Independent CR |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Candidate SHA | （Commit 後填入） |
+
+#### Development CR（本輪；≠ Independent CR）
+
+| 判定 | **PASS WITH NOTES** |
+|---|---|
+| 範圍 | 開發預設 DB 政策＋台股選單 Enter 停留＋Incident／VP-TR-008 文件結案 |
+| 通過依據 | 正式 reserved 閘門仍拒 `trading.db`／`complex_brokerage.db`；預設路徑通過隔離；缺檔才 init；既有 sibling／formal mtime 未動；UX pause 測試綠；全量 600／1；財務契約未改 |
+| Notes（非阻擋） | （1）台股巢狀「0 返回上一層」無訊息路徑不強制 pause（與 CB 導航一致）；（2）TW `ensure_dev_tw_db` 缺檔用 `init_db`（create_all），CB 缺檔用 Alembic；（3）開發 DB 位於 gitignore `data/`，跨重啟可持續但不上傳；（4）VP-TR-005／009／CR-06C 維持；（5）本 Freeze ≠ Independent CR／Owner Final Acceptance／Merge |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？

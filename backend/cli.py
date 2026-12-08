@@ -15,7 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from alembic import command
-from backend.config import DEFAULT_OUTPUT_DIR, PROJECT_ROOT, resolve_db_path
+from backend.config import (
+    DEFAULT_OUTPUT_DIR,
+    PROJECT_ROOT,
+    ensure_dev_tw_db,
+    resolve_db_path,
+)
 from backend.db.repositories import find_account_by_label
 from backend.db.session import create_db_engine, init_db, integrity_check, make_session_factory
 from backend.domain.exceptions import BlockingExceptionError, TradingReportError
@@ -74,6 +79,11 @@ from backend.services.workflow_ux import (
     resolve_export_output_path,
     shorten_display_path,
 )
+
+
+def _tw_wait_return(message: str = "按 Enter 返回主選單…") -> None:
+    """台股選單結果停留：成功／失敗／取消／空資料皆須等待確認。"""
+    input(message)
 
 
 def _menu_option_label(num: int, title: str, *, width: int = 2) -> str:
@@ -1240,10 +1250,12 @@ def _menu_pick_output_directory(settings) -> Path | None:
 
 def _menu_fifo_match_update(db_path: Path, settings) -> None:
     """主選單：FIFO 配對更新（Preview→確認→逐戶 match_fifo_for_account）。"""
+    _ = settings
     try:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     scope = _menu_pick_account_scope(db_path)
     if scope is None:
@@ -1259,6 +1271,7 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         )
         if not previews:
             print("選定範圍內沒有帳戶。")
+            _tw_wait_return()
             return
         print()
         print("—— FIFO 配對更新 Preview ——")
@@ -1281,6 +1294,7 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         print()
         if not ask_strict_yn("是否確認執行配對更新？(y/n)："):
             print("已取消；未寫入任何配對結果。")
+            _tw_wait_return()
             return
         accounts = resolve_stage2_accounts(
             session,
@@ -1312,7 +1326,7 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         print()
     finally:
         session.close()
-    input("按 Enter 返回主選單…")
+    _tw_wait_return()
 
 
 def _menu_annual_fifo_report(db_path: Path, settings) -> None:
@@ -1321,6 +1335,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
 
     # 預設全部帳戶
@@ -1364,6 +1379,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             print(
                 f"（交易涉及年度：{', '.join(str(y) for y in catalog.trade_involved_years) or '無'}）"
             )
+            _tw_wait_return()
             return
         print()
         print("—— 年度清單 ——")
@@ -1427,6 +1443,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             return
         if mode_c not in {"1", "2"}:
             print("輸入無效，已返回。")
+            _tw_wait_return()
             return
         allow_partial = mode_c == "2"
 
@@ -1450,6 +1467,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         print()
         if not ask_strict_yn("是否確認匯出？(y/n)："):
             print("已取消；未寫入報表。")
+            _tw_wait_return()
             return
 
         results, stop = execute_annual_reports_for_years(
@@ -1535,7 +1553,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             _open_folder(output_dir)
     finally:
         session.close()
-    input("按 Enter 返回主選單…")
+    _tw_wait_return()
 
 
 def _menu_stock_history_report(db_path: Path, settings) -> None:
@@ -1550,6 +1568,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
 
     symbols: list[str] | None = None
@@ -1638,6 +1657,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         layout = "per_stock"
     else:
         print("輸入無效，已返回。")
+        _tw_wait_return()
         return
 
     print()
@@ -1653,6 +1673,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         return
     if mode_c not in {"1", "2"}:
         print("輸入無效，已返回。")
+        _tw_wait_return()
         return
     allow_partial = mode_c == "2"
 
@@ -1663,6 +1684,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
             as_of = date_cls.fromisoformat(as_of_raw)
         except ValueError:
             print(f"無效截止日：{as_of_raw}")
+            _tw_wait_return()
             return
 
     output_dir = _menu_pick_output_directory(settings)
@@ -1686,6 +1708,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
     print()
     if not ask_strict_yn("是否確認匯出？(y/n)："):
         print("已取消。")
+        _tw_wait_return()
         return
 
     session = _session(db_path)
@@ -1708,7 +1731,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
     except TradingReportError as exc:
         session.rollback()
         print(_format_stock_menu_error(exc))
-        input("按 Enter 返回主選單…")
+        _tw_wait_return()
         return
     except Exception:
         session.rollback()
@@ -1718,7 +1741,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
 
     if not paths:
         print("查無資料：沒有可匯出的個股報表檔案。")
-        input("按 Enter 返回主選單…")
+        _tw_wait_return()
         return
 
     print()
@@ -1734,7 +1757,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
             os.startfile(str(output_dir))  # type: ignore[attr-defined]
         except OSError as exc:
             print(f"無法開啟資料夾：{exc}")
-    input("按 Enter 返回主選單…")
+    _tw_wait_return()
 
 
 def _run_workflow_menu(db_path: Path) -> int:
@@ -1760,16 +1783,23 @@ def _run_workflow_menu(db_path: Path) -> int:
             _run_cb_workflow_menu()
             continue
         print("輸入無效。請輸入 0～2 的選項編號。")
+        _tw_wait_return("按 Enter 繼續…")
 
 
 def _run_tw_workflow_menu(db_path: Path) -> int:
+    try:
+        db_path = ensure_dev_tw_db(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        _tw_wait_return()
+        return 1
     settings = load_workflow_settings()
     while True:
         settings = load_workflow_settings()
         clear_terminal_if_tty()
         print("=== 交易報表主選單 ===")
         print()
-        print("模式：隔離測試模式（禁止正式 DB）")
+        print("模式：開發測試 DB（禁止正式 reserved 路徑）")
         print(f"資料庫：{shorten_display_path(db_path, project_root=PROJECT_ROOT)}")
         print(f"來源：{shorten_display_path(Path(settings.input_dir), project_root=PROJECT_ROOT)}")
         print(f"輸出：{shorten_display_path(Path(settings.output_dir), project_root=PROJECT_ROOT)}")
@@ -1797,7 +1827,7 @@ def _run_tw_workflow_menu(db_path: Path) -> int:
             print(f"來源：{Path(settings.input_dir).resolve()}")
             print(f"輸出：{Path(settings.output_dir).resolve()}")
             print()
-            input("按 Enter 返回主選單…")
+            _tw_wait_return()
             continue
         if choice == "1":
             _menu_batch_import(db_path, settings)
@@ -1827,6 +1857,7 @@ def _run_tw_workflow_menu(db_path: Path) -> int:
             _menu_stock_history_report(db_path, settings)
             continue
         print("輸入無效。請輸入 0～10 的選項編號。")
+        _tw_wait_return()
 
 
 def _menu_batch_import(db_path: Path, settings) -> None:
@@ -1834,6 +1865,7 @@ def _menu_batch_import(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     default_input = Path(settings.input_dir).expanduser().resolve()
     while True:
@@ -1929,6 +1961,7 @@ def _menu_batch_import(db_path: Path, settings) -> None:
             print()
             print(f"批次結束（exit={code}）")
             print()
+            _tw_wait_return()
             return
 
 
@@ -2037,6 +2070,7 @@ def _menu_export_trades(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     broker = None
     account = None
@@ -2118,6 +2152,8 @@ def _menu_export_trades(db_path: Path, settings) -> None:
             print("若需要空白表頭模板，請返回主選單選擇「產生空白標準交易模板」。")
             print()
             if not ask_strict_yn("仍要寫出僅含表頭的 CSV？(y/n)："):
+                print("已取消匯出。")
+                _tw_wait_return()
                 return
             export_standard_trade_template_csv(dest)
             n = 0
@@ -2133,6 +2169,7 @@ def _menu_export_trades(db_path: Path, settings) -> None:
             _open_folder(dest)
     finally:
         session.close()
+    _tw_wait_return()
 
 
 def _menu_export_template(settings) -> None:
@@ -2150,6 +2187,7 @@ def _menu_export_template(settings) -> None:
     print()
     if ask_strict_yn("是否開啟檔案所在資料夾？(y/n)："):
         _open_folder(dest)
+    _tw_wait_return()
 
 
 def _menu_trace(db_path: Path) -> None:
@@ -2157,12 +2195,14 @@ def _menu_trace(db_path: Path) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     session = _session(db_path)
     try:
         batches = list_import_batch_summaries(session)
         if not batches:
             print("目前沒有可查詢的匯入紀錄。")
+            _tw_wait_return()
             return
         while True:
             print()
@@ -2542,24 +2582,16 @@ def _print_cb_export_paths(paths: list[Path]) -> None:
 
 
 def _resolve_cb_db_for_menu() -> Path | None:
-    """選單用：自環境或輸入取得隔離複委託 DB。"""
+    """選單用：預設開發 CB DB；可用環境變數覆寫；不刪改既有檔。"""
+    from backend.complex_brokerage.config import ensure_dev_cb_db
     from backend.complex_brokerage.services.cli_orchestration import resolve_cb_cli_db_path
 
     env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
-    if env:
-        try:
-            return resolve_cb_cli_db_path(env)
-        except TradingReportError as exc:
-            print(f"安全閘門：{exc}")
-            _cb_wait_return()
-            return None
-    raw = input("請輸入複委託隔離 DB 路徑（含 uat 分段或 uat_*.db）：").strip()
-    if not raw:
-        print("已取消。")
-        _cb_wait_return()
-        return None
     try:
-        return resolve_cb_cli_db_path(raw)
+        if env:
+            path = resolve_cb_cli_db_path(env)
+            return ensure_dev_cb_db(path)
+        return ensure_dev_cb_db()
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
         _cb_wait_return()
