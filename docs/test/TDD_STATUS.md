@@ -1782,8 +1782,9 @@
 | Formal DB | **未**開啟／查詢／Hash／複製／修改／清理／遷移；Incident **OPEN**；VP-TR-005／VP-TR-009／CR-06C／EB-TR-001／既有 PENDING／FAIL／DEFERRED **維持** |
 | Non-blocking Notes（母功能保留） | （1）台股「離開程式」仍結束整個 menu；（2）部分 CLI／選單工程式文案；（3）私人 Sample 選項依本機 Gate；（4）UAT 預設輸出目錄便利路徑；（5）僅永豐 CB profile；（6）`--allow-partial` 不得繞過 REVIEW／BLOCKING 匯出閘；（7）VP-TR-009／CR-06C **PENDING**；（8）正式 Migration **NOT AUTHORIZED**；（9）歷史 FAIL／首次 UAT BLOCKED／原 Candidate 史保留 |
 | Temporary Artifact Cleanup | **保留**：全部正式 Evidence／UAT／Gate。**清理**：本 Closeout 輪無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
-| Closeout 文件 Commit | 本 tip（僅 docs；產品碼仍＝`6e41b15`；Commit／Push 後回報實際 SHA） |
-| master tip（Closeout 後） | **≥ 本 tip**（≠ Merge `c844a13`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| Closeout 文件 Commit | **`2992753`** — `doc：完成 FR-14 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`6e41b15`） |
+| master tip（Closeout 後） | **≥ `2992753`**（≠ Merge `c844a13`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| GitHub CI（master／Closeout docs） | Push 後回填 |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ---
