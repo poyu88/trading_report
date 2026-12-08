@@ -132,15 +132,18 @@ def test_s6_04_apply_cancel_no_import(cb_db: Path, tmp_path: Path, monkeypatch) 
     path = write_cb_xlsx(tmp_path / "cancel.xlsx", _buy_sell_rows())
     answers = iter(
         [
-            str(path),  # file
-            "永豐複委託",  # broker
-            "main",  # account
+            "1",  # 手動路徑
+            str(path),
+            "永豐複委託",
+            "main",
             "n",  # cancel confirm
             "",  # Enter 返回
         ]
     )
     monkeypatch.setattr("builtins.input", lambda *_a, **_k: next(answers))
-    cli_mod._menu_cb_import(cb_db, type("S", (), {"output_dir": str(tmp_path)})())
+    cli_mod._menu_cb_import(
+        cb_db, type("S", (), {"output_dir": str(tmp_path), "input_dir": str(tmp_path)})()
+    )
     engine = create_cb_engine(cb_db)
     Session = make_cb_session_factory(engine)
     with Session() as session:
@@ -413,7 +416,9 @@ def test_s6_09_menu_invalid_input_and_finance_preview(
     # finance menu: invalid → pick account 1 → Enter 返回
     answers = iter(["x", "1", ""])
     monkeypatch.setattr("builtins.input", lambda *_a, **_k: next(answers))
-    cli_mod._menu_cb_finance_preview(cb_db, type("S", (), {"output_dir": str(tmp_path)})())
+    cli_mod._menu_cb_finance_preview(
+        cb_db, type("S", (), {"output_dir": str(tmp_path)})()
+    )
     out = capsys.readouterr().out
     assert "無效" in out or "輸入" in out
     assert "overall_verdict" in out or "PASS" in out
