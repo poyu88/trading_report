@@ -1804,7 +1804,8 @@
 | 維持 PENDING | VP-TR-005／VP-TR-009／CR-06C 等**不**因本輪自動 PASS |
 | 未執行 | 正式 DB 建立／Migration／污染清理／Push／PR／Merge／Independent CR |
 | Development CR | **PASS WITH NOTES**（見下） |
-| Candidate SHA | （Commit 後填入） |
+| Candidate SHA | **`9872310`**（`98723104a958da50d43dfc924d4b925dcf99e822`） |
+| Freeze | Candidate **LOCKED**＠`9872310`；等待 Independent CR；**未** Push／PR／Merge |
 
 #### Development CR（本輪；≠ Independent CR）
 
