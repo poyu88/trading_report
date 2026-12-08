@@ -98,3 +98,4 @@
 2. 舊 `data/trading.db` **不得**再視為正式資料來源；日後正式庫須新建。
 3. 歷史 Evidence／私人資料／既有 UAT DB **保留**；本結案**不**授權刪除。
 4. VP-TR-005／VP-TR-009／CR-06C 等獨立待辦**不**因本結案自動 PASS。
+5. 後續交付（2026-12-08）：開發預設 DB 政策／CLI UX 經 PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**（Accepted **`8e10129`**）入 master；本 Incident 狀態維持 **CLOSED WITH NOTES**；VP-TR-008 維持 **PASS**。

@@ -969,6 +969,8 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 10.1 一般／開發預設庫操作（契約示意）
 
+> **狀態（2026-12-08）**：開發預設 DB 政策／CLI UX＝**CLOSED WITH NOTES**（Accepted **`8e10129`**；PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**；TDD_STATUS §1.103～1.106）。Incident **CLOSED WITH NOTES**；VP-TR-008＝**PASS**。正式 DB 新建 **另案**。
+
 開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式 reserved：`data/trading.db`／`data/complex_brokerage.db`（寫入閘門拒絕；日後全新建立）。
 
 ```powershell

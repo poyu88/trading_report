@@ -1800,7 +1800,31 @@
 | 保留 | 原 Candidate `9872310`／Delta `1c169d1`／Evidence |
 | Development CR | **PASS WITH NOTES**（Notes：人機模式仍可有部分成功＋exit≠0；≠ ChatGPT Re-review／Owner UAT） |
 | Remediation Candidate | **`8e10129`**（`8e101290ea0343288d62847054edde02466666cb`） |
-| Freeze tip | **`40b2071`** |
+| Freeze tip | **`c54fa0f`**（`c54fa0f01042a36952f60208656e5ae46291b1a3`；含 Remediation Candidate 登錄 `40b2071` 之後之 Freeze tip 文件 Commit） |
+
+### 1.106 PR #29 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-08：正式授權 PR #29 Merge、合併後驗證及 Final Closeout |
+| 基準 | master＝`be1ad79`；PR HEAD＝`c54fa0f`；Accepted Candidate＝`8e10129`；PR CI `48007741008` SUCCESS；mergeable **CLEAN**；Blocking **0** |
+| Development Regression | **620 passed／1 skipped**（Exit 0） |
+| Independent Delta | **20 passed**；ChatGPT CR／Independent Delta CR＝**PASS WITH NOTES**；CR-B01／B02／B03＝**CLEARED** |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；Candidate／Freeze／Remediation 歷史 **保留** |
+| PR | [#29](https://github.com/poyu88/trading_report/pull/29) **MERGED** |
+| Merge Commit | **`d5797d4`** — `Merge pull request #29 from poyu88/feature/dev-db-policy-cli-ux` |
+| Accepted Product Candidate | **`8e10129`**（master ancestor；`backend`／`tests`／lockfile vs Merge tip **零 diff**） |
+| 本機／遠端 master（Merge 後） | tip＝**`d5797d4`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | **PASS** — [run 48034009968](https://github.com/poyu88/trading_report/actions/runs/48034009968)（ruff／pytest SUCCESS；head `d5797d4`） |
+| Owner UAT | **PASS WITH NOTES**：台股全選 **6** 檔；成功 **5** 檔；拒絕複委託 **1** 檔；入帳 **212** 筆；錯誤 **0**；FIFO／CSV／**4** 份年度 DRAFT 報表輸出成功 |
+| Owner Final Acceptance | **ACCEPTED** |
+| 結案狀態 | **CLOSED WITH NOTES**（開發預設 DB 政策＋CLI UX＋CR-B01～B03；Incident／VP-TR-008 維持；≠ 正式 DB 新建） |
+| Incident／VP | `INC-20261129-TRADING-DB-ESUN-MISWRITE`＝**CLOSED WITH NOTES**；VP-TR-008＝**PASS**（Owner 處置結案）；VP-TR-005／009、CR-06C **維持 PENDING** |
+| 未處理 | 37 項 FIFO Issues；產品碼本 Closeout **未**改寫；正式 DB **未**建立；無必要本機 Regression **未**重跑 |
+| Evidence（保留） | Candidate `9872310`／Delta `1c169d1`／Remediation `8e10129`／Freeze tip `c54fa0f`；Owner UAT 實測紀錄；feature branch 本機／遠端 **保留**（未刪） |
+| Temporary Artifact Cleanup | **保留**：UAT Evidence／開發 DB／gitignore `data/`／`input/`／`output/`。**清理**：本 Closeout 輪無新增 Clean Clone／venv。**未清理**：正式 DB／Downloads／歷史私人備份 |
+| Closeout 文件 Commit | （本節 Commit；僅 docs；產品碼仍＝`8e10129`） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
 ### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
 
@@ -2214,3 +2238,4 @@ uv run pytest -v --tb=line
 | 2026-12-08 | **`fr14_stage6_final_closeout_v1`**：Owner 裁示 UAT **PASS WITH NOTES**／Final Acceptance **ACCEPTED**／Blocking 0；Accepted Candidate **`6e41b15`**；Stage 6 **CLOSED WITH NOTES**；原 `d5c036d`／首次 IDCR／BLOCKED UAT／Delta IDCR 史保留；documentation-only Closeout；正式 DB 未存取；見 §1.101。 |
 | 2026-12-08 | **`fr14_pr28_merge_v1`**：Owner 授權 Merge；PR #28 **MERGED**（merge commit **`c844a13`**）；master CI **PASS** run `47964396375`；Accepted `6e41b15` 產品碼等價；完整歷史保留；見管理審查 PASS WITH NOTES。 |
 | 2026-12-08 | **`fr14_final_closeout_v1`**：Owner 授權母功能 Final Closeout；FR-14＝**CLOSED WITH NOTES**；登錄 PR／Merge／CI；Milestone C9 對齊；documentation-only Commit／Push／CI；正式 Migration／Incident／PENDING 維持；見 §1.102。 |
+| 2026-12-08 | **`pr29_dev_db_policy_merge_closeout_v1`**：Owner 授權 PR #29 Merge／Final Closeout；Accepted Candidate **`8e10129`**；Merge **`d5797d4`**；PR HEAD／Freeze tip **`c54fa0f`**；PR CI `48007741008`／Merge CI `48034009968`；Owner UAT **PASS WITH NOTES**（6／5／1／212／0＋FIFO／CSV／4 DRAFT）；結案 **CLOSED WITH NOTES**；Incident／VP-TR-008 維持；VP-TR-005／009／CR-06C 維持；產品碼零 diff；見 §1.105～1.106。 |

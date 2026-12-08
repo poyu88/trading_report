@@ -107,6 +107,7 @@
 - 資料庫位於使用者本機；可由 CLI／環境變數指定路徑。
 - **開發期預設**：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`（可持續重用；缺檔時才建立 schema，不覆寫／刪除既有 DB）。
 - **正式 reserved 路徑**：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`。寫入閘門拒絕以此為 workflow／匯入目標；產品需求告一段落後，Owner 才以正式原始交易資料建立全新正式 DB（不沿用舊庫當正式來源）。
+- **開發 DB 政策／CLI UX（2026-12-08）**：**CLOSED WITH NOTES**。Accepted Candidate＠`8e10129`；PR [#29](https://github.com/poyu88/trading_report/pull/29) **MERGED**（Merge `d5797d4`）。Owner UAT **PASS WITH NOTES**；Final Acceptance **ACCEPTED**。Incident＝**CLOSED WITH NOTES**；VP-TR-008＝**PASS**。詳見 TDD_STATUS §1.103～1.106。正式 DB 新建 **另案**。
 - 保存交易原值（raw）、標準化交易（canonical）、帳戶、匯入批次、例外及配對、報表執行紀錄。
 - 匯入交易要採資料庫交易（transaction）：成功提交、失敗回滾；同一批重跑不重複新增。
 - 來源檔可另存到私有的本機封存資料夾，與資料庫的 SHA-256 對應；不得自動上傳 GitHub／雲端。
