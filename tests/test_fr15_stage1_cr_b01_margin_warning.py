@@ -98,24 +98,24 @@ def test_match_persists_warnings_and_audit_discloses_exclusion(
             _add_row(
                 trade_type="MARGIN",
                 symbol="2345",
-                unit_price="175",
-                gross_amount="175000",
+                unit_price="100",
+                gross_amount="100000",
                 commission="249",
                 tax="0",
                 interest="0",
-                net_settlement="70249",
+                net_settlement="40100",
             ),
             _add_row(
                 trade_type="MARGIN",
                 trade_date="2024-02-01",
                 symbol="2345",
                 side="SELL",
-                unit_price="162.5",
-                gross_amount="162500",
+                unit_price="110",
+                gross_amount="110000",
                 commission="231",
                 tax="487",
-                interest="12",
-                net_settlement="56395",
+                interest="25",
+                net_settlement="49500",
             ),
         ],
     )
@@ -270,7 +270,7 @@ def test_alembic_upgrade_preserves_existing_cash_trade(tmp_path: Path) -> None:
                 "tax_txt, interest_txt, net_settlement_txt, raw_payload_json"
                 ") VALUES ("
                 "'t-m', 'r2', 'a1', '2345', '2024-02-01', 'BUY', 'MARGIN', 'TWD', "
-                "1000, '175', '175000', '249', '0', '0', '70249', '{}')"
+                "1000, '80', '80000', '114', '0', '0', '32114', '{}')"
             )
         )
         n = conn.execute(

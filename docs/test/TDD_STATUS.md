@@ -1828,6 +1828,20 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.109 FR-15 Stage 1 — CR-B01 Final Delta（workflow menu 揭露）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | PR #30；Delta `74fae2d`／Freeze `45b8c7f`；ChatGPT Delta：核心 PASS、互動 CLI 缺口 |
+| RED | `workflow menu`／`format_fifo_match_account_line` 須揭露各戶 `margin_excluded_count`（繁中：融資尚未參與 FIFO）；合成測資；不新增狀態機／不將 Warning 標 failed |
+| GREEN | `FifoMatchAccountResult.margin_excluded_count`；Stage2 自 `MARGIN_EXCLUDED_FROM_FIFO` 計數；menu 摘要繁中；公開測試私人數值改合成等價 |
+| 測試 | `tests/test_fr15_stage1_cr_b01_final_menu.py`（CASH／DAY_TRADE／MARGIN 選單列） |
+| REGRESSION | `uv run --locked pytest -q` → **646 passed／1 skipped**／262.90s；Exit **0**；`ruff check .` Exit **0**；FR-15 相關 24 passed |
+| Development CR | **PASS WITH NOTES**（Warning 仍標 outcome=`success`；run_status=`completed_with_warnings`；非配對失敗） |
+| 原／先前 Candidate | **保留** `3404ef9`／`74fae2d`／Freeze `45b8c7f` |
+| Final Delta Candidate | （本碼 Commit 之後填入） |
+| Freeze tip | （本 doc Commit 之後 tip） |
+
 ### 1.108 FR-15 Stage 1 — ChatGPT CR-B01 Delta Remediation
 
 | 項目 | 結果 |

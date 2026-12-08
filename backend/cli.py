@@ -62,6 +62,7 @@ from backend.services.workflow_stage2_service import (
     build_year_catalog,
     execute_annual_reports_for_years,
     execute_fifo_match_for_accounts,
+    format_fifo_match_account_line,
     list_brokers_and_accounts,
     preview_fifo_match_scope,
     resolve_stage2_accounts,
@@ -1400,13 +1401,9 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         print("—— 配對結果 ——")
         print()
         for row in results:
-            print(
-                f" · {row.broker_name}／{row.account_label}｜"
-                f"結果={row.outcome}｜run_status={row.run_status or '—'}｜"
-                f"issues={format_display_number(row.issue_count)}"
-                + (f"｜錯誤={row.error}" if row.error else "")
-            )
+            print(format_fifo_match_account_line(row))
         print()
+        margin_total = sum(row.margin_excluded_count for row in results)
         print(
             "摘要："
             f"成功 {format_display_number(counts['success'])}｜"
@@ -1414,7 +1411,12 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
             f"失敗 {format_display_number(counts['failed'])}｜"
             f"未執行 {format_display_number(counts['skipped'])}"
         )
-        print("（completed_with_issues 不等同配對失敗）")
+        if margin_total > 0:
+            print(
+                f"融資排除合計 {format_display_number(margin_total)} 筆："
+                "融資交易尚未參與 FIFO 配對（非配對失敗；財務投影另 Stage）。"
+            )
+        print("（completed_with_issues 不等同配對失敗；融資排除 Warning 亦不視為失敗）")
         print()
     finally:
         session.close()

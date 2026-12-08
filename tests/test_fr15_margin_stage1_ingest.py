@@ -50,12 +50,12 @@ def test_standard_csv_preview_accepts_margin(tmp_path: Path) -> None:
                 symbol="2345",
                 side="BUY",
                 quantity="1000",
-                unit_price="175",
-                gross_amount="175000",
+                unit_price="100",
+                gross_amount="100000",
                 commission="249",
                 tax="0",
                 interest="0",
-                net_settlement="70249",
+                net_settlement="40100",
             ),
             _add_row(
                 trade_type="MARGIN",
@@ -63,12 +63,12 @@ def test_standard_csv_preview_accepts_margin(tmp_path: Path) -> None:
                 symbol="2345",
                 side="SELL",
                 quantity="1000",
-                unit_price="162.5",
-                gross_amount="162500",
+                unit_price="110",
+                gross_amount="110000",
                 commission="231",
                 tax="487",
-                interest="387",
-                net_settlement="56395",
+                interest="25",
+                net_settlement="49500",
             ),
         ],
     )
@@ -77,7 +77,7 @@ def test_standard_csv_preview_accepts_margin(tmp_path: Path) -> None:
     assert preview.trade_count == 2
     assert preview.trade_type_counts.get("MARGIN") == 2
     assert preview.finance_totals is not None
-    assert preview.finance_totals["interest"] == "387"
+    assert preview.finance_totals["interest"] == "25"
 
 
 def test_standard_csv_apply_persists_margin_fields(tmp_path: Path, monkeypatch) -> None:
@@ -92,12 +92,12 @@ def test_standard_csv_apply_persists_margin_fields(tmp_path: Path, monkeypatch) 
                 trade_type="MARGIN",
                 symbol="2448",
                 quantity="10000",
-                unit_price="32.85",
-                gross_amount="328500",
-                commission="468",
+                unit_price="20",
+                gross_amount="200000",
+                commission="284",
                 tax="0",
                 interest="0",
-                net_settlement="131968",
+                net_settlement="80000",
             )
         ],
     )
@@ -108,10 +108,10 @@ def test_standard_csv_apply_persists_margin_fields(tmp_path: Path, monkeypatch) 
     trade = session.scalar(select(TradeRow))
     assert trade is not None
     assert trade.trade_type == "MARGIN"
-    assert trade.gross_amount_txt == "328500"
-    assert trade.commission_txt == "468"
+    assert trade.gross_amount_txt == "200000"
+    assert trade.commission_txt == "284"
     assert trade.interest_txt == "0"
-    assert trade.net_settlement_txt == "131968"
+    assert trade.net_settlement_txt == "80000"
     assert trade.quantity == 10000
 
 
@@ -122,7 +122,7 @@ def test_template_roundtrip_supports_margin(tmp_path: Path, monkeypatch) -> None
     filled = tmp_path / "filled.csv"
     row = _add_row(
         trade_type="MARGIN",
-        interest="12",
+        interest="9",
         net_settlement="100",
         gross_amount="1000",
         unit_price="1",
@@ -139,7 +139,7 @@ def test_template_roundtrip_supports_margin(tmp_path: Path, monkeypatch) -> None
     with out.open(encoding="utf-8-sig", newline="") as fh:
         exported = list(csv.DictReader(fh))
     assert exported[0]["trade_type"] == "MARGIN"
-    assert exported[0]["interest"] == "12"
+    assert exported[0]["interest"] == "9"
     assert exported[0]["net_settlement"] == "100"
     assert list(exported[0].keys()) == list(STANDARD_TRADE_HEADERS)
 
@@ -228,16 +228,16 @@ def test_esun_profile_maps_margin_buy_sell() -> None:
     buy = normalize_mapped_row(
         {
             "side_raw": "融資買進",
-            "name": "智邦",
-            "symbol": "2345",
-            "trade_date": "2019/11/7",
+            "name": "合成名",
+            "symbol": "2303",
+            "trade_date": "2024/03/01",
             "quantity": "1000",
-            "unit_price": "175",
-            "gross_amount": "175000",
-            "commission": "249",
+            "unit_price": "100",
+            "gross_amount": "100000",
+            "commission": "142",
             "tax": "0",
             "interest": "0",
-            "net_settlement": "70249",
+            "net_settlement": "40100",
         },
         profile,
         {"交易類別": "融資買進"},
@@ -246,7 +246,7 @@ def test_esun_profile_maps_margin_buy_sell() -> None:
     assert buy.side == "BUY"
     assert buy.trade_type == "MARGIN"
     assert buy.interest == Decimal(0)
-    assert buy.net_settlement == Decimal(70249)
+    assert buy.net_settlement == Decimal(40100)
 
 
 def test_esun_xlsx_imports_margin_row(tmp_path: Path) -> None:
@@ -261,9 +261,9 @@ def test_esun_xlsx_imports_margin_row(tmp_path: Path) -> None:
     ws.append(HEADERS)
     ws.append([date(2019, 11, 7)])
     ws.append(
-        ["融資買進", "智邦", 1000, 175, 175000, 249, 0, 0, 0, 0, 0, 70249, 0, 0]
+        ["融資買進", "合成名", 1000, 80, 80000, 114, 0, 0, 0, 0, 0, 32114, 0, 0]
     )
-    ws.append(["", -2345])
+    ws.append(["", -2303])
     wb.save(path)
     preview = preview_import(path, "esun_xlsx_v1")
     assert preview.error_count == 0
