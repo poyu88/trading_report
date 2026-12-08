@@ -1839,6 +1839,8 @@
 | REGRESSION | `uv run --locked pytest -q` → **634 passed／1 skipped**／194.01s；Exit **0**；`ruff check .` Exit **0** |
 | 私人樣本驗收 | 29／0 error；CASH 24／MARGIN 5；利息 387；18 欄讀回 PASS；export 29；FIFO 不配對 MARGIN；報表閘 `MARGIN_FINANCE_NOT_IMPLEMENTED` |
 | Development CR | **PASS WITH NOTES**（見下） |
+| Candidate | **`3404ef9`**（`3404ef9dda3a473a1ca3c0438039ca995a3fec75`） |
+| Freeze tip | （本 Commit 之後 tip；含 Candidate 登錄） |
 | 非範圍維持 | MARGIN FIFO Adapter／Finance Projection／正式 DB Migration／UPDATE／DELETE／VP-TR-009 |
 | Evidence（本機） | `data/uat/fr15_margin_stage1/`；Temp `…\_temp\trading_report\20261208_fr15_margin_stage1\`（私人樣本不入 Git） |
 

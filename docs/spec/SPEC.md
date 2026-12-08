@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-08）**：Stage 1＝Candidate／送審中（見 TDD_STATUS §1.107）。正式 DB Migration **未授權**。
+> **狀態（2026-12-08）**：Stage 1＝Candidate＠`3404ef9`／送審中（見 TDD_STATUS §1.107）。正式 DB Migration **未授權**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest
 
