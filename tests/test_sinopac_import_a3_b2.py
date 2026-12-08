@@ -96,7 +96,7 @@ def test_sinopac_preview_finance_and_total_excluded(tmp_path: Path) -> None:
     preview = preview_import(path, "sinopac_xlsx_v1")
 
     assert preview.profile_id == "sinopac_xlsx_v1"
-    assert preview.profile_version == 1
+    assert preview.profile_version == 2
     assert preview.file_kind == "xlsx"
     assert preview.trade_count == 2
     assert preview.buy_count == 1
@@ -153,8 +153,8 @@ def test_sinopac_trade_like_missing_keys_is_error_not_excluded(tmp_path: Path) -
     assert preview.error_count == 1
 
 
-def test_sinopac_unsupported_side_not_silent_cash(tmp_path: Path) -> None:
-    path = tmp_path / "sinopac_unsupported.xlsx"
+def test_sinopac_margin_side_imports_as_margin(tmp_path: Path) -> None:
+    path = tmp_path / "sinopac_margin.xlsx"
     wb = Workbook()
     ws = wb.active
     ws.title = "對帳單"
@@ -169,8 +169,42 @@ def test_sinopac_unsupported_side_not_silent_cash(tmp_path: Path) -> None:
             10000,
             20,
             0,
-            10020,
+            4010,
             0,
+            0,
+            0,
+            0,
+            0,
+            "XX001",
+            "TWD",
+        ]
+    )
+    wb.save(path)
+
+    preview = preview_import(path, "sinopac_xlsx_v1")
+    assert preview.trade_count == 1
+    assert preview.error_count == 0
+    assert preview.trade_type_counts.get("MARGIN") == 1
+
+
+def test_sinopac_unsupported_side_not_silent_cash(tmp_path: Path) -> None:
+    path = tmp_path / "sinopac_unsupported.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "對帳單"
+    ws.append(HEADERS)
+    ws.append(
+        [
+            "2021/05/03",
+            "2349 錸德",
+            "融券賣出",
+            1000,
+            10,
+            10000,
+            20,
+            0,
+            0,
+            9980,
             0,
             0,
             0,
@@ -210,7 +244,7 @@ def test_sinopac_apply_provenance_and_same_file_dedupe(
     assert len(excluded) == 1
     for row in ok:
         assert row["profile_id"] == "sinopac_xlsx_v1"
-        assert row["profile_version"] == 1
+        assert row["profile_version"] == 2
         assert row["sheet_name"] == "對帳單"
         assert row["trade_id"] is not None
         assert row["symbol"] in {"2349", "2444"}

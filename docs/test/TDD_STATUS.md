@@ -1828,6 +1828,32 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.107 FR-15 Stage 1 — MARGIN Product Contract／Data Model／Ingest
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-08：標準空白回填／MARGIN 入庫 Stage 1（不含 FIFO Adapter／Finance Projection／正式 Migration） |
+| 基準 | master＠`e6a0b32`；Baseline FAIL Evidence 保留 |
+| RED | `tests/test_fr15_margin_stage1_ingest.py`（12）；既有玉山／永豐／群益融資改支援後測試同步 |
+| GREEN | Domain／`ck_trade_type`／Alembic `d4e5f6a7b8c9`；normalizer／esun parser；Profiles v2；`margin_safety`；FIFO 略過 MARGIN；報表閘 |
+| REGRESSION | `uv run --locked pytest -q` → **634 passed／1 skipped**／194.01s；Exit **0**；`ruff check .` Exit **0** |
+| 私人樣本驗收 | 29／0 error；CASH 24／MARGIN 5；利息 387；18 欄讀回 PASS；export 29；FIFO 不配對 MARGIN；報表閘 `MARGIN_FINANCE_NOT_IMPLEMENTED` |
+| Development CR | **PASS WITH NOTES**（見下） |
+| 非範圍維持 | MARGIN FIFO Adapter／Finance Projection／正式 DB Migration／UPDATE／DELETE／VP-TR-009 |
+| Evidence（本機） | `data/uat/fr15_margin_stage1/`；Temp `…\_temp\trading_report\20261208_fr15_margin_stage1\`（私人樣本不入 Git） |
+
+**Development CR（PASS WITH NOTES）**
+
+| ID | 判定 | 說明 |
+|---|---|---|
+| CR-D01 | PASS | Schema／Domain／Alembic 與 SPEC §9.4.1 對齊 |
+| CR-D02 | PASS | 標準 CSV 與明確 `融資買進/賣出` Profile 入庫；融券／`資買` 未猜測 |
+| CR-D03 | PASS | FIFO 僅 CASH／DAY_TRADE；MARGIN 略過 |
+| CR-D04 | PASS | detail／annual／stock 含 MARGIN 時拒絕完整財務報表 |
+| CR-N01 | NOTE | 僅 `create_all`、無 `alembic_version` 之既有開發庫無法直接 `upgrade`；需重建或另授權 stamp＋upgrade |
+| CR-N02 | NOTE | 永豐原生縮寫（如 `資買`）無驗證樣本 → GAP；僅明確「融資買進／賣出」 |
+| CR-N03 | NOTE | Stage 1 不產出融資損益／本金片段；契約已寫入 PRD／SPEC，實作屬後續 Stage |
+
 ### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
 
 | 項目 | 結果 |

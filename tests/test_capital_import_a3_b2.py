@@ -132,7 +132,7 @@ def test_preview_exposes_finance_totals_profile_version_and_trade_type(
     preview = preview_import(path, "statement_html_v1")
 
     assert preview.profile_id == "statement_html_v1"
-    assert preview.profile_version == 1
+    assert preview.profile_version == 2
     assert preview.trade_count == 2
     assert preview.buy_count == 1
     assert preview.sell_count == 1
@@ -164,7 +164,7 @@ def test_unsupported_side_is_error_not_silent_cash_trade(
     unsupported = [
         "2330 合成丙",
         "2026/01/07",
-        "融資買進",  # statement_html_v1 未映射 → 不得入帳為 CASH
+        "融券賣出",  # 融券未授權映射 → 不得入帳為 CASH／MARGIN
         "臺幣",
         "100",
         "10",
@@ -237,7 +237,7 @@ def test_apply_row_provenance_is_queryable(tmp_path: Path, db_session) -> None:
         assert row["filename"] == "capital_trace.xls"
         assert len(row["file_sha256"]) == 64
         assert row["profile_id"] == "statement_html_v1"
-        assert row["profile_version"] == 1
+        assert row["profile_version"] == 2
         assert isinstance(row["row_index"], int)
         assert row["raw_json"]
         raw_obj = json.loads(row["raw_json"])

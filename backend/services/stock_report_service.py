@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from backend.db.models import Account, OpeningLotRow, StockMaster, TradeRow
@@ -452,6 +452,26 @@ def build_stock_report(
     as_of_d = resolve_stock_as_of(as_of=as_of, today=today_d)
     requested = _resolve_requested_symbols(session, symbols)
     symbol_set = set(requested)
+
+    from backend.services.margin_safety import MARGIN_FINANCE_NOT_IMPLEMENTED
+
+    if symbol_set:
+        margin_n = int(
+            session.scalar(
+                select(func.count())
+                .select_from(TradeRow)
+                .where(
+                    TradeRow.trade_type == "MARGIN",
+                    TradeRow.symbol.in_(sorted(symbol_set)),
+                )
+            )
+            or 0
+        )
+        if margin_n > 0:
+            raise TradingReportError(
+                f"{MARGIN_FINANCE_NOT_IMPLEMENTED}：選定代號含 {margin_n} 筆 MARGIN 交易；"
+                "FR-15 Stage 1 尚未實作融資財務投影，不得輸出誤稱完整的個股財務報表。"
+            )
 
     display_names = {sym: resolve_stock_display_name(session, sym) for sym in requested}
 

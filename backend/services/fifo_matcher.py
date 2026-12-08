@@ -405,6 +405,7 @@ def run_fifo(
     """對單一帳戶輸入執行 FIFO 配對（純函式，不寫 DB）。
 
     CASH：Two-Pass（開盤前庫存優先＋同日補沖銷）；DAY_TRADE：同日現沖分組。
+    MARGIN：FR-15 Stage 1 僅安全略過（不進 CASH／DAY_TRADE 池；融資 FIFO Adapter 另 Stage）。
     帳戶／標的／幣別／交易類型互不交叉配對。
 
     Args:
@@ -442,7 +443,7 @@ def run_fifo(
                 unsold=unsold,
                 seq_counter=seq_counter,
             )
-        else:
+        elif trade_type == "CASH":
             seq_counter = _run_cash_group(
                 run_id=run_id,
                 group_trades=group_trades,
@@ -452,6 +453,19 @@ def run_fifo(
                 unsold=unsold,
                 seq_counter=seq_counter,
             )
+        elif trade_type == "MARGIN":
+            # Stage 1 安全閘：禁止誤當 CASH；不建立第二套 FIFO。
+            continue
+        else:
+            for t in group_trades:
+                issues.append(
+                    ReconciliationIssue(
+                        trade_id=t.trade_id,
+                        issue_code="UNSUPPORTED_TRADE_TYPE_FOR_FIFO",
+                        severity="blocking",
+                        detail={"trade_type": trade_type},
+                    )
+                )
 
     blocking = any(i.severity == "blocking" for i in issues)
     return MatchResult(

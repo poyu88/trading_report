@@ -1,6 +1,6 @@
 {
   "profile_id": "statement_html_v1",
-  "version": 1,
+  "version": 2,
   "source_format": "html_table",
   "table_index": 0,
   "required_headers": ["商品", "成交日", "買賣別", "成交股數"],
@@ -27,7 +27,15 @@
   "exclude_row_prefixes": ["總合("],
   "side_map": {
     "現股買進": "BUY",
-    "現股賣出": "SELL"
+    "現股賣出": "SELL",
+    "融資買進": "BUY",
+    "融資賣出": "SELL"
+  },
+  "trade_type_map": {
+    "現股買進": "CASH",
+    "現股賣出": "CASH",
+    "融資買進": "MARGIN",
+    "融資賣出": "MARGIN"
   },
   "currency_map": {
     "臺幣": "TWD",

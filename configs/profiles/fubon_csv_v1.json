@@ -1,6 +1,6 @@
 {
   "profile_id": "fubon_csv_v1",
-  "version": 1,
+  "version": 2,
   "source_format": "csv",
   "table_index": 0,
   "required_headers": ["成交日期", "交易類別", "股票名稱", "成交股數", "成交單價", "成交價金"],
@@ -22,13 +22,17 @@
     "現股買進": "BUY",
     "現股賣出": "SELL",
     "現沖買進": "BUY",
-    "現沖賣出": "SELL"
+    "現沖賣出": "SELL",
+    "融資買進": "BUY",
+    "融資賣出": "SELL"
   },
   "trade_type_map": {
     "現股買進": "CASH",
     "現股賣出": "CASH",
     "現沖買進": "DAY_TRADE",
-    "現沖賣出": "DAY_TRADE"
+    "現沖賣出": "DAY_TRADE",
+    "融資買進": "MARGIN",
+    "融資賣出": "MARGIN"
   },
   "unsupported_sides": {},
   "default_currency": "TWD",

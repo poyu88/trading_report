@@ -84,6 +84,10 @@ def generate_detail_report(
     if not account:
         raise ValueError(f"找不到帳戶：{account_id}")
 
+    from backend.services.margin_safety import assert_margin_finance_reports_allowed
+
+    assert_margin_finance_reports_allowed(session, account_id)
+
     if run_id:
         run = session.get(AllocationRun, run_id)
     else:

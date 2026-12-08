@@ -224,7 +224,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_trades.add_argument("--broker", default=None, help="過濾券商名稱")
     p_trades.add_argument("--account", default=None, help="過濾帳戶標籤")
     p_trades.add_argument("--symbol", default=None, help="過濾股票代號")
-    p_trades.add_argument("--trade-type", default=None, dest="trade_type", help="CASH／DAY_TRADE")
+    p_trades.add_argument(
+        "--trade-type",
+        default=None,
+        dest="trade_type",
+        help="CASH／DAY_TRADE／MARGIN",
+    )
     p_trades.add_argument("--date-from", default=None, dest="date_from", help="起日 YYYY-MM-DD")
     p_trades.add_argument("--date-to", default=None, dest="date_to", help="迄日 YYYY-MM-DD")
     p_tmpl = exp_sub.add_parser("template", help="匯出空白標準交易模板 CSV")
@@ -681,7 +686,7 @@ def _cmd_export(args: argparse.Namespace, db_path: Path) -> int:
         print(f"profile：{STANDARD_TRADE_PROFILE_ID}")
         print(
             "填寫說明：row_action 填 ADD 表示新增；既有匯出列為 REFERENCE（不會入帳）。"
-            "日期 YYYY-MM-DD；side=BUY|SELL；trade_type=CASH|DAY_TRADE；"
+            "日期 YYYY-MM-DD；side=BUY|SELL；trade_type=CASH|DAY_TRADE|MARGIN；"
             "股票代號保持文字（勿讓 Excel 吃掉前導零）；"
             "金額用精確小數、空欄表示無值（勿把缺值一律當 0）。"
             "Excel：資料 → 從文字／CSV 匯入，代號欄設為文字。"

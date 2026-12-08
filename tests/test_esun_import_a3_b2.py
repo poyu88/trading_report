@@ -26,7 +26,7 @@ def test_preview_reuses_capital_finance_and_trade_type_helpers(tmp_path: Path) -
     preview = preview_import(path, "esun_xlsx_v1")
 
     assert preview.profile_id == "esun_xlsx_v1"
-    assert preview.profile_version == 1
+    assert preview.profile_version == 2
     assert preview.trade_count == 5
     assert preview.buy_count == 3
     assert preview.sell_count == 2
@@ -67,7 +67,7 @@ def test_esun_multi_row_provenance_is_queryable(tmp_path: Path, db_session) -> N
         assert row["filename"] == "esun_b2_trace.xlsx"
         assert len(row["file_sha256"]) == 64
         assert row["profile_id"] == "esun_xlsx_v1"
-        assert row["profile_version"] == 1
+        assert row["profile_version"] == 2
         assert row["sheet_name"]
         assert isinstance(row["row_index"], int)
         assert row["trade_id"] is not None

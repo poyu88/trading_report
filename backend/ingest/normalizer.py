@@ -381,7 +381,7 @@ def normalize_mapped_row(
             trade_type = profile.trade_type_map.get(side_raw, "CASH")
         else:
             raise ValidationError("缺少 ADD 必填欄位：trade_type")
-        if trade_type not in ("CASH", "DAY_TRADE"):
+        if trade_type not in ("CASH", "DAY_TRADE", "MARGIN"):
             raise ValidationError(f"未知交易類型：{trade_type!r}")
 
         trade_time_raw = mapped.get("trade_time", "").strip()

@@ -150,7 +150,7 @@ def export_standard_trades_csv(
         broker_name: 可選券商名稱過濾。
         account_label: 可選帳戶標籤過濾。
         symbol: 可選股票代號過濾。
-        trade_type: 可選 ``CASH``／``DAY_TRADE``。
+        trade_type: 可選 ``CASH``／``DAY_TRADE``／``MARGIN``。
         date_from: 可選起日（含；ISO ``YYYY-MM-DD``）。
         date_to: 可選迄日（含；ISO ``YYYY-MM-DD``）。
 

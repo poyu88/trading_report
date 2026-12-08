@@ -1,6 +1,6 @@
 {
   "profile_id": "sinopac_xlsx_v1",
-  "version": 1,
+  "version": 2,
   "source_format": "xlsx",
   "table_index": 0,
   "required_headers": ["成交日", "商品", "買賣", "數量", "成交價", "價金"],
@@ -25,11 +25,15 @@
   "exclude_row_prefixes": ["合計"],
   "side_map": {
     "現買": "BUY",
-    "現賣": "SELL"
+    "現賣": "SELL",
+    "融資買進": "BUY",
+    "融資賣出": "SELL"
   },
   "trade_type_map": {
     "現買": "CASH",
-    "現賣": "CASH"
+    "現賣": "CASH",
+    "融資買進": "MARGIN",
+    "融資賣出": "MARGIN"
   },
   "unsupported_sides": {},
   "currency_map": {
