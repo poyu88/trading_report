@@ -1839,7 +1839,7 @@
 | REGRESSION | `uv run --locked pytest -q` → **646 passed／1 skipped**／262.90s；Exit **0**；`ruff check .` Exit **0**；FR-15 相關 24 passed |
 | Development CR | **PASS WITH NOTES**（Warning 仍標 outcome=`success`；run_status=`completed_with_warnings`；非配對失敗） |
 | 原／先前 Candidate | **保留** `3404ef9`／`74fae2d`／Freeze `45b8c7f` |
-| Final Delta Candidate | （本碼 Commit 之後填入） |
+| Final Delta Candidate | **`12b350b`**（`12b350b8c4a46bf5efcc6b6e396fdeca51950c07`） |
 | Freeze tip | （本 doc Commit 之後 tip） |
 
 ### 1.108 FR-15 Stage 1 — ChatGPT CR-B01 Delta Remediation
