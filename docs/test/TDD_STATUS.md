@@ -1800,7 +1800,8 @@
 | 保留 | 原 Candidate `9872310`／IDCR／Owner UAT 問題 Evidence |
 | 未改 | FIFO／核心財務／去重；不重開 FR-12／13／14；不 Push／PR／Merge |
 | Development CR | **PASS WITH NOTES**（見下） |
-| Delta Candidate SHA | （Commit 後填入） |
+| Delta Candidate SHA | **`1c169d1`**（`1c169d1881a8da183e6a8786faccdb0efab0125c`） |
+| Freeze | Delta Candidate **LOCKED**＠`1c169d1`；原 Candidate **`9872310`** 保留；等待 Independent Delta CR；**未** Push／PR／Merge |
 
 #### Development CR（Delta；≠ Independent Delta CR）
 
