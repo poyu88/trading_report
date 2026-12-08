@@ -48,8 +48,8 @@ def test_file_selection_commands_1_based() -> None:
     assert action == "toggle"
     assert selected == {0, 2, 4}
     selected, action = apply_file_selection_command("a", selected, total=5, auto_indices={0, 1, 2})
-    assert action == "select_auto"
-    assert selected == {0, 1, 2}
+    assert action == "select_all"
+    assert selected == {0, 1, 2, 3, 4}
     selected, action = apply_file_selection_command("N", selected, total=5)
     assert action == "clear"
     assert selected == set()

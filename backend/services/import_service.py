@@ -297,6 +297,8 @@ def apply_import(
 ) -> ImportResult:
     """正式匯入：入庫交易列並歸檔來源檔（同雜湊批次可冪等）。
 
+    拒絕複委託產品 Profile 寫入台股 DB（內容／產品隔離）。
+
     Args:
         session: SQLAlchemy Session（呼叫端負責 commit）。
         path: 對帳單檔案路徑。
@@ -307,6 +309,9 @@ def apply_import(
     Returns:
         ``ImportResult``（含 batch／trade_count；重複檔不重複入交易）。
     """
+    from backend.services.batch_workflow_service import assert_tw_import_profile_allowed
+
+    assert_tw_import_profile_allowed(profile_id)
     profile = load_profile(profile_id)
     file_hash = sha256_file(path)
     table, _kind = _parse_with_profile(path, profile)

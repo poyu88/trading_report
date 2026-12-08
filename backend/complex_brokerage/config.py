@@ -8,19 +8,49 @@ from pathlib import Path
 from backend.config import DEFAULT_DB_PATH, PROJECT_ROOT
 from backend.domain.exceptions import TradingReportError
 
+# 正式 reserved 路徑（寫入閘門拒絕）
 DEFAULT_CB_DB_PATH = PROJECT_ROOT / "data" / "complex_brokerage.db"
+# 開發／測試期 CLI／選單預設（隔離 uat；可持續重用）
+DEFAULT_DEV_CB_DB_PATH = (
+    PROJECT_ROOT / "data" / "uat" / "complex_brokerage" / "cb_dev.db"
+)
 CB_PROFILES_DIR = PROJECT_ROOT / "configs" / "profiles"
 CB_SOURCE_ARCHIVE_DIR = PROJECT_ROOT / "data" / "cb_source_archive"
 
 
 def resolve_cb_db_path(cli_path: str | None = None) -> Path:
-    """解析複委託 DB 路徑（CLI 或 ``COMPLEX_BROKERAGE_DB_PATH``）。"""
+    """解析複委託 DB 路徑（CLI 或 ``COMPLEX_BROKERAGE_DB_PATH``）。
+
+    未指定時使用開發預設 ``DEFAULT_DEV_CB_DB_PATH``（非正式
+    ``DEFAULT_CB_DB_PATH``）。
+    """
     if cli_path:
         return Path(cli_path).expanduser().resolve()
     env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
     if env:
         return Path(env).expanduser().resolve()
-    return DEFAULT_CB_DB_PATH.resolve()
+    return DEFAULT_DEV_CB_DB_PATH.resolve()
+
+
+def ensure_dev_cb_db(db_path: Path | None = None) -> Path:
+    """確保複委託開發／隔離 DB 存在 schema；不覆寫、不刪除既有檔。
+
+    Args:
+        db_path: 目標路徑；預設 ``DEFAULT_DEV_CB_DB_PATH``。
+
+    Returns:
+        解析後且通過隔離閘門的絕對路徑。
+
+    Raises:
+        TradingReportError: 路徑未通過隔離閘門。
+    """
+    from backend.complex_brokerage.db.session import init_cb_db
+
+    target = (db_path or DEFAULT_DEV_CB_DB_PATH).expanduser().resolve()
+    assert_cb_isolated_db_path(target)
+    if not target.exists():
+        init_cb_db(target, use_alembic=True)
+    return target
 
 
 def resolve_cb_source_archive_dir(cli_path: str | None = None) -> Path:

@@ -1787,6 +1787,72 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 47965538792](https://github.com/poyu88/trading_report/actions/runs/47965538792)（tip 含 `2992753`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.105 PR #29 ChatGPT CR Remediation（B01／B02／B03）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | Delta `1c169d1`／Freeze tip `e97a8e5`；PR #29 |
+| CR-B01 | `assert_cb_import_profile_allowed` 於 preview／apply／`_process_cb_rows` 寫入前；服務層＋CLI 雙向拒絕 |
+| CR-B02 | `resolve_account_for_broker(..., content_account=)`；設定＞內容帳戶＞`default`；掃描／Apply 統一 |
+| CR-B03 | 人機模式逐檔跳過原因＋已選／可匯入／拒絕統計；全部／部分拒絕不輸出 raw JSON；非互動 JSON 保留 |
+| RED／GREEN | `tests/test_pr29_cr_b01_b02_b03.py`（含混合目錄 E2E） |
+| REGRESSION | ruff Exit **0**；pytest Exit **0**；**620 passed／1 skipped** |
+| 保留 | 原 Candidate `9872310`／Delta `1c169d1`／Evidence |
+| Development CR | **PASS WITH NOTES**（Notes：人機模式仍可有部分成功＋exit≠0；≠ ChatGPT Re-review／Owner UAT） |
+| Remediation Candidate | **`8e10129`**（`8e101290ea0343288d62847054edde02466666cb`） |
+| Freeze tip | **`40b2071`** |
+
+### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | Formal `be1ad79`；原 Product Candidate **`9872310`**；Freeze tip `237f27b`；Independent CR **PASS WITH NOTES**；Owner UAT 未接受 |
+| Owner 裁示 | 各券商獨立 `default`；共用 input；不以檔名最終辨識；已設帳戶不覆寫 |
+| RED | `tests/test_owner_uat_dev_db_ux_delta.py`（全選／default／CB 誤選台股／CB 拒台股檔） |
+| GREEN | `a`→全清單；`FALLBACK_DEFAULT_ACCOUNT`；TW 偵測排除 CB Profile＋不相容標註；CB 匯入前內容相容檢查；繁中原因；寫入閘 |
+| 目標測 | `test_owner_uat_dev_db_ux_delta`＋相關 workflow UX／batch：**40 passed**（含既有） |
+| REGRESSION | `uv run --locked ruff check .` Exit **0**；`uv run --locked pytest -q` Exit **0**；**608 passed／1 skipped**／147.85s |
+| 保留 | 原 Candidate `9872310`／IDCR／Owner UAT 問題 Evidence |
+| 未改 | FIFO／核心財務／去重；不重開 FR-12／13／14；不 Push／PR／Merge |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Delta Candidate SHA | **`1c169d1`**（`1c169d1881a8da183e6a8786faccdb0efab0125c`） |
+| Freeze | Delta Candidate **LOCKED**＠`1c169d1`；原 Candidate **`9872310`** 保留；等待 Independent Delta CR；**未** Push／PR／Merge |
+
+#### Development CR（Delta；≠ Independent Delta CR）
+
+| 判定 | **PASS WITH NOTES** |
+|---|---|
+| 通過 | 全選不再限 auto；未設定帳戶→`default` 且不寫回 settings；CB Profile 不再被台股選中；跨產品寫入有閘；繁中原因；回歸 608／1 |
+| Notes | （1）複委託選單帳戶空白改預設 `default`；（2）不相容檔仍可被 `a` 選入但匯入前跳過並明示原因；（3）原 Candidate `9872310` 保留；（4）本 Freeze ≠ Independent Delta CR／Owner UAT 接受 |
+
+### 1.103 Development DB Policy／CLI UX Fix（Candidate Freeze）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 HEAD | `be1ad79`（FR-14 Closeout tip） |
+| Owner 裁示 | 既有 DB＝開發／測試；Incident 結案不調查／不清理；日後新建正式 DB；一般 CLI 須可操作 |
+| 根因 | （1）CLI 預設仍解析至 reserved `data/trading.db`，workflow 寫入閘門拒絕；（2）台股選單安全閘／結果路徑未 `_tw_wait_return`，清屏後訊息不可讀 |
+| RED | `tests/test_dev_db_policy.py`／`tests/test_tw_menu_ux_pause.py`（ImportError／pause 斷言失敗） |
+| GREEN | 預設 `DEFAULT_DEV_TW_DB_PATH`＝`data/uat/tw_dev.db`、`DEFAULT_DEV_CB_DB_PATH`＝`data/uat/complex_brokerage/cb_dev.db`；`ensure_dev_*` 僅缺檔建立；台股選單 `_tw_wait_return`；CB 選單用開發預設；保留 formal 閘門 |
+| 目標測 | **11 passed**（dev policy＋TW UX） |
+| REGRESSION | `uv run --locked ruff check .` Exit **0**；`uv run --locked pytest -q` Exit **0**；**600 passed／1 skipped**／213.29s；XFailed／XPassed＝0 |
+| Smoke | `resolve_db_path(None)`→`data/uat/tw_dev.db`；`resolve_cb_db_path(None)`→`data/uat/complex_brokerage/cb_dev.db`；`ensure_dev_*` 建立缺檔；`data/trading.db` mtime 仍 `2026-11-29T15:10:02+08:00`（未寫入） |
+| Incident | `INC-20261129-TRADING-DB-ESUN-MISWRITE`＝**CLOSED WITH NOTES** |
+| VP-TR-008 | **PASS**（Owner 裁示結案） |
+| 維持 PENDING | VP-TR-005／VP-TR-009／CR-06C 等**不**因本輪自動 PASS |
+| 未執行 | 正式 DB 建立／Migration／污染清理／Push／PR／Merge／Independent CR |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Candidate SHA | **`9872310`**（`98723104a958da50d43dfc924d4b925dcf99e822`） |
+| Freeze | Candidate **LOCKED**＠`9872310`；等待 Independent CR；**未** Push／PR／Merge |
+
+#### Development CR（本輪；≠ Independent CR）
+
+| 判定 | **PASS WITH NOTES** |
+|---|---|
+| 範圍 | 開發預設 DB 政策＋台股選單 Enter 停留＋Incident／VP-TR-008 文件結案 |
+| 通過依據 | 正式 reserved 閘門仍拒 `trading.db`／`complex_brokerage.db`；預設路徑通過隔離；缺檔才 init；既有 sibling／formal mtime 未動；UX pause 測試綠；全量 600／1；財務契約未改 |
+| Notes（非阻擋） | （1）台股巢狀「0 返回上一層」無訊息路徑不強制 pause（與 CB 導航一致）；（2）TW `ensure_dev_tw_db` 缺檔用 `init_db`（create_all），CB 缺檔用 Alembic；（3）開發 DB 位於 gitignore `data/`，跨重啟可持續但不上傳；（4）VP-TR-005／009／CR-06C 維持；（5）本 Freeze ≠ Independent CR／Owner Final Acceptance／Merge |
+
 ---
 
 ## 2. Git 歷史稽核：測試是否先於實作？

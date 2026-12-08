@@ -23,7 +23,7 @@ DEFAULT_EXCLUDED_DIRS = frozenset({"imported", "review", "failed", "TEST_ONLY"})
 DEFAULT_SCAN_EXTS = frozenset({".csv", ".xls", ".xlsx", ".html", ".htm"})
 DEFAULT_SETTINGS_PATH = PROJECT_ROOT / "data" / "user_workflow_settings.json"
 
-# Profile → 建議券商（僅操作層提示；不寫入 Schema）
+# Profile → 建議券商（依 Profile 契約提示；非檔名關鍵字；不寫入 Schema）
 PROFILE_BROKER_HINTS: dict[str, str] = {
     "statement_html_v1": "群益",
     "capital_csv_v1": "群益",
@@ -32,6 +32,14 @@ PROFILE_BROKER_HINTS: dict[str, str] = {
     "sinopac_xlsx_v1": "永豐",
     "standard_trade_csv_v1": "人工",
 }
+
+# 未在 default_accounts 設定時，各券商獨立使用此帳戶標籤（不寫回 settings）
+FALLBACK_DEFAULT_ACCOUNT = "default"
+
+# 複委託產品 Profile（不得作為台股偵測候選或寫入台股 DB）
+COMPLEX_BROKERAGE_PROFILE_IDS: frozenset[str] = frozenset(
+    {"sinopac_complex_brokerage_xlsx_v1"}
+)
 
 
 @dataclass(frozen=True)
@@ -68,8 +76,14 @@ class ProfileDetectionResult:
     suggested_broker: str | None = None
 
 
-def _profile_ids() -> list[str]:
-    return sorted(p.stem for p in PROFILES_DIR.glob("*.json"))
+def _profile_ids(*, product_line: str = "tw") -> list[str]:
+    """列出 Profile；台股偵測排除複委託產品 Profile。"""
+    ids = sorted(p.stem for p in PROFILES_DIR.glob("*.json"))
+    if product_line == "tw":
+        return [pid for pid in ids if pid not in COMPLEX_BROKERAGE_PROFILE_IDS]
+    if product_line == "cb":
+        return [pid for pid in ids if pid in COMPLEX_BROKERAGE_PROFILE_IDS]
+    return ids
 
 
 def _source_format_matches(kind: FileKind, source_format: str) -> bool:
@@ -212,16 +226,33 @@ def peek_standard_trade_broker_account(path: Path) -> tuple[str | None, str | No
     return None, None
 
 
+def _preview_matches_profile(path: Path, profile_id: str) -> bool:
+    """內容可否以指定 Profile 預覽（拋錯＝不相容）。"""
+    try:
+        if profile_id in COMPLEX_BROKERAGE_PROFILE_IDS:
+            from backend.complex_brokerage.services.import_service import preview_cb_import
+
+            preview_cb_import(path, profile_id=profile_id)
+        else:
+            preview_import(path, profile_id)
+        return True
+    except Exception:  # noqa: BLE001 — 偵測層：任何解析失敗視為不相容
+        return False
+
+
 def detect_profile_candidates(path: Path) -> ProfileDetectionResult:
+    """依檔案**內容**與 Profile 契約辨識（台股產品線）。
+
+    不以檔名關鍵字判定券商／產品。複委託內容標 ``incompatible_complex_brokerage``，
+    不得選為台股 Profile。
+    """
     detected = detect_file(path)
     candidates: list[str] = []
-    for profile_id in _profile_ids():
+    for profile_id in _profile_ids(product_line="tw"):
         profile = load_profile(profile_id)
         if not _source_format_matches(detected.kind, profile.source_format):
             continue
-        try:
-            preview_import(path, profile_id)
-        except TradingReportError:
+        if not _preview_matches_profile(path, profile_id):
             continue
         candidates.append(profile_id)
 
@@ -240,23 +271,68 @@ def detect_profile_candidates(path: Path) -> ProfileDetectionResult:
             reason="single_match",
             suggested_broker=broker,
         )
-    if not candidates:
+    if len(candidates) > 1:
+        return ProfileDetectionResult(
+            file=path,
+            file_kind=detected.kind.value,
+            profile_candidates=candidates,
+            selected_profile=None,
+            reason="ambiguous_profile",
+            suggested_broker=None,
+        )
+
+    # 台股無匹配：若內容符合複委託 Profile，明確標不相容（勿猜測為台股）
+    cb_hits = [
+        pid
+        for pid in _profile_ids(product_line="cb")
+        if _source_format_matches(detected.kind, load_profile(pid).source_format)
+        and _preview_matches_profile(path, pid)
+    ]
+    if cb_hits:
         return ProfileDetectionResult(
             file=path,
             file_kind=detected.kind.value,
             profile_candidates=[],
             selected_profile=None,
-            reason="no_profile_match",
+            reason="incompatible_complex_brokerage",
             suggested_broker=None,
         )
     return ProfileDetectionResult(
         file=path,
         file_kind=detected.kind.value,
-        profile_candidates=candidates,
+        profile_candidates=[],
         selected_profile=None,
-        reason="ambiguous_profile",
+        reason="no_profile_match",
         suggested_broker=None,
     )
+
+
+def assert_tw_import_profile_allowed(profile_id: str) -> None:
+    """拒絕將複委託 Profile 寫入台股流程／DB。"""
+    if profile_id in COMPLEX_BROKERAGE_PROFILE_IDS:
+        raise TradingReportError(
+            f"Profile {profile_id} 屬複委託產品，不得寫入台股資料庫；"
+            "請改用「複委託交易管理」"
+        )
+
+
+def classify_file_for_cb_import(path: Path) -> str:
+    """複委託匯入前內容相容性：``ok``／``incompatible_taiwan_equity``／``unrecognized``。"""
+    for pid in _profile_ids(product_line="cb"):
+        if _preview_matches_profile(path, pid):
+            return "ok"
+    # 若台股 Profile 可匹配 → 明確不相容，勿猜測為複委託
+    try:
+        detected = detect_file(path)
+    except Exception:  # noqa: BLE001
+        return "unrecognized"
+    for pid in _profile_ids(product_line="tw"):
+        profile = load_profile(pid)
+        if not _source_format_matches(detected.kind, profile.source_format):
+            continue
+        if _preview_matches_profile(path, pid):
+            return "incompatible_taiwan_equity"
+    return "unrecognized"
 
 
 def classify_archive_bucket(*, already_imported: bool, trade_count: int, error_count: int) -> str:
@@ -468,17 +544,30 @@ def resolve_account_for_broker(
     *,
     cli_broker: str | None = None,
     cli_account: str | None = None,
+    profile_id: str | None = None,
+    content_account: str | None = None,
 ) -> str | None:
-    """逐檔帳戶解析。
+    """逐檔帳戶解析（掃描／預覽／Apply 共用）。
 
-    - ``--broker`` + ``--account``：僅覆寫該券商。
-    - 僅 ``--account``：僅在單一券商批次合法（呼叫端須先 ``assert_account_cli_safe_for_batch``）。
-    - 其餘：使用 ``default_accounts``。
+    優先序：
+    1. ``--broker`` + ``--account`` 僅覆寫該券商；僅 ``--account`` 由呼叫端保證單券商。
+    2. 已存在之 ``default_accounts[broker]``（明確設定不得被 default／內容帳戶覆寫）。
+    3. 標準交易 CSV 等內容帳戶（``content_account``）。
+    4. 字面 fallback ``default``（不寫回 settings）。
     """
+    _ = profile_id
     if cli_account and cli_broker:
         if broker_name == cli_broker:
             return cli_account
-        return settings.default_accounts.get(broker_name)
+        if broker_name in settings.default_accounts:
+            return settings.default_accounts[broker_name]
+        if content_account:
+            return content_account
+        return FALLBACK_DEFAULT_ACCOUNT
     if cli_account and not cli_broker:
         return cli_account
-    return settings.default_accounts.get(broker_name)
+    if broker_name in settings.default_accounts:
+        return settings.default_accounts[broker_name]
+    if content_account:
+        return content_account
+    return FALLBACK_DEFAULT_ACCOUNT

@@ -23,10 +23,21 @@ from backend.complex_brokerage.db.repositories import (
 from backend.complex_brokerage.db_guard import assert_cb_session_writable
 from backend.complex_brokerage.ingest.fees import FEE_KEYS
 from backend.complex_brokerage.ingest.normalizer import CbNormalizedCandidate, normalize_cb_row
-from backend.domain.exceptions import ProfileError
+from backend.domain.exceptions import ProfileError, TradingReportError
 from backend.ingest.excel_parser import parse_excel
 from backend.ingest.mapping import load_profile, normalize_header
 from backend.services.import_service import sha256_file, sha256_text
+
+ALLOWED_CB_IMPORT_PROFILES: frozenset[str] = frozenset({PROFILE_SINOPAC_CB_XLSX_V1})
+
+
+def assert_cb_import_profile_allowed(profile_id: str) -> None:
+    """拒絕非複委託產品 Profile；於任何解析／DB 寫入前呼叫。"""
+    if profile_id not in ALLOWED_CB_IMPORT_PROFILES:
+        raise TradingReportError(
+            f"Profile {profile_id} 非複委託產品契約，與複委託資料庫不相容；"
+            "不得寫入複委託 DB。請改用台股交易管理或指定合法複委託 Profile"
+        )
 
 
 @dataclass
@@ -74,6 +85,7 @@ def _archive_source(path: Path, file_hash: str) -> Path:
 
 
 def _process_cb_rows(path: Path, profile_id: str) -> tuple[Any, list[tuple[int, dict, CbNormalizedCandidate]]]:
+    assert_cb_import_profile_allowed(profile_id)
     profile = load_profile(profile_id)
     table = parse_excel(path, profile)
     missing = [h for h in profile.normalized_required if h not in table.headers]
@@ -94,6 +106,7 @@ def preview_cb_import(
     profile_id: str = PROFILE_SINOPAC_CB_XLSX_V1,
 ) -> CbImportPreview:
     """預覽複委託匯入（不寫 DB）。"""
+    assert_cb_import_profile_allowed(profile_id)
     file_hash = sha256_file(path)
     profile, processed = _process_cb_rows(path, profile_id)
     rows: list[CbPreviewRow] = []
@@ -150,6 +163,7 @@ def apply_cb_import(
     profile_id: str = PROFILE_SINOPAC_CB_XLSX_V1,
 ) -> CbImportResult:
     """入庫複委託交易（同雜湊冪等）；呼叫端 commit。"""
+    assert_cb_import_profile_allowed(profile_id)
     assert_cb_session_writable(session)
     file_hash = sha256_file(path)
     profile, processed = _process_cb_rows(path, profile_id)

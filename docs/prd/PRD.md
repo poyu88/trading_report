@@ -104,7 +104,9 @@
 - 玉山等無幣別欄位的來源，可由 profile 明示 `default_currency`（如 `TWD`），不得在無設定時臆測。
 
 ### FR-03：SQLite 交易儲存（P0）
-- 資料庫位於使用者本機，預設 `data/trading.db`，可由 CLI 指定其他本機路徑。
+- 資料庫位於使用者本機；可由 CLI／環境變數指定路徑。
+- **開發期預設**：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`（可持續重用；缺檔時才建立 schema，不覆寫／刪除既有 DB）。
+- **正式 reserved 路徑**：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`。寫入閘門拒絕以此為 workflow／匯入目標；產品需求告一段落後，Owner 才以正式原始交易資料建立全新正式 DB（不沿用舊庫當正式來源）。
 - 保存交易原值（raw）、標準化交易（canonical）、帳戶、匯入批次、例外及配對、報表執行紀錄。
 - 匯入交易要採資料庫交易（transaction）：成功提交、失敗回滾；同一批重跑不重複新增。
 - 來源檔可另存到私有的本機封存資料夾，與資料庫的 SHA-256 對應；不得自動上傳 GitHub／雲端。
@@ -271,7 +273,7 @@
 - 原 Candidate **`d5c036d`**、首次 Owner UAT **BLOCKED**、UX Fix 史 **保留**。
 - 維持匯出安全閘與產品／DB 隔離；**不**含正式 Migration／正式 CB DB 啟用。
 
-**FR-14（2026-12-08）**：**CLOSED WITH NOTES**。Final Acceptance **ACCEPTED**（Accepted Candidate＠`6e41b15`）。Owner UAT **PASS WITH NOTES**；PR [#28](https://github.com/poyu88/trading_report/pull/28) **MERGED**（Merge `c844a13`；master CI `47964396375` SUCCESS）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。既有非阻擋 Notes／歷史 FAIL／首次 UAT BLOCKED 接受並保留。詳見 TDD_STATUS §1.102。正式 DB Incident **OPEN**；正式 Migration／正式 CB DB 啟用 **另案**（≠ 正式 DB 恢復安全）。
+**FR-14（2026-12-08）**：**CLOSED WITH NOTES**。Final Acceptance **ACCEPTED**（Accepted Candidate＠`6e41b15`）。Owner UAT **PASS WITH NOTES**；PR [#28](https://github.com/poyu88/trading_report/pull/28) **MERGED**（Merge `c844a13`；master CI `47964396375` SUCCESS）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。既有非阻擋 Notes／歷史 FAIL／首次 UAT BLOCKED 接受並保留。詳見 TDD_STATUS §1.102。台股 DB Incident **CLOSED WITH NOTES**（Owner 裁示；舊庫不作正式來源；VP-TR-008＝PASS）。正式 Migration／正式 CB DB 啟用 **另案**。
 
 **後續（另案授權）**
 

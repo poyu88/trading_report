@@ -15,7 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from alembic import command
-from backend.config import DEFAULT_OUTPUT_DIR, PROJECT_ROOT, resolve_db_path
+from backend.config import (
+    DEFAULT_OUTPUT_DIR,
+    PROJECT_ROOT,
+    ensure_dev_tw_db,
+    resolve_db_path,
+)
 from backend.db.repositories import find_account_by_label
 from backend.db.session import create_db_engine, init_db, integrity_check, make_session_factory
 from backend.domain.exceptions import BlockingExceptionError, TradingReportError
@@ -26,7 +31,9 @@ from backend.services.batch_workflow_service import (
     ImportArchiveConfig,
     assert_account_cli_safe_for_batch,
     assert_isolated_db_path,
+    assert_tw_import_profile_allowed,
     classify_existing_batch,
+    classify_file_for_cb_import,
     detect_profile_candidates,
     evaluate_batch_exit_code,
     get_batch_archive_path,
@@ -74,6 +81,11 @@ from backend.services.workflow_ux import (
     resolve_export_output_path,
     shorten_display_path,
 )
+
+
+def _tw_wait_return(message: str = "按 Enter 返回主選單…") -> None:
+    """台股選單結果停留：成功／失敗／取消／空資料皆須等待確認。"""
+    input(message)
 
 
 def _menu_option_label(num: int, title: str, *, width: int = 2) -> str:
@@ -756,12 +768,19 @@ def _scan_rows(input_dir: Path, *, recursive: bool) -> list[dict[str, Any]]:
         try:
             detection = detect_profile_candidates(path)
             broker = detection.suggested_broker
-            account = resolve_account_for_broker(broker, settings) if broker else None
-            # 標準模板：若列內已有 account，且設定缺預設，優先用內容帳戶（仍受 Apply mismatch 防護）
-            if detection.selected_profile == "standard_trade_csv_v1" and not account:
-                _b, peeked_account = peek_standard_trade_broker_account(path)
-                if peeked_account:
-                    account = peeked_account
+            content_account: str | None = None
+            if detection.selected_profile == "standard_trade_csv_v1":
+                _b, content_account = peek_standard_trade_broker_account(path)
+            account = (
+                resolve_account_for_broker(
+                    broker,
+                    settings,
+                    profile_id=detection.selected_profile,
+                    content_account=content_account,
+                )
+                if broker
+                else None
+            )
             rows.append(
                 {
                     "file": str(path),
@@ -838,25 +857,49 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
     if getattr(args, "files", None):
         selected_names = {n.strip() for n in str(args.files).split(",") if n.strip()}
 
+    from backend.services.batch_workflow_service import peek_standard_trade_broker_account
+
+    human = bool(getattr(args, "human_summary", False))
     plans: list[dict[str, str]] = []
     skipped: list[dict[str, str]] = []
     candidate_brokers: set[str] = set()
+    selected_count = 0
     for row in scanned:
         if selected_names is not None and row["file_name"] not in selected_names:
             continue
+        selected_count += 1
         profile = row.get("selected_profile")
         broker = row.get("suggested_broker")
+        reason = str(row.get("reason") or "needs_manual")
         if not profile:
             skipped.append(
                 {
                     "file": row["file"],
-                    "reason": str(row.get("reason") or "needs_manual"),
+                    "reason": reason,
+                    "reason_zh": label_detect_reason(reason),
                     "candidates": ",".join(row.get("profile_candidates") or []),
                 }
             )
             continue
+        try:
+            assert_tw_import_profile_allowed(str(profile))
+        except TradingReportError:
+            skipped.append(
+                {
+                    "file": row["file"],
+                    "reason": "incompatible_complex_brokerage",
+                    "reason_zh": label_detect_reason("incompatible_complex_brokerage"),
+                }
+            )
+            continue
         if not broker:
-            skipped.append({"file": row["file"], "reason": "missing_broker"})
+            skipped.append(
+                {
+                    "file": row["file"],
+                    "reason": "missing_broker",
+                    "reason_zh": label_detect_reason("missing_broker"),
+                }
+            )
             continue
         candidate_brokers.add(str(broker))
         plans.append(
@@ -868,9 +911,33 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
             }
         )
 
+    def _print_skip_list(items: list[dict[str, str]]) -> None:
+        if not items:
+            return
+        print("—— 跳過／拒絕檔案 ——")
+        for item in items:
+            name = Path(item["file"]).name
+            zh = item.get("reason_zh") or label_detect_reason(item.get("reason"))
+            print(f" · {name}：{zh}")
+        print()
+
+    def _print_batch_counts(*, selected: int, importable: int, rejected: int) -> None:
+        print(
+            "批次統計："
+            f"已選 {format_display_number(selected)}｜"
+            f"可匯入 {format_display_number(importable)}｜"
+            f"拒絕／跳過 {format_display_number(rejected)}"
+        )
+        print()
+
     if not plans:
-        print("無可自動套用的檔案；請先設定券商預設帳戶或手動確認 Profile。")
-        print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
+        print("沒有可匯入的檔案（無法辨識、產品不相容或缺少券商）。")
+        _print_skip_list(skipped)
+        _print_batch_counts(
+            selected=selected_count, importable=0, rejected=len(skipped)
+        )
+        if not human:
+            print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
         return 1, False
 
     # CR-03：混合券商 + 無範圍全域 --account → 寫入前拒絕
@@ -882,17 +949,23 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
 
     resolved_plans: list[dict[str, str]] = []
     for plan in plans:
+        content_account: str | None = None
+        if plan["profile"] == "standard_trade_csv_v1":
+            _b, content_account = peek_standard_trade_broker_account(Path(plan["file"]))
         account = resolve_account_for_broker(
             plan["broker"],
             settings,
             cli_broker=args.broker,
             cli_account=args.account,
+            profile_id=plan["profile"],
+            content_account=content_account,
         )
         if not account:
             skipped.append(
                 {
                     "file": plan["file"],
                     "reason": "missing_account",
+                    "reason_zh": label_detect_reason("missing_account"),
                     "broker": plan["broker"],
                 }
             )
@@ -902,8 +975,13 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
     plans = resolved_plans
 
     if not plans:
-        print("無可自動套用的檔案；請先設定券商預設帳戶或手動確認 Profile。")
-        print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
+        print("沒有可匯入的檔案（缺少帳戶或其他條件未滿足）。")
+        _print_skip_list(skipped)
+        _print_batch_counts(
+            selected=selected_count, importable=0, rejected=len(skipped)
+        )
+        if not human:
+            print(json.dumps({"skipped": skipped}, ensure_ascii=False, indent=2))
         return 1, False
 
     preview_rows = []
@@ -934,7 +1012,6 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 "guard_account_mismatch": int(guard.get("account_mismatch") or 0),
             }
         )
-    human = bool(getattr(args, "human_summary", False))
     if human:
         print()
         print("—— 預覽摘要 ——")
@@ -946,11 +1023,17 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 )
             )
             print()
+        _print_skip_list(skipped)
+        _print_batch_counts(
+            selected=selected_count,
+            importable=len(preview_rows),
+            rejected=len(skipped),
+        )
         print(
-            f"合計：已選 {format_display_number(len(preview_rows))} 檔｜"
+            f"合計：可匯入 {format_display_number(len(preview_rows))} 檔｜"
             f"初步解析交易 {format_display_number(sum(int(r['trade_count']) for r in preview_rows))}｜"
             f"錯誤 {format_display_number(sum(int(r['error_count']) for r in preview_rows))}｜"
-            f"待人工／跳過 {format_display_number(len(skipped))}"
+            f"拒絕／跳過 {format_display_number(len(skipped))}"
         )
         print("（初步解析 ≠ 保證可入帳；最終以 Apply 實際入帳為準）")
         print()
@@ -1007,6 +1090,7 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                 )
                 continue
 
+            assert_tw_import_profile_allowed(plan["profile"])
             result = apply_import(
                 session,
                 source_path,
@@ -1081,8 +1165,14 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
             for row in applied:
                 print(format_apply_result_block(row))
                 print()
+            _print_skip_list(skipped)
             ok = sum(1 for r in applied if int(r.get("error_count") or 0) == 0 and not r.get("move_error"))
             bad = len(applied) - ok
+            _print_batch_counts(
+                selected=selected_count,
+                importable=len(applied),
+                rejected=len(skipped),
+            )
             print(
                 "整體摘要："
                 f"成功／無錯誤 {format_display_number(ok)} 檔｜"
@@ -1240,10 +1330,12 @@ def _menu_pick_output_directory(settings) -> Path | None:
 
 def _menu_fifo_match_update(db_path: Path, settings) -> None:
     """主選單：FIFO 配對更新（Preview→確認→逐戶 match_fifo_for_account）。"""
+    _ = settings
     try:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     scope = _menu_pick_account_scope(db_path)
     if scope is None:
@@ -1259,6 +1351,7 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         )
         if not previews:
             print("選定範圍內沒有帳戶。")
+            _tw_wait_return()
             return
         print()
         print("—— FIFO 配對更新 Preview ——")
@@ -1281,6 +1374,7 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         print()
         if not ask_strict_yn("是否確認執行配對更新？(y/n)："):
             print("已取消；未寫入任何配對結果。")
+            _tw_wait_return()
             return
         accounts = resolve_stage2_accounts(
             session,
@@ -1312,7 +1406,7 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         print()
     finally:
         session.close()
-    input("按 Enter 返回主選單…")
+    _tw_wait_return()
 
 
 def _menu_annual_fifo_report(db_path: Path, settings) -> None:
@@ -1321,6 +1415,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
 
     # 預設全部帳戶
@@ -1364,6 +1459,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             print(
                 f"（交易涉及年度：{', '.join(str(y) for y in catalog.trade_involved_years) or '無'}）"
             )
+            _tw_wait_return()
             return
         print()
         print("—— 年度清單 ——")
@@ -1427,6 +1523,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             return
         if mode_c not in {"1", "2"}:
             print("輸入無效，已返回。")
+            _tw_wait_return()
             return
         allow_partial = mode_c == "2"
 
@@ -1450,6 +1547,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         print()
         if not ask_strict_yn("是否確認匯出？(y/n)："):
             print("已取消；未寫入報表。")
+            _tw_wait_return()
             return
 
         results, stop = execute_annual_reports_for_years(
@@ -1535,7 +1633,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             _open_folder(output_dir)
     finally:
         session.close()
-    input("按 Enter 返回主選單…")
+    _tw_wait_return()
 
 
 def _menu_stock_history_report(db_path: Path, settings) -> None:
@@ -1550,6 +1648,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
 
     symbols: list[str] | None = None
@@ -1638,6 +1737,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         layout = "per_stock"
     else:
         print("輸入無效，已返回。")
+        _tw_wait_return()
         return
 
     print()
@@ -1653,6 +1753,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         return
     if mode_c not in {"1", "2"}:
         print("輸入無效，已返回。")
+        _tw_wait_return()
         return
     allow_partial = mode_c == "2"
 
@@ -1663,6 +1764,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
             as_of = date_cls.fromisoformat(as_of_raw)
         except ValueError:
             print(f"無效截止日：{as_of_raw}")
+            _tw_wait_return()
             return
 
     output_dir = _menu_pick_output_directory(settings)
@@ -1686,6 +1788,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
     print()
     if not ask_strict_yn("是否確認匯出？(y/n)："):
         print("已取消。")
+        _tw_wait_return()
         return
 
     session = _session(db_path)
@@ -1708,7 +1811,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
     except TradingReportError as exc:
         session.rollback()
         print(_format_stock_menu_error(exc))
-        input("按 Enter 返回主選單…")
+        _tw_wait_return()
         return
     except Exception:
         session.rollback()
@@ -1718,7 +1821,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
 
     if not paths:
         print("查無資料：沒有可匯出的個股報表檔案。")
-        input("按 Enter 返回主選單…")
+        _tw_wait_return()
         return
 
     print()
@@ -1734,7 +1837,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
             os.startfile(str(output_dir))  # type: ignore[attr-defined]
         except OSError as exc:
             print(f"無法開啟資料夾：{exc}")
-    input("按 Enter 返回主選單…")
+    _tw_wait_return()
 
 
 def _run_workflow_menu(db_path: Path) -> int:
@@ -1760,16 +1863,23 @@ def _run_workflow_menu(db_path: Path) -> int:
             _run_cb_workflow_menu()
             continue
         print("輸入無效。請輸入 0～2 的選項編號。")
+        _tw_wait_return("按 Enter 繼續…")
 
 
 def _run_tw_workflow_menu(db_path: Path) -> int:
+    try:
+        db_path = ensure_dev_tw_db(db_path)
+    except TradingReportError as exc:
+        print(f"安全閘門：{exc}")
+        _tw_wait_return()
+        return 1
     settings = load_workflow_settings()
     while True:
         settings = load_workflow_settings()
         clear_terminal_if_tty()
         print("=== 交易報表主選單 ===")
         print()
-        print("模式：隔離測試模式（禁止正式 DB）")
+        print("模式：開發測試 DB（禁止正式 reserved 路徑）")
         print(f"資料庫：{shorten_display_path(db_path, project_root=PROJECT_ROOT)}")
         print(f"來源：{shorten_display_path(Path(settings.input_dir), project_root=PROJECT_ROOT)}")
         print(f"輸出：{shorten_display_path(Path(settings.output_dir), project_root=PROJECT_ROOT)}")
@@ -1797,7 +1907,7 @@ def _run_tw_workflow_menu(db_path: Path) -> int:
             print(f"來源：{Path(settings.input_dir).resolve()}")
             print(f"輸出：{Path(settings.output_dir).resolve()}")
             print()
-            input("按 Enter 返回主選單…")
+            _tw_wait_return()
             continue
         if choice == "1":
             _menu_batch_import(db_path, settings)
@@ -1827,6 +1937,7 @@ def _run_tw_workflow_menu(db_path: Path) -> int:
             _menu_stock_history_report(db_path, settings)
             continue
         print("輸入無效。請輸入 0～10 的選項編號。")
+        _tw_wait_return()
 
 
 def _menu_batch_import(db_path: Path, settings) -> None:
@@ -1834,6 +1945,7 @@ def _menu_batch_import(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     default_input = Path(settings.input_dir).expanduser().resolve()
     while True:
@@ -1929,6 +2041,7 @@ def _menu_batch_import(db_path: Path, settings) -> None:
             print()
             print(f"批次結束（exit={code}）")
             print()
+            _tw_wait_return()
             return
 
 
@@ -2037,6 +2150,7 @@ def _menu_export_trades(db_path: Path, settings) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     broker = None
     account = None
@@ -2118,6 +2232,8 @@ def _menu_export_trades(db_path: Path, settings) -> None:
             print("若需要空白表頭模板，請返回主選單選擇「產生空白標準交易模板」。")
             print()
             if not ask_strict_yn("仍要寫出僅含表頭的 CSV？(y/n)："):
+                print("已取消匯出。")
+                _tw_wait_return()
                 return
             export_standard_trade_template_csv(dest)
             n = 0
@@ -2133,6 +2249,7 @@ def _menu_export_trades(db_path: Path, settings) -> None:
             _open_folder(dest)
     finally:
         session.close()
+    _tw_wait_return()
 
 
 def _menu_export_template(settings) -> None:
@@ -2150,6 +2267,7 @@ def _menu_export_template(settings) -> None:
     print()
     if ask_strict_yn("是否開啟檔案所在資料夾？(y/n)："):
         _open_folder(dest)
+    _tw_wait_return()
 
 
 def _menu_trace(db_path: Path) -> None:
@@ -2157,12 +2275,14 @@ def _menu_trace(db_path: Path) -> None:
         assert_isolated_db_path(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
+        _tw_wait_return()
         return
     session = _session(db_path)
     try:
         batches = list_import_batch_summaries(session)
         if not batches:
             print("目前沒有可查詢的匯入紀錄。")
+            _tw_wait_return()
             return
         while True:
             print()
@@ -2542,24 +2662,16 @@ def _print_cb_export_paths(paths: list[Path]) -> None:
 
 
 def _resolve_cb_db_for_menu() -> Path | None:
-    """選單用：自環境或輸入取得隔離複委託 DB。"""
+    """選單用：預設開發 CB DB；可用環境變數覆寫；不刪改既有檔。"""
+    from backend.complex_brokerage.config import ensure_dev_cb_db
     from backend.complex_brokerage.services.cli_orchestration import resolve_cb_cli_db_path
 
     env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
-    if env:
-        try:
-            return resolve_cb_cli_db_path(env)
-        except TradingReportError as exc:
-            print(f"安全閘門：{exc}")
-            _cb_wait_return()
-            return None
-    raw = input("請輸入複委託隔離 DB 路徑（含 uat 分段或 uat_*.db）：").strip()
-    if not raw:
-        print("已取消。")
-        _cb_wait_return()
-        return None
     try:
-        return resolve_cb_cli_db_path(raw)
+        if env:
+            path = resolve_cb_cli_db_path(env)
+            return ensure_dev_cb_db(path)
+        return ensure_dev_cb_db()
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
         _cb_wait_return()
@@ -2678,16 +2790,25 @@ def _menu_cb_import(cb_db: Path, settings) -> None:
         _cb_wait_return()
         return
 
-    broker = input("券商名稱（Enter＝永豐複委託）：").strip() or "永豐複委託"
-    account = input("帳戶標籤（必填，例如 owner_uat）：").strip()
-    if not account:
-        print("帳戶標籤不可空白。")
+    compat = classify_file_for_cb_import(path)
+    if compat == "incompatible_taiwan_equity":
+        print("此檔案內容為台股格式，與複委託資料庫不相容。")
+        print("請改用「台股交易管理」匯入；不會依檔名關鍵字猜測產品。")
         _cb_wait_return()
         return
+    if compat == "unrecognized":
+        print("無法以複委託 Profile 辨識此檔案內容。")
+        print("請確認是否為永豐複委託 Excel（.xlsx）且表頭符合契約；不會猜測券商或產品。")
+        _cb_wait_return()
+        return
+
+    broker = input("券商名稱（Enter＝永豐複委託）：").strip() or "永豐複委託"
+    account = input("帳戶標籤（Enter＝default）：").strip() or "default"
     try:
         preview = preview_cb_import_cli(path, profile_id=PROFILE_SINOPAC_CB_XLSX_V1)
     except Exception as exc:  # noqa: BLE001
         print(f"預覽失敗：{exc}")
+        print("未寫入資料庫。")
         _cb_wait_return()
         return
     print(

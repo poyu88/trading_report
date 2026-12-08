@@ -82,9 +82,10 @@ uv run ruff check .
 
 **B. Schema／正式 DB（非日常預設；需明確意圖）**
 
-- `uv run alembic upgrade head`、`db init`、對 `data/trading.db` 的 `import`／`match`／`report` 等會寫入資料庫的指令，**不得**當成一般環境初始化步驟。
-- 僅在使用者明確授權、且已備份／知情時，才對正式 DB 執行 migration 或業務寫入。
-- Agent／文件示例**不**預設執行 migration。
+- `uv run alembic upgrade head`、對 **正式 reserved** `data/trading.db` 的 `import`／`match`／`report` 等會寫入資料庫的指令，**不得**當成一般環境初始化步驟。
+- 一般開發請用預設隔離庫（台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`）或明示其他 UAT 路徑；`workflow menu` 無 `--db` 時即走開發預設。
+- 僅在使用者明確授權、且已備份／知情時，才對正式 reserved 路徑執行 migration 或業務寫入；日後正式庫應為全新建立，不沿用舊庫。
+- Agent／文件示例**不**預設對正式 reserved 路徑執行 migration。
 
 **C. 隔離 UAT**
 
@@ -778,7 +779,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-08）**：FR-14 母功能＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；PR [#28](https://github.com/poyu88/trading_report/pull/28) Merge **`c844a13`**；master CI **`47964396375` SUCCESS**；TDD_STATUS §1.102）。Stage 1＝**LOCKED**（§1.74）。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 **`d5c036d`**／**`692e876`** 史保留）。正式 Migration／正式 CB DB 啟用 **仍未**授權。正式台股 DB Incident **OPEN**。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-08）**：FR-14 母功能＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；PR [#28](https://github.com/poyu88/trading_report/pull/28) Merge **`c844a13`**；master CI **`47964396375` SUCCESS**；TDD_STATUS §1.102）。Stage 1＝**LOCKED**（§1.74）。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 **`d5c036d`**／**`692e876`** 史保留）。正式 Migration／正式 CB DB 啟用 **仍未**授權。台股 DB Incident **CLOSED WITH NOTES**（Owner 裁示；見 `INCIDENT_20261129…`；VP-TR-008＝PASS）。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -966,11 +967,16 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 以下為**現行已實作**之 CLI 契約（參數細節以 `uv run python -m backend.cli --help` 為準）。財務／配對規則仍見本檔 §6–§8；本節不變更業務契約。
 
-### 10.1 一般／正式庫操作（契約示意）
+### 10.1 一般／開發預設庫操作（契約示意）
+
+開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式 reserved：`data/trading.db`／`data/complex_brokerage.db`（寫入閘門拒絕；日後全新建立）。
 
 ```powershell
-# 資料庫初始化（會寫入指定 DB；非正式環境日常預設）
-uv run python -m backend.cli db init --db data/trading.db
+# 互動選單（無 --db 即用開發預設）
+uv run python -m backend.cli workflow menu
+
+# 資料庫初始化（預設寫入 tw_dev.db；缺檔才建立）
+uv run python -m backend.cli db init
 
 # 預覽檔案與欄位映射（不入庫）
 uv run python -m backend.cli import preview --file "input/Statement (2).xls" --profile statement_html_v1
@@ -978,21 +984,21 @@ uv run python -m backend.cli import preview --file "input/Statement (2).xls" --p
 # 玉山真 XLSX 預覽（不入庫；現股＋現沖皆應通過類型驗證）
 uv run python -m backend.cli import preview --file "input/玉山.xlsx" --profile esun_xlsx_v1
 
-# 入庫：每批指定券商與帳戶
-uv run python -m backend.cli import apply --file "input/Statement (2).xls" --broker "群益" --account "main" --profile statement_html_v1 --db data/trading.db
+# 入庫：每批指定券商與帳戶（預設 tw_dev.db）
+uv run python -m backend.cli import apply --file "input/Statement (2).xls" --broker "群益" --account "main" --profile statement_html_v1
 
 # 執行 FIFO，將配對版本保存 SQLite
-uv run python -m backend.cli match fifo --account "main" --db data/trading.db
+uv run python -m backend.cli match fifo --account "main"
 
 # 產生純交易明細，不包含底部總計
-uv run python -m backend.cli report detail --account "main" --output-dir output --db data/trading.db
+uv run python -m backend.cli report detail --account "main" --output-dir output
 
 # 有 blocking 時才允許以 --allow-partial 產生 DRAFT（無 blocking 時仍為正式檔名）
-uv run python -m backend.cli report detail --account "main" --allow-partial --output-dir output --db data/trading.db
+uv run python -m backend.cli report detail --account "main" --allow-partial --output-dir output
 
-# 稽核與本機備份
-uv run python -m backend.cli audit --account "main" --db data/trading.db
-uv run python -m backend.cli db backup --output-dir data/backups --db data/trading.db
+# 稽核與本機備份（明示路徑）
+uv run python -m backend.cli audit --account "main"
+uv run python -m backend.cli db backup --output-dir data/backups
 ```
 
 ### 10.2 UAT／Agent 驗收（必須隔離 `--db`）
@@ -1056,15 +1062,22 @@ uv run python -m backend.cli --db data/uat/example/target.db import trace --batc
 |---|---|
 | 命令 | `workflow menu`／`workflow scan`／`workflow apply-batch`；既有非互動 CLI 契約不變 |
 | 掃描 | 預設非遞迴；排除 `imported`／`review`／`failed`／`TEST_ONLY`；副檔名限 `.csv`／`.xls`／`.xlsx`／`.html`／`.htm`（遞迴同規則） |
-| 辨識 | 內容＋Profile Preview 可行性；單一明確匹配才自動選；歧義／未知交人工 |
-| 券商／帳戶 | Profile → 建議券商；帳戶＝券商私人預設；`--broker`+`--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account` |
+| 辨識 | **內容**＋Profile Preview 可行性；不以檔名／檔名關鍵字作為券商、Profile 或產品最終依據；單一明確匹配才自動選；歧義／未知／跨產品不相容須明示原因，不得猜測 |
+| 產品隔離 | 台股與複委託可共用 `input/`；台股流程排除複委託 Profile；複委託匯入拒絕台股內容；禁止跨產品錯誤寫入 |
+| 券商／帳戶 | Profile 契約 → 建議券商；帳戶＝各券商 `default_accounts`（已設定者不得靜默覆寫）；未設定時使用字面帳戶標籤 `default`（各券商獨立）；`--broker`+`--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account` |
+| 選檔 | 選單 `a`＝清單內全部檔案（不靜默排除未就緒項）；預覽／確認後才寫入 |
 | Preview／Apply | 先 Preview；確認 `YES` 後才寫入；`--yes` 仍執行 Preview 與安全閘門 |
-| DB 安全 | 拒絕正式 `data/trading.db`；UAT 須隔離 DB＋`TRADING_SOURCE_ARCHIVE_DIR` |
+| DB 安全 | 拒絕正式 reserved `data/trading.db`；CLI 無 `--db`／無 `TRADING_DB_PATH` 時預設 `data/uat/tw_dev.db`；複委託預設 `data/uat/complex_brokerage/cb_dev.db`；UAT／歸檔建議另設 `TRADING_SOURCE_ARCHIVE_DIR` |
+| 選單 UX | 台股／複委託互動選單：執行結果、錯誤、取消、空資料訊息均須等待 Enter 後才返回上層（清屏前可閱讀）；自然繁體中文 |
 | 歸檔 | 使用者層：`imported`／`review`／`failed`；預設依券商、不依年月；移動前驗證 Archive 實體 SHA；不覆寫同名 |
 | Exit Code | 取消＝0；`auto_move_success=false`→`SKIPPED_BY_SETTING` 且可 Exit 0；真正 `move_error`／`error_count>0`／被跳過＝1；交易成功不因歸檔失敗回滾 |
 | 設定 | `data/user_workflow_settings.json` 或 `TRADING_WORKFLOW_SETTINGS_PATH`（私人；勿提交） |
 
 ```powershell
+# 一般啟動（使用開發預設測試 DB）
+uv run python -m backend.cli workflow menu
+
+# 明示其他隔離 DB
 uv run python -m backend.cli --db data\uat\b1a\trading.db workflow menu
 uv run python -m backend.cli workflow scan --input-dir input --json
 $env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
@@ -1231,7 +1244,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 | SH-41 | CLI 雙布局 | 預設 `per_stock`；`--layout merged` 合併一本 |
 | SH-42 | CLI Allow Partial | `--allow-partial` 產 DRAFT；完整模式仍擋適用 blocking |
 | SH-43 | 選單選項 10 | workflow menu 新增 10；保留 0～9；取消／錯誤輸入可退回 |
-| SH-44 | CLI 隔離閘 | 正式 `trading.db` 路徑拒絕 |
+| SH-44 | CLI 隔離閘 | 正式 reserved `trading.db` 路徑拒絕；開發預設為 `data/uat/tw_dev.db` |
 | SH-45 | CLI 零寫入／不 FIFO | 匯出路徑不呼叫 FIFO；DB 指紋不變；既有 report annual／detail 不受影響 |
 
 > Stage 1：SH-01／05～07／16～18／20／29／31／32。Stage 3：SH-02～04／08～15／19／21～25。Stage 4：SH-26～28／30／33～37。Stage 5：SH-38～45。其餘屬後續 Stage，**不得**標 PASS。
@@ -1300,7 +1313,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 
 ### Milestone C9 — Complex Brokerage（FR-14；CLOSED WITH NOTES；見 §9.3／TDD_STATUS §1.102）
 
-FR-14 母功能＝**CLOSED WITH NOTES**。Accepted Candidate **`6e41b15`**；PR #28 **MERGED**（Merge **`c844a13`**；master CI **`47964396375` SUCCESS**）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 Candidate **`d5c036d`** 史保留）。Owner UAT **PASS WITH NOTES**；Final Acceptance **ACCEPTED**。正式 Migration／正式 CB DB 啟用 **另案**（≠ 正式 DB 恢復安全；Incident **OPEN**）。
+FR-14 母功能＝**CLOSED WITH NOTES**。Accepted Candidate **`6e41b15`**；PR #28 **MERGED**（Merge **`c844a13`**；master CI **`47964396375` SUCCESS**）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 Candidate **`d5c036d`** 史保留）。Owner UAT **PASS WITH NOTES**；Final Acceptance **ACCEPTED**。正式 Migration／正式 CB DB 啟用 **另案**。台股 DB Incident **CLOSED WITH NOTES**（VP-TR-008＝PASS）。
 
 ### Milestone D（P1）— Stats / UI
 
