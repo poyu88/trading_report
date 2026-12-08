@@ -1730,7 +1730,8 @@
 | Owner 授權日 | 2026-12-08（Development 通過後新 Candidate＋Freeze；等待 **Independent Delta CR**；**不**宣告 Owner Acceptance／CLOSED） |
 | 原 Candidate（保留） | **`d5c036d`**＠Freeze tip **`0abef29`** |
 | 新 Product Candidate | **`6e41b15` LOCKED** — `fix：修正複委託選單結果停留與匯入提示`（3 檔：`cli.py`／`test_fr14_stage6_uat_ux_fix.py`／`test_fr14_stage6_cb_cli.py`；不含 data／input／output） |
-| Freeze tip／HEAD | **（本 Freeze 文件 Commit SHA；Commit 後補登）** |
+| Freeze tip／HEAD | **`d5396c3`**（產品 Candidate＝`6e41b15`；原 `d5c036d`／`0abef29` 保留；**未** Push） |
+| Freeze 文件 Commit | **`d5396c3`** — `doc：登錄 FR-14 Stage 6 UAT UX Fix Candidate Freeze`（僅 docs；產品碼仍＝`6e41b15`） |
 | 契約邊界 | 僅 CLI／互動 UX；SPEC 財務／FIFO／Excel 契約不變；台股選單無回歸（`test_s6_10`） |
 | Freeze 驗證 | Targeted 17 passed；REGRESSION **589／1**；Ruff Exit 0 |
 | Development CR Notes（非阻擋） | （1）台股「離開程式」仍結束整個 menu；（2）僅永豐 CB profile；（3）VP-TR-009／Incident／正式 Migration 維持；（4）本 Freeze ≠ Independent Delta CR／Owner Acceptance／Stage CLOSED |
