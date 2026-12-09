@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-09）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝本輪 Development／ChatGPT CR Delta Remediation（FIFO Adapter＋本金投影；報表閘仍保留至 Stage 3）。正式 DB Migration **未授權**。**FR-15 母功能尚未完成**。原 Candidate `1816707`／Freeze `efa8274`／ChatGPT CR FAIL Evidence **保留**。
+> **狀態（2026-12-09）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝本輪 Development／ChatGPT CR Delta／**Final Delta**（Owner 負交割裁示；FIFO Adapter＋本金投影；報表閘仍保留至 Stage 3）。正式 DB Migration **未授權**。**FR-15 母功能尚未完成**。原 Candidate `1816707`／Freeze `efa8274`／Delta `0c0c8cf`／ChatGPT FAIL／Delta Evidence **保留**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
@@ -988,10 +988,12 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | Stage ID | `fr15_stage2_margin_fifo_finance` |
 | FIFO Adapter | `run_fifo` 對 MARGIN 組呼叫同一 `_run_cash_group` Two-Pass；**不**建第二套演算法；不與 CASH／DAY_TRADE 混合；本金不介入股數配對；`ALGORITHM_VERSION` 不變 |
 | 排除 Warning | 正常配對路徑**不再**寫入 `MARGIN_EXCLUDED_FROM_FIFO` |
-| 本金公式 | 買入交割本金＝交割投入－買入費用；融資本金＝成交價金－交割本金；賣出償還本金＝成交價金－費稅利息－交割淨收入；**不**對負號交割取絕對值掩蓋（不以 `abs` 平帳） |
+| 本金公式 | 買入交割本金＝交割投入－買入費用；融資本金＝成交價金－交割本金；賣出償還本金＝成交價金－費稅利息－**實際交割淨收入**；**不**對負號交割取絕對值掩蓋（不以 `abs` 平帳） |
+| 賣出負交割（Owner 裁示 2026-12-09） | 合法負數賣出交割＝實際額外支付，**保留正負號、不直接視為異常**；已實現損益＝實際交割淨收入－實際買入投入；負交割 **≠** 負融資本金；本金異常／來源不明／不守恆仍拒絕；禁止固定成數／本金比例 |
 | 本金分配 | 依 Allocation 順序；完整消耗買入批次承接剩餘本金；同一賣出最後片段以償還本金反推；片段交割本金＝片段買入成交價金－片段融資本金；禁止比例／固定成數／本金 ROUND_HALF_UP；成交價金分割重用既有 TRUNC／`split_sell_gross_with_residual`（**必須納入剩餘庫存／未配對殘量股數**；禁止本金比例分配） |
 | 逐片段交割損益 | 對可唯一確定本金之有效片段：買入投入＝片段交割本金＋第一片段買入費用；賣出回收＝片段賣出成交價金－片段償還本金－第一片段賣出費稅利息；損益＝回收－投入；自有資金報酬率分母不合法時不虛構；**不**將整筆賣出淨收付誤作第一片段淨收付；財務計算於 Finance Projection 完成（不留給 Stage 3 Writer） |
-| 驗證／異常 | 兩類本金餘額、完全／部分未配對賣出、來源不一致、股數及 unsold 交叉驗證；無法唯一確定本金 → 明確 Issue，不猜測／不比例／不強制平帳；Blocking 診斷**不得**冒充有效財務成果（清空 fragments） |
+| 驗證／異常 | 兩類本金餘額、完全／部分未配對賣出、來源不一致、股數及 unsold 交叉驗證（`unsold=None` 略過；明確 `[]`／清單須核對 0 股與缺 lot）；無法唯一確定本金 → 明確 Issue，不猜測／不比例／不強制平帳；Blocking 診斷**不得**冒充有效財務成果（清空 fragments；remaining 標 `diagnostic_only`） |
+| Run 狀態閘 | 僅 `completed`／`completed_with_warnings` 可供投影；`completed_with_issues`／`running` 等 → `MARGIN_RUN_STATUS_NOT_USABLE` |
 | Stage 1 舊 Run | 含 `MARGIN_EXCLUDED_FROM_FIFO` 之歷史 Run **不得**視為 Stage 2 有效完整配對 → `MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH`；要求重配；**不**刪除歷史 Evidence |
 | 服務整合 | `margin_finance_service.project_margin_finance_for_account`：共用、唯讀、可由實際 DB＋有效 Allocation 產生 Projection（供後續報表重用）；指紋／版本閘與 annual／allocation 一致（`source_order`＝`RawRow.row_index`） |
 | Preview UX | `format_preview_summary_block`／`label_trade_type` 顯示融資筆數 |

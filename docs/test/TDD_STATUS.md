@@ -1828,6 +1828,34 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.113 FR-15 Stage 2 — Final Delta（Owner 負交割裁示＋B03 缺口）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-09：Final Delta；允許合法負賣出交割；保留全部歷史 Evidence；不 Merge／不進 Stage 3 |
+| 基準 | PR [#31](https://github.com/poyu88/trading_report/pull/31)；Delta Candidate **`0c0c8cf`**；Freeze **`c22cdc0`**；tip **`a0ecaac`**；CI `48336249487` SUCCESS；ChatGPT Delta：B01／B02 CLEARED；B04 PASS WITH NOTES；B03 缺口 |
+| RED／GREEN | `tests/test_fr15_stage2_final_delta.py`；`compute_sell_repay` 支援負交割；unsold None vs `[]`；remaining `diagnostic_only`；Run 狀態閘；公開測去私人數值／去 `or True` |
+| Owner 合成案例 | 買 100000／交割投入 40100（費 100）／融資本金 60000；賣 50000／費稅息 300／交割 −10300 → 償還 60000／差 0／損益 −50400／報酬率 −125.69%；不因負交割 Blocking |
+| REGRESSION | `uv run --locked pytest -q` → **673 passed／1 skipped**／122.60s；Exit **0**；`ruff check .` Exit **0** |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Final Delta Candidate | **`e17fefa`**（`e17fefacedd5412d30e5767e6e59c318b5004dc0`） |
+| Freeze tip | （本 doc Commit 之後 tip） |
+| 歷史保留 | `1816707`／`efa8274`／`0c0c8cf`／`c22cdc0`／ChatGPT FAIL／Delta Evidence **不刪不改寫** |
+| 非範圍 | Merge／Stage 3／Excel 解鎖／正式 Migration／重寫 FIFO／本金比例 |
+| Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2_final_delta\`（若產出）；私人樣本不入 Git |
+
+**Development CR（PASS WITH NOTES）**
+
+| ID | 判定 | 說明 |
+|---|---|---|
+| FD-01 | PASS | 合法負賣出交割：償還／損益／報酬率符合 Owner 裁示；不以 abs |
+| FD-02 | PASS | 零交割合法；負交割但負償還本金仍 `MARGIN_NEGATIVE_PRINCIPAL` |
+| FD-03 | PASS | unsold=None 略過；明確 `[]`／不一致含 0 股／缺 lot → mismatch；blocking remaining＝diagnostic |
+| FD-04 | PASS | `completed_with_issues`／`running` → `MARGIN_RUN_STATUS_NOT_USABLE` |
+| FD-05 | PASS | 多片段金額＋剩餘本金斷言；公開測已換真正合成數值 |
+| CR-N01 | NOTE | 買入負交割語意仍未裁示 → 維持 `MARGIN_SETTLEMENT_SIGN_ANOMALY` |
+| CR-N02 | NOTE | 報表閘文案仍含 Stage 1 用語；行為正確 |
+
 ### 1.112 FR-15 Stage 2 — ChatGPT CR Delta Remediation（CR-B01～B04）
 
 | 項目 | 結果 |
@@ -1853,7 +1881,7 @@
 | CR-B02 | PASS | 可唯一確定本金之片段均填交割投入／回收／損益／報酬率；與來源守恆；不把整筆淨收付當第一片段 |
 | CR-B03 | PASS | 未配對賣出／本金超額／交割正負號／來源異常 → Issue；blocking 清空 fragments；不以 abs 平帳 |
 | CR-B04 | PASS | Stage1 排除 Run 要求重配且保留 Evidence；`project_margin_finance_for_account` 唯讀可用；報表閘仍擋 |
-| CR-N01 | NOTE | 合法負交割現金流語意仍未 Owner 裁示 → 負號仍 `MARGIN_SETTLEMENT_SIGN_ANOMALY` STOP |
+| CR-N01 | NOTE | （原）賣出負交割未裁示 — **已由 §1.113 Owner 裁示／Final Delta 修正**；史保留 |
 | CR-N02 | NOTE | 永豐 `資買` GAP；正式 Migration 未做；Excel 解鎖屬 Stage 3 |
 | CR-N03 | NOTE | 報表閘錯誤文案仍含 Stage 1 用語；行為正確，文案潤飾可後續 |
 
