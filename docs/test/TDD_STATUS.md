@@ -1840,7 +1840,7 @@
 | 私人樣本（隔離副本） | 29／MARGIN 5；Stage1 排除 Run → `MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH`（Evidence 仍在）；重配後 proj valid；智邦片段 margin 105000／delivery 70000／buy_input 70249／sell_recovery 56395／pnl −13854／interest 387；剩餘 3 批 qty 22000／gross 873500／交割投入 350743；報表閘仍擋 |
 | Development CR | **PASS WITH NOTES**（見下） |
 | Delta Candidate | **`0c0c8cf`**（`0c0c8cf2d57fd2feded588e2952266cc8e910f47`） |
-| Freeze tip | **`db9a724`** |
+| Freeze tip | **`c22cdc0`**（Freeze 登錄 `db9a724`；補登 tip `c22cdc0`；未改寫歷史） |
 | 歷史保留 | 原 Candidate `1816707`／Freeze `efa8274`／ChatGPT FAIL **不刪不改寫** |
 | 非範圍 | Merge／Stage 3／Excel 解鎖／正式 Migration／重寫 FIFO |
 | Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2_delta\`；私人樣本不入 Git |
