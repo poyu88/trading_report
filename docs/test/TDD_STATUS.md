@@ -1839,7 +1839,7 @@
 | REGRESSION | `uv run --locked pytest -q` → **659 passed／1 skipped**／118.42s；Exit **0**；`ruff check .` Exit **0** |
 | 私人樣本 | 29 筆；MARGIN 5；智邦配對 1000／交割 70249⇄56395／損益 −13854／利息 387；融資本金＝償還 105000 差 0；剩餘 22000／成交價金 873500／交割投入 350743；信邦無交叉；排除 Warning＝0（獨立核對；未改原始資料） |
 | Development CR | **PASS WITH NOTES**（見下） |
-| Candidate | （本碼 Commit 之後填入） |
+| Candidate | **`1816707`**（`1816707a9af4bfdf29ffe3c803bd3b158c41f48b`） |
 | Freeze tip | （本 doc Commit 之後 tip） |
 | 非範圍 | Excel 報表整合／永豐縮寫／正式 Migration／Stage 3 |
 | Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2\`；私人樣本不入 Git |
