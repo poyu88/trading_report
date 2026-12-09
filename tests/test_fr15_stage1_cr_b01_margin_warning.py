@@ -30,7 +30,8 @@ def _session_for(db_path: Path):
     return make_session_factory(engine)()
 
 
-def test_run_fifo_emits_warning_per_margin_trade_not_blocking() -> None:
+def test_run_fifo_matches_margin_no_exclusion_warning() -> None:
+    """Stage 2：MARGIN 配對；不再發 MARGIN_EXCLUDED_FROM_FIFO。"""
     trades = [
         MatchInputTrade(
             trade_id="m1",
@@ -75,18 +76,14 @@ def test_run_fifo_emits_warning_per_margin_trade_not_blocking() -> None:
             source_order=3,
         ),
     ]
-    result = run_fifo("run-cr-b01", trades)
-    margin_issues = [i for i in result.issues if i.issue_code == ISSUE_MARGIN]
-    assert len(margin_issues) == 2
-    assert all(i.severity == "warning" for i in margin_issues)
-    assert {i.trade_id for i in margin_issues} == {"m1", "m2"}
-    assert all(i.detail.get("excluded_count") == 1 for i in margin_issues)
+    result = run_fifo("run-cr-b01-s2", trades)
+    assert not any(i.issue_code == ISSUE_MARGIN for i in result.issues)
     assert result.blocking is False
     assert "c1" in {u.buy_trade_id for u in result.unsold}
-    assert not any(a.buy_trade_id == "m1" for a in result.allocations)
+    assert any(a.buy_trade_id == "m1" and a.sell_trade_id == "m2" for a in result.allocations)
 
 
-def test_match_persists_warnings_and_audit_discloses_exclusion(
+def test_match_persists_margin_allocations_without_exclusion(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("TRADING_SOURCE_ARCHIVE_DIR", str(tmp_path / "archive"))
@@ -125,9 +122,10 @@ def test_match_persists_warnings_and_audit_discloses_exclusion(
     assert acct is not None
     run, result = match_fifo_for_account(session, acct)
     session.commit()
-    assert run.status == "completed_with_warnings"
     assert result.blocking is False
-    assert sum(1 for i in result.issues if i.issue_code == ISSUE_MARGIN) == 2
+    assert sum(1 for i in result.issues if i.issue_code == ISSUE_MARGIN) == 0
+    assert any(a.quantity == 1000 for a in result.allocations)
+    assert run.status in {"completed", "completed_with_warnings"}
 
     persisted = list(
         session.scalars(
@@ -137,15 +135,13 @@ def test_match_persists_warnings_and_audit_discloses_exclusion(
             )
         )
     )
-    assert len(persisted) == 2
-    assert all(p.severity == "warning" for p in persisted)
+    assert persisted == []
 
     audit = build_audit(session, acct, run.id)
-    assert audit.issue_count >= 2
     assert audit.blocking_issue_count == 0
-    assert audit.margin_excluded_count == 2
+    assert audit.margin_excluded_count == 0
     codes = {i["code"] for i in audit.issues}
-    assert ISSUE_MARGIN in codes
+    assert ISSUE_MARGIN not in codes
 
 
 def test_report_guard_not_bypassed_by_allow_partial(tmp_path: Path, monkeypatch) -> None:

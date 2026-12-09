@@ -295,10 +295,18 @@
 - 新增 `trade_type=MARGIN`（Domain／CHECK／Alembic `d4e5f6a7b8c9`；僅開發／UAT／Disposable；**未**對正式 DB Migration）。
 - 標準 CSV 與具明確映射之台股 Profile 支援融資買進／賣出入庫；保留成交價金、交割（淨收付）、費稅、利息原值。
 - 下游安全閘：FIFO 略過 MARGIN 並揭露非阻擋 Warning／`margin_excluded_count`；財務報表於未完成融資投影前拒絕誤稱完整輸出（Allow Partial 不可繞過）。
-- **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009。
-- **FR-15 母功能尚未完成**；後續 Stage **未授權**。
+- **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009（Stage 1 當下）。
+- Stage 1＝**CLOSED WITH NOTES**；後續見 Stage 2。
 
-**產品契約（全 Stage 共用；財務投影於後續 Stage 實作）**
+**Stage 2（本輪）— FIFO Adapter／MARGIN Finance Projection**
+
+- Stage ID＝`fr15_stage2_margin_fifo_finance`；見 SPEC §9.4.2。
+- 完整重用既有 FIFO Two-Pass 核心；MARGIN 獨立 pool；`ALGORITHM_VERSION` 不變。
+- 本金／交割投影：`backend/services/margin_finance.py`（禁止比例／固定成數／float；費稅利息第一片段）。
+- 調整 Stage 1 排除 Warning；Preview 交易分類顯示融資筆數。
+- **保留**財務報表安全閘至 Stage 3；**不**含 Excel 報表整合、永豐未知縮寫、正式 Migration。
+
+**產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**
 
 - 原始資料優先，不得以理論計算覆寫來源金額。
 - 庫存成本以原始成交價金為基礎；已實現損益以實際交割價金為基礎；自有資金報酬率以實際投入資金為基礎。

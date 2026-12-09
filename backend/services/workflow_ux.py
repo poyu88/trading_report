@@ -219,6 +219,7 @@ def label_trade_type(code: object) -> str:
     mapping = {
         "CASH": "現股",
         "DAY_TRADE": "現沖",
+        "MARGIN": "融資",
         "REFERENCE": "參考資料",
     }
     key = str(code or "").strip().upper()
@@ -346,7 +347,8 @@ def format_preview_summary_block(item: dict) -> str:
         (
             "  交易分類："
             f"{label_trade_type('CASH')} {format_display_number(types.get('CASH', 0))}／"
-            f"{label_trade_type('DAY_TRADE')} {format_display_number(types.get('DAY_TRADE', 0))}"
+            f"{label_trade_type('DAY_TRADE')} {format_display_number(types.get('DAY_TRADE', 0))}／"
+            f"{label_trade_type('MARGIN')} {format_display_number(types.get('MARGIN', 0))}"
         ),
         (
             "  參考資料："

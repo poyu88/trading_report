@@ -406,8 +406,8 @@ def run_fifo(
     """對單一帳戶輸入執行 FIFO 配對（純函式，不寫 DB）。
 
     CASH：Two-Pass（開盤前庫存優先＋同日補沖銷）；DAY_TRADE：同日現沖分組。
-    MARGIN：FR-15 Stage 1 僅安全略過（不進 CASH／DAY_TRADE 池；融資 FIFO Adapter 另 Stage）。
-    帳戶／標的／幣別／交易類型互不交叉配對。
+    MARGIN：FR-15 Stage 2 重用同一 Two-Pass 核心（獨立 pool；不與 CASH／DAY_TRADE 混合；
+    本金不介入股數配對）。帳戶／標的／幣別／交易類型互不交叉配對。
 
     Args:
         run_id: 本次配對執行 ID（寫入 allocation 關聯）。
@@ -455,26 +455,17 @@ def run_fifo(
                 seq_counter=seq_counter,
             )
         elif trade_type == "MARGIN":
-            # Stage 1 安全閘：禁止誤當 CASH；不建立第二套 FIFO。
-            # CR-B01：略過須記非阻擋 Warning，揭露排除筆數／尚未支援融資配對。
-            for t in group_trades:
-                issues.append(
-                    ReconciliationIssue(
-                        issue_code=ISSUE_MARGIN_EXCLUDED_FROM_FIFO,
-                        severity="warning",
-                        trade_id=t.trade_id,
-                        detail={
-                            "excluded_count": 1,
-                            "trade_type": "MARGIN",
-                            "symbol": t.symbol,
-                            "side": t.side,
-                            "message": (
-                                "FR-15 Stage 1：MARGIN 未參與 FIFO 配對"
-                                "（融資 FIFO Adapter 尚未實作）"
-                            ),
-                        },
-                    )
-                )
+            # Stage 2：完整重用 CASH Two-Pass 核心；MARGIN 獨立組；不帶 opening lots。
+            # 融資本金／交割本金不進入本函式（財務投影見 margin_finance）。
+            seq_counter = _run_cash_group(
+                run_id=run_id,
+                group_trades=group_trades,
+                opening_lots=[],
+                allocations=allocations,
+                issues=issues,
+                unsold=unsold,
+                seq_counter=seq_counter,
+            )
         else:
             for t in group_trades:
                 issues.append(

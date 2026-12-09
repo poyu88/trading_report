@@ -1828,6 +1828,34 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.111 FR-15 Stage 2 — FIFO Adapter／MARGIN Finance Projection
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-09：Stage 2 FIFO Adapter／本金投影；接受 Stage 1 CLOSED WITH NOTES |
+| 基準 | master＠`40f30e2` |
+| RED／GREEN | `tests/test_fr15_stage2_margin_fifo_finance.py`；MARGIN→`_run_cash_group`；`margin_finance` 本金公式／分配／交叉驗證；Preview 融資筆數；報表閘仍擋 |
+| 既有測試調整 | Stage 1 skip／排除 Warning 斷言改為配對行為（史保留於 §1.107～1.110） |
+| REGRESSION | `uv run --locked pytest -q` → **659 passed／1 skipped**／118.42s；Exit **0**；`ruff check .` Exit **0** |
+| 私人樣本 | 29 筆；MARGIN 5；智邦配對 1000／交割 70249⇄56395／損益 −13854／利息 387；融資本金＝償還 105000 差 0；剩餘 22000／成交價金 873500／交割投入 350743；信邦無交叉；排除 Warning＝0（獨立核對；未改原始資料） |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Candidate | （本碼 Commit 之後填入） |
+| Freeze tip | （本 doc Commit 之後 tip） |
+| 非範圍 | Excel 報表整合／永豐縮寫／正式 Migration／Stage 3 |
+| Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2\`；私人樣本不入 Git |
+
+**Development CR（PASS WITH NOTES）**
+
+| ID | 判定 | 說明 |
+|---|---|---|
+| CR-D01 | PASS | MARGIN 重用 `_run_cash_group`；CASH／DAY_TRADE／隔離 intact；`ALGORITHM_VERSION` 不變 |
+| CR-D02 | PASS | 本金公式／完整片段＋最後反推／費稅第一片段；合成＋私人樣本交叉驗證 |
+| CR-D03 | PASS | Preview 顯示融資筆數；排除 Warning 已停發 |
+| CR-D04 | PASS | 報表閘 Stage 2 仍擋 Allow Partial |
+| CR-N01 | NOTE | 多片段部分賣出之交割損益僅於單買單賣結清時填 `settlement_pnl`；Excel 欄位解鎖屬 Stage 3 |
+| CR-N02 | NOTE | 永豐 `資買` 仍 GAP；正式 Migration 未做 |
+| CR-N03 | NOTE | 非最後片段卻部分消耗買入 → `MARGIN_CAPITAL_AMBIGUOUS`（禁止比例）；符合契約 |
+
 ### 1.110 FR-15 Stage 1 — Merge & Final Closeout
 
 | 項目 | 結果 |
