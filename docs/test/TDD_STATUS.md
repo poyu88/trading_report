@@ -1853,9 +1853,9 @@
 | Non-blocking Notes（接受） | 永豐 `資買` GAP；create_all 無 alembic_version 之既有庫需重建／另授權 stamp；單一／批次 Preview 交易分類缺少融資筆數顯示（Owner UAT 新增；後續授權修正）；Stage 1 不產融資損益；正式 Migration 未做 |
 | Evidence（保留） | `data/uat/fr15_stage1_owner_uat/`（含 `owner_uat.db` 29 筆）；`output/uat_fr15_stage1_owner/`；`data/uat/fr15_margin_stage1/`；Temp 關鍵驗收 JSON／verify；私人樣本不入 Git |
 | Temporary Artifact Cleanup | **保留**：Owner UAT DB／匯出／私人測資／必要 Evidence。**清理**：本輪可重建 `_temp/.../20261208_fr15_margin_stage1` 內 pytest 日誌副本、PR body 草稿、probe 用 disposable DB／rewrite 腳本（見 Closeout 執行）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案 |
-| Closeout 文件 Commit | （本 Commit 之後填入；僅 docs；產品碼仍＝`12b350b`） |
-| master tip（Closeout 後） | （Closeout Commit 之後 tip；≠ Merge `332803c`；後續純文件 tip 前進不改寫上列不可變 SHA） |
-| GitHub CI（master／Closeout docs） | （Push 後填入） |
+| Closeout 文件 Commit | **`cd55e2d`** — `doc：完成 FR-15 Stage1 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`12b350b`） |
+| master tip（Closeout 後） | **≥ `cd55e2d`**（後續純文件 tip 前進不改寫上列不可變 SHA；≠ Merge `332803c`） |
+| GitHub CI（master／Closeout docs） | （本 tip Push 後補登） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 | 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 2** |
 
