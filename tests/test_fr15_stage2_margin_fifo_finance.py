@@ -279,8 +279,11 @@ def test_project_single_complete_pair_and_fees_first_slice() -> None:
     assert f.sell_commission == Decimal(231)
     assert f.sell_tax == Decimal(487)
     assert f.interest == Decimal(387)
+    assert f.buy_input == Decimal(70249)
+    assert f.sell_recovery == Decimal(56395)
     assert f.settlement_pnl == Decimal(-13854)
     assert proj.remaining_lots == []
+    assert proj.valid is True
 
 
 def test_project_multi_buy_one_sell_complete_then_last_infer() -> None:
@@ -398,6 +401,8 @@ def test_project_missing_net_and_negative_sign_no_abs_mask() -> None:
 
 
 def test_project_unmatched_sell_no_fiction() -> None:
+    from backend.services.margin_finance import ISSUE_MARGIN_UNMATCHED_SELL
+
     sell = _amt(
         "s",
         side="SELL",
@@ -409,8 +414,10 @@ def test_project_unmatched_sell_no_fiction() -> None:
         net="50000",
     )
     proj = project_margin_finance([], {"s": sell})
+    assert proj.valid is False
     assert proj.fragments == []
     assert "s" in proj.sell_repays
+    assert any(i.issue_code == ISSUE_MARGIN_UNMATCHED_SELL for i in proj.issues)
 
 
 def test_report_guard_still_blocks_stage2(tmp_path, monkeypatch) -> None:

@@ -9,7 +9,11 @@ from decimal import Decimal
 from typing import Any
 
 from backend.domain.models import Allocation, LotRemaining, ReconciliationIssue
-from backend.services.report_finance import allocate_trade_fragment_amounts, q2
+from backend.services.report_finance import (
+    allocate_trade_fragment_amounts,
+    q2,
+    split_sell_gross_with_residual,
+)
 
 ISSUE_MARGIN_MISSING_NET = "MARGIN_MISSING_NET_SETTLEMENT"
 ISSUE_MARGIN_NEGATIVE_PRINCIPAL = "MARGIN_NEGATIVE_PRINCIPAL"
@@ -17,6 +21,10 @@ ISSUE_MARGIN_PRINCIPAL_OVERSHOOT = "MARGIN_PRINCIPAL_OVERSHOOT"
 ISSUE_MARGIN_CAPITAL_AMBIGUOUS = "MARGIN_CAPITAL_AMBIGUOUS"
 ISSUE_MARGIN_CROSS_VALIDATE_FAIL = "MARGIN_CROSS_VALIDATE_FAIL"
 ISSUE_MARGIN_SIGN_ANOMALY = "MARGIN_SETTLEMENT_SIGN_ANOMALY"
+ISSUE_MARGIN_UNMATCHED_SELL = "MARGIN_UNMATCHED_SELL"
+ISSUE_MARGIN_UNSOLD_MISMATCH = "MARGIN_UNSOLD_QTY_MISMATCH"
+ISSUE_MARGIN_STAGE1_EXCLUSION_RUN = "MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH"
+AMOUNT_CONSERVATION_OUT_OF_TOLERANCE = "AMOUNT_CONSERVATION_OUT_OF_TOLERANCE"
 
 
 @dataclass(frozen=True)
@@ -62,9 +70,10 @@ class MarginFragmentProjection:
     sell_commission: Decimal
     sell_tax: Decimal
     interest: Decimal
-    buy_delivery_input: Decimal | None
-    sell_net_proceeds: Decimal | None
-    settlement_pnl: Decimal | None
+    buy_input: Decimal
+    sell_recovery: Decimal
+    settlement_pnl: Decimal
+    own_capital_return_rate: Decimal | None
     notes: tuple[str, ...] = ()
 
 
@@ -82,9 +91,20 @@ class MarginFinanceProjection:
     def blocking(self) -> bool:
         return any(i.severity == "blocking" for i in self.issues)
 
+    @property
+    def valid(self) -> bool:
+        """僅非 blocking 時可視為有效財務成果。"""
+        return not self.blocking
 
-def compute_buy_capitals(trade: MarginTradeAmounts) -> tuple[dict[str, Decimal] | None, ReconciliationIssue | None]:
-    """買入交割本金＝交割投入－買入費用；融資本金＝成交價金－交割本金。"""
+
+def compute_buy_capitals(
+    trade: MarginTradeAmounts,
+) -> tuple[dict[str, Decimal] | None, ReconciliationIssue | None]:
+    """買入交割本金＝交割投入－買入費用；融資本金＝成交價金－交割本金。
+
+    正負號：不以 abs 掩蓋。台股樣本買入交割投入為正（投資人現金支出）。
+    負號交割投入語意未另裁示 → ``MARGIN_SETTLEMENT_SIGN_ANOMALY``（不推算）。
+    """
     if trade.net_settlement is None:
         return None, ReconciliationIssue(
             issue_code=ISSUE_MARGIN_MISSING_NET,
@@ -101,7 +121,10 @@ def compute_buy_capitals(trade: MarginTradeAmounts) -> tuple[dict[str, Decimal] 
             detail={
                 "side": "BUY",
                 "net_settlement": str(delivery_input),
-                "message": "買入交割投入為負；不以絕對值掩蓋，待裁示",
+                "message": (
+                    "買入交割投入為負；不以絕對值掩蓋；"
+                    "合法負現金流語意未裁示，停止本筆本金推算"
+                ),
             },
         )
     buy_fees = trade.commission
@@ -126,8 +149,14 @@ def compute_buy_capitals(trade: MarginTradeAmounts) -> tuple[dict[str, Decimal] 
     }, None
 
 
-def compute_sell_repay(trade: MarginTradeAmounts) -> tuple[dict[str, Decimal] | None, ReconciliationIssue | None]:
-    """賣出償還本金＝成交價金－費稅利息－交割淨收入。"""
+def compute_sell_repay(
+    trade: MarginTradeAmounts,
+) -> tuple[dict[str, Decimal] | None, ReconciliationIssue | None]:
+    """賣出償還本金＝成交價金－費稅利息－交割淨收入。
+
+    正負號：不以 abs 掩蓋。樣本賣出淨收入為正（投資人現金回收）。
+    負號淨收入語意未另裁示 → ``MARGIN_SETTLEMENT_SIGN_ANOMALY``。
+    """
     if trade.net_settlement is None:
         return None, ReconciliationIssue(
             issue_code=ISSUE_MARGIN_MISSING_NET,
@@ -144,7 +173,10 @@ def compute_sell_repay(trade: MarginTradeAmounts) -> tuple[dict[str, Decimal] | 
             detail={
                 "side": "SELL",
                 "net_settlement": str(net),
-                "message": "賣出交割淨收入為負；不以絕對值掩蓋，待裁示",
+                "message": (
+                    "賣出交割淨收入為負；不以絕對值掩蓋；"
+                    "合法負現金流語意未裁示，停止本筆本金推算"
+                ),
             },
         )
     fees_tax_interest = trade.commission + trade.tax + trade.interest
@@ -167,21 +199,30 @@ def compute_sell_repay(trade: MarginTradeAmounts) -> tuple[dict[str, Decimal] | 
     }, None
 
 
+def _invalidate(out: MarginFinanceProjection) -> MarginFinanceProjection:
+    """Blocking 診斷不得冒充有效財務成果。"""
+    if out.blocking:
+        out.fragments = []
+    return out
+
+
 def project_margin_finance(
     allocations: Sequence[Allocation],
     trades: Mapping[str, MarginTradeAmounts],
     *,
     unsold: Sequence[LotRemaining] | None = None,
 ) -> MarginFinanceProjection:
-    """依 FIFO Allocation 順序投影 MARGIN 本金（不比例、不固定成數、不 float）。
+    """依 FIFO Allocation 順序投影 MARGIN 本金與逐片段交割損益。
 
     Financial invariants:
-        - 來源成交／交割／費稅利息不覆寫。
-        - 完整消耗買入批次之片段承接該批剩餘本金；同一賣出之最後片段以償還本金反推。
-        - 費稅／利息僅落在該賣出／買入之第一片段。
-        - 守恆與來源交叉驗證分開；反推自身相等不視為獨立驗證。
+        - 成交價金分割重用 TRUNC；買入／賣出均納入剩餘／未配對殘量股數。
+        - 本金禁止比例／固定成數；完整消耗買入承接剩餘；賣出最後片段以償還本金反推。
+        - 逐片段：投入＝交割本金＋第一片段買費；回收＝賣出價金－償還本金－第一片段賣費稅息。
+        - Blocking 時清空 fragments，不冒充有效成果。
     """
     out = MarginFinanceProjection()
+    unsold = list(unsold or [])
+
     margin_allocs = [
         a
         for a in allocations
@@ -224,9 +265,37 @@ def project_margin_finance(
         out.sell_repays[tid] = repay
         sells_meta[tid] = repay
 
-    if not margin_allocs or out.blocking:
-        _fill_remaining(out, trades, unsold, buys)
-        return out
+    # 完全／部分未配對賣出
+    matched_sell_qty: dict[str, int] = defaultdict(int)
+    for a in margin_allocs:
+        matched_sell_qty[a.sell_trade_id] += a.quantity
+    for tid, t in trades.items():
+        if t.trade_type != "MARGIN" or t.side != "SELL":
+            continue
+        matched = matched_sell_qty.get(tid, 0)
+        if matched < t.quantity:
+            out.issues.append(
+                ReconciliationIssue(
+                    issue_code=ISSUE_MARGIN_UNMATCHED_SELL,
+                    severity="blocking",
+                    trade_id=tid,
+                    detail={
+                        "sell_qty": t.quantity,
+                        "matched_qty": matched,
+                        "unmatched_qty": t.quantity - matched,
+                        "message": "MARGIN 賣出未完全配對；不虛構本金／損益",
+                    },
+                )
+            )
+
+    if out.blocking:
+        _fill_remaining(out, buys)
+        return _invalidate(out)
+
+    if not margin_allocs:
+        _cross_check_unsold(out, buys, unsold)
+        _fill_remaining(out, buys)
+        return _invalidate(out)
 
     by_sell: dict[str, list[Allocation]] = defaultdict(list)
     for a in sorted(margin_allocs, key=lambda x: x.sequence_no):
@@ -235,16 +304,36 @@ def project_margin_finance(
     buy_fee_used: set[str] = set()
     sell_fee_used: set[str] = set()
 
-    # 預先依買入拆分成交價金（既有 TRUNC 契約）
+    # CR-B01：買入價金分割須含剩餘庫存股數
     buy_frag_gross: dict[str, dict[str, Decimal]] = defaultdict(dict)
     for buy_id, bal in buys.items():
         buy_allocs = sorted(
             [a for a in margin_allocs if a.buy_trade_id == buy_id],
             key=lambda x: x.sequence_no,
         )
-        if not buy_allocs:
+        matched_qty = sum(a.quantity for a in buy_allocs)
+        rem_qty = bal.trade.quantity - matched_qty
+        if rem_qty < 0:
+            out.issues.append(
+                ReconciliationIssue(
+                    issue_code=ISSUE_MARGIN_CROSS_VALIDATE_FAIL,
+                    severity="blocking",
+                    trade_id=buy_id,
+                    detail={
+                        "message": "買入配對股數超過來源股數",
+                        "buy_qty": bal.trade.quantity,
+                        "matched_qty": matched_qty,
+                    },
+                )
+            )
+            continue
+        if not buy_allocs and rem_qty == 0:
             continue
         qtys = [a.quantity for a in buy_allocs]
+        if rem_qty > 0:
+            qtys.append(rem_qty)
+        if not qtys:
+            continue
         frag = allocate_trade_fragment_amounts(
             bal.trade.unit_price,
             bal.trade.gross_amount,
@@ -254,42 +343,57 @@ def project_margin_finance(
         if frag.out_of_tolerance:
             out.issues.append(
                 ReconciliationIssue(
-                    issue_code="AMOUNT_CONSERVATION_OUT_OF_TOLERANCE",
+                    issue_code=AMOUNT_CONSERVATION_OUT_OF_TOLERANCE,
                     severity="blocking",
                     trade_id=buy_id,
                     detail=frag.exception_detail(),
                 )
             )
             continue
-        for a, amt in zip(buy_allocs, frag.amounts, strict=True):
+        for a, amt in zip(buy_allocs, frag.amounts[: len(buy_allocs)], strict=True):
             buy_frag_gross[buy_id][a.allocation_id] = amt
 
+    # CR-B01：賣出價金分割納入未配對殘量（若有）
     sell_frag_gross: dict[str, dict[str, Decimal]] = defaultdict(dict)
     for sell_id, allocs in by_sell.items():
         st = trades[sell_id]
-        qtys = [a.quantity for a in allocs]
-        frag = allocate_trade_fragment_amounts(
-            st.unit_price,
-            st.gross_amount,
-            qtys,
-            trade_id=sell_id,
-        )
+        matched_qtys = [a.quantity for a in allocs]
+        try:
+            parts, _resid, _uq, frag = split_sell_gross_with_residual(
+                st.quantity,
+                st.gross_amount,
+                matched_qtys,
+                unit_price=st.unit_price,
+                trade_id=sell_id,
+            )
+        except ValueError as exc:
+            out.issues.append(
+                ReconciliationIssue(
+                    issue_code=ISSUE_MARGIN_CROSS_VALIDATE_FAIL,
+                    severity="blocking",
+                    trade_id=sell_id,
+                    detail={"message": str(exc)},
+                )
+            )
+            continue
         if frag.out_of_tolerance:
             out.issues.append(
                 ReconciliationIssue(
-                    issue_code="AMOUNT_CONSERVATION_OUT_OF_TOLERANCE",
+                    issue_code=AMOUNT_CONSERVATION_OUT_OF_TOLERANCE,
                     severity="blocking",
                     trade_id=sell_id,
                     detail=frag.exception_detail(),
                 )
             )
             continue
-        for a, amt in zip(allocs, frag.amounts, strict=True):
+        for a, amt in zip(allocs, parts, strict=True):
             sell_frag_gross[sell_id][a.allocation_id] = amt
 
     if out.blocking:
-        _fill_remaining(out, trades, unsold)
-        return out
+        _fill_remaining(out, buys)
+        return _invalidate(out)
+
+    draft_fragments: list[MarginFragmentProjection] = []
 
     for sell_id, allocs in by_sell.items():
         repay_info = sells_meta.get(sell_id)
@@ -308,7 +412,10 @@ def project_margin_finance(
                         issue_code=ISSUE_MARGIN_CAPITAL_AMBIGUOUS,
                         severity="blocking",
                         trade_id=buy_id,
-                        detail={"allocation_id": alloc.allocation_id, "reason": "buy_balance_missing"},
+                        detail={
+                            "allocation_id": alloc.allocation_id,
+                            "reason": "buy_balance_missing",
+                        },
                     )
                 )
                 continue
@@ -336,7 +443,6 @@ def project_margin_finance(
                     continue
                 margin_frag = bal.rem_margin_principal
                 delivery_frag = bal.rem_delivery_principal
-                # 完整消耗：成交價金片段應等於剩餘成交價金（來源守恆交叉）
                 if buy_g != bal.rem_gross:
                     out.issues.append(
                         ReconciliationIssue(
@@ -381,7 +487,6 @@ def project_margin_finance(
                     )
                     continue
                 if consumes_buy:
-                    # 來源交叉：最後結清時與買入剩餘本金比對（獨立於反推）
                     if margin_frag != bal.rem_margin_principal:
                         out.issues.append(
                             ReconciliationIssue(
@@ -392,7 +497,6 @@ def project_margin_finance(
                                     "message": "最後結清融資本金與買入剩餘不一致",
                                     "implied_margin": str(margin_frag),
                                     "buy_remaining_margin": str(bal.rem_margin_principal),
-                                    "sell_repay": str(sell_repay),
                                 },
                             )
                         )
@@ -405,7 +509,9 @@ def project_margin_finance(
                                 detail={
                                     "message": "最後結清交割本金與買入剩餘不一致",
                                     "implied_delivery": str(delivery_frag),
-                                    "buy_remaining_delivery": str(bal.rem_delivery_principal),
+                                    "buy_remaining_delivery": str(
+                                        bal.rem_delivery_principal
+                                    ),
                                 },
                             )
                         )
@@ -423,21 +529,15 @@ def project_margin_finance(
                 interest = repay_info["interest"]
                 sell_fee_used.add(sell_id)
 
-            # 已實現損益（交割基礎）：完整配對賣出用來源淨額差；多片段時僅在有來源淨額時於賣出層呈現
-            settlement_pnl: Decimal | None = None
-            buy_delivery_input: Decimal | None = None
-            sell_net: Decimal | None = repay_info["net_proceeds"]
-            # 單買單賣一次結清：交割損益＝賣出淨收付－買入交割投入
-            if (
-                consumes_buy
-                and is_last
-                and len(allocs) == 1
-                and alloc.quantity == bal.trade.quantity
-            ):
-                buy_delivery_input = bal.delivery_input
-                settlement_pnl = q2(sell_net - bal.delivery_input)
+            # CR-B02：逐片段交割損益（不把整筆淨收付誤作第一片段）
+            buy_input = delivery_frag + buy_comm
+            sell_recovery = sell_g - margin_frag - (sell_comm + sell_tax + interest)
+            settlement_pnl = q2(sell_recovery - buy_input)
+            own_rate: Decimal | None = None
+            if buy_input > 0:
+                own_rate = (settlement_pnl / buy_input).quantize(Decimal("0.0001"))
 
-            out.fragments.append(
+            draft_fragments.append(
                 MarginFragmentProjection(
                     allocation_id=alloc.allocation_id,
                     buy_trade_id=buy_id,
@@ -452,9 +552,10 @@ def project_margin_finance(
                     sell_commission=sell_comm,
                     sell_tax=sell_tax,
                     interest=interest,
-                    buy_delivery_input=buy_delivery_input,
-                    sell_net_proceeds=sell_net if idx == 0 else None,
+                    buy_input=buy_input,
+                    sell_recovery=sell_recovery,
                     settlement_pnl=settlement_pnl,
+                    own_capital_return_rate=own_rate,
                 )
             )
             assigned_margin += margin_frag
@@ -462,7 +563,12 @@ def project_margin_finance(
             bal.rem_gross -= buy_g
             bal.rem_delivery_principal -= delivery_frag
             bal.rem_margin_principal -= margin_frag
-            if bal.rem_qty < 0 or bal.rem_gross < 0 or bal.rem_margin_principal < 0:
+            if (
+                bal.rem_qty < 0
+                or bal.rem_gross < 0
+                or bal.rem_delivery_principal < 0
+                or bal.rem_margin_principal < 0
+            ):
                 out.issues.append(
                     ReconciliationIssue(
                         issue_code=ISSUE_MARGIN_PRINCIPAL_OVERSHOOT,
@@ -471,21 +577,17 @@ def project_margin_finance(
                         detail={
                             "rem_qty": bal.rem_qty,
                             "rem_gross": str(bal.rem_gross),
+                            "rem_delivery": str(bal.rem_delivery_principal),
                             "rem_margin": str(bal.rem_margin_principal),
                         },
                     )
                 )
 
-        # 賣出償還本金 vs 本賣出已分配融資本金（分配守恆；非獨立來源驗證）
         already_overshoot = any(
             i.trade_id == sell_id and i.issue_code == ISSUE_MARGIN_PRINCIPAL_OVERSHOOT
             for i in out.issues
         )
-        if (
-            assigned_margin != sell_repay
-            and not already_overshoot
-            and not out.blocking
-        ):
+        if assigned_margin != sell_repay and not already_overshoot and not out.blocking:
             out.issues.append(
                 ReconciliationIssue(
                     issue_code=ISSUE_MARGIN_CROSS_VALIDATE_FAIL,
@@ -499,18 +601,46 @@ def project_margin_finance(
                 )
             )
 
-    _fill_remaining(out, trades, unsold, buys)
+    _cross_check_unsold(out, buys, unsold)
+    _fill_remaining(out, buys)
+
+    if out.blocking:
+        return _invalidate(out)
+
+    out.fragments = draft_fragments
     return out
+
+
+def _cross_check_unsold(
+    out: MarginFinanceProjection,
+    buys: dict[str, _BuyBalance],
+    unsold: Sequence[LotRemaining],
+) -> None:
+    unsold_by_buy: dict[str, int] = defaultdict(int)
+    for lot in unsold:
+        if lot.buy_trade_id:
+            unsold_by_buy[lot.buy_trade_id] += lot.available
+    for buy_id, bal in buys.items():
+        uq = unsold_by_buy.get(buy_id, 0)
+        if uq and uq != bal.rem_qty:
+            out.issues.append(
+                ReconciliationIssue(
+                    issue_code=ISSUE_MARGIN_UNSOLD_MISMATCH,
+                    severity="blocking",
+                    trade_id=buy_id,
+                    detail={
+                        "unsold_qty": uq,
+                        "projected_remaining_qty": bal.rem_qty,
+                        "message": "FIFO unsold 與本金投影剩餘股數不一致",
+                    },
+                )
+            )
 
 
 def _fill_remaining(
     out: MarginFinanceProjection,
-    trades: Mapping[str, MarginTradeAmounts],
-    unsold: Sequence[LotRemaining] | None,
-    buys: dict[str, _BuyBalance] | None = None,
+    buys: dict[str, _BuyBalance] | None,
 ) -> None:
-    _ = trades
-    _ = unsold
     if buys is None:
         return
     for buy_id, bal in buys.items():
