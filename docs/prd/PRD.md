@@ -300,17 +300,20 @@
 
 **Stage 2（本輪）— FIFO Adapter／MARGIN Finance Projection**
 
-- Stage ID＝`fr15_stage2_margin_fifo_finance`；見 SPEC §9.4.2。
+- Stage ID＝`fr15_stage2_margin_fifo_finance`；見 SPEC §9.4.2；證據見 TDD_STATUS §1.111～§1.112。
 - 完整重用既有 FIFO Two-Pass 核心；MARGIN 獨立 pool；`ALGORITHM_VERSION` 不變。
-- 本金／交割投影：`backend/services/margin_finance.py`（禁止比例／固定成數／float；費稅利息第一片段）。
+- 本金／交割／**逐片段交割損益**投影：`backend/services/margin_finance.py`（禁止比例／固定成數／float；費稅利息第一片段；TRUNC 納入剩餘／未配對殘量）。
+- 唯讀服務：`margin_finance_service.project_margin_finance_for_account`（DB＋有效 Allocation → Projection）；Stage 1 排除 Run 須重配、不刪 Evidence。
 - 調整 Stage 1 排除 Warning；Preview 交易分類顯示融資筆數。
 - **保留**財務報表安全閘至 Stage 3；**不**含 Excel 報表整合、永豐未知縮寫、正式 Migration。
+- ChatGPT CR FAIL＠原 Candidate `1816707`／Freeze `efa8274` Evidence **保留**；Delta Remediation 見 §1.112。
 
 **產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**
 
 - 原始資料優先，不得以理論計算覆寫來源金額。
 - 庫存成本以原始成交價金為基礎；已實現損益以實際交割價金為基礎；自有資金報酬率以實際投入資金為基礎。
 - 融資本金／交割本金由買賣雙方原始成交價金、交割價金及費稅利息加減反推；依既有 FIFO Allocation 順序逐片段扣除；不採比例、不使用固定融資成數、不引入本金 ROUND_HALF_UP。
+- 可唯一確定本金之有效片段須計算交割投入／回收／損益；分母不合法時不虛構報酬率；Blocking 診斷不得冒充有效財務成果。
 - 費稅及利息沿用第一片段承接；缺資料／未配對／超額／不一致時不自行假設。
 - 財務金額遵守既有精確數值契約（Decimal；禁止 float）。
 

@@ -1828,6 +1828,35 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.112 FR-15 Stage 2 — ChatGPT CR Delta Remediation（CR-B01～B04）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-09：Delta Remediation；保留原 Candidate／FAIL Evidence；不重寫 FIFO；不 Merge；不進 Stage 3 |
+| 基準 | PR [#31](https://github.com/poyu88/trading_report/pull/31)；原 Candidate **`1816707`**；Freeze **`efa8274`**；CI `48333001988` SUCCESS；ChatGPT CR **FAIL**（Blocking 4） |
+| RED | `tests/test_fr15_stage2_cr_delta.py` 重現：B01 部分賣出＋剩餘庫存誤判價金超容差；B02 僅單結清填損益；B03 未配對／正負號／交叉；B04 Stage1 排除 Run／服務整合 |
+| GREEN | `margin_finance.py`：TRUNC 納入殘量；逐片段 buy_input／sell_recovery／settlement_pnl／own_capital_return_rate；未配對賣出／unsold／blocking 清空 fragments；`margin_finance_service.py` 唯讀 DB→Projection＋Stage1 排除閘（指紋＝`RawRow.row_index`） |
+| REGRESSION | `uv run --locked pytest -q` → **665 passed／1 skipped**／123.67s；Exit **0**；`ruff check .` Exit **0** |
+| 私人樣本（隔離副本） | 29／MARGIN 5；Stage1 排除 Run → `MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH`（Evidence 仍在）；重配後 proj valid；智邦片段 margin 105000／delivery 70000／buy_input 70249／sell_recovery 56395／pnl −13854／interest 387；剩餘 3 批 qty 22000／gross 873500／交割投入 350743；報表閘仍擋 |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Delta Candidate | **`0c0c8cf`**（`0c0c8cf2d57fd2feded588e2952266cc8e910f47`） |
+| Freeze tip | （本 doc Commit 之後 tip） |
+| 歷史保留 | 原 Candidate `1816707`／Freeze `efa8274`／ChatGPT FAIL **不刪不改寫** |
+| 非範圍 | Merge／Stage 3／Excel 解鎖／正式 Migration／重寫 FIFO |
+| Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2_delta\`；私人樣本不入 Git |
+
+**Development CR（PASS WITH NOTES）**
+
+| ID | 判定 | 說明 |
+|---|---|---|
+| CR-B01 | PASS | 部分賣出＋剩餘庫存：價金分割含殘量；不再誤判 `AMOUNT_CONSERVATION_OUT_OF_TOLERANCE` |
+| CR-B02 | PASS | 可唯一確定本金之片段均填交割投入／回收／損益／報酬率；與來源守恆；不把整筆淨收付當第一片段 |
+| CR-B03 | PASS | 未配對賣出／本金超額／交割正負號／來源異常 → Issue；blocking 清空 fragments；不以 abs 平帳 |
+| CR-B04 | PASS | Stage1 排除 Run 要求重配且保留 Evidence；`project_margin_finance_for_account` 唯讀可用；報表閘仍擋 |
+| CR-N01 | NOTE | 合法負交割現金流語意仍未 Owner 裁示 → 負號仍 `MARGIN_SETTLEMENT_SIGN_ANOMALY` STOP |
+| CR-N02 | NOTE | 永豐 `資買` GAP；正式 Migration 未做；Excel 解鎖屬 Stage 3 |
+| CR-N03 | NOTE | 報表閘錯誤文案仍含 Stage 1 用語；行為正確，文案潤飾可後續 |
+
 ### 1.111 FR-15 Stage 2 — FIFO Adapter／MARGIN Finance Projection
 
 | 項目 | 結果 |
@@ -1840,7 +1869,8 @@
 | 私人樣本 | 29 筆；MARGIN 5；智邦配對 1000／交割 70249⇄56395／損益 −13854／利息 387；融資本金＝償還 105000 差 0；剩餘 22000／成交價金 873500／交割投入 350743；信邦無交叉；排除 Warning＝0（獨立核對；未改原始資料） |
 | Development CR | **PASS WITH NOTES**（見下） |
 | Candidate | **`1816707`**（`1816707a9af4bfdf29ffe3c803bd3b158c41f48b`） |
-| Freeze tip | （本 doc Commit 之後 tip） |
+| Freeze tip | **`efa8274`** |
+| ChatGPT CR | **FAIL**（Blocking CR-B01～B04；Evidence 保留；Delta 見 §1.112） |
 | 非範圍 | Excel 報表整合／永豐縮寫／正式 Migration／Stage 3 |
 | Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2\`；私人樣本不入 Git |
 
@@ -1852,7 +1882,7 @@
 | CR-D02 | PASS | 本金公式／完整片段＋最後反推／費稅第一片段；合成＋私人樣本交叉驗證 |
 | CR-D03 | PASS | Preview 顯示融資筆數；排除 Warning 已停發 |
 | CR-D04 | PASS | 報表閘 Stage 2 仍擋 Allow Partial |
-| CR-N01 | NOTE | 多片段部分賣出之交割損益僅於單買單賣結清時填 `settlement_pnl`；Excel 欄位解鎖屬 Stage 3 |
+| CR-N01 | NOTE | （原）多片段部分賣出之交割損益僅於單結清填寫 — **已由 §1.112 CR-B02 修正**；史保留 |
 | CR-N02 | NOTE | 永豐 `資買` 仍 GAP；正式 Migration 未做 |
 | CR-N03 | NOTE | 非最後片段卻部分消耗買入 → `MARGIN_CAPITAL_AMBIGUOUS`（禁止比例）；符合契約 |
 
