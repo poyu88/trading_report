@@ -288,13 +288,15 @@
 
 產品目的：標準回填 CSV 與券商原始帳單之**融資交易**與現股／現沖共用同一 Trading DB 資料模型；原始金額優先；完整重用既有 FIFO 核心（不另建第二套）；MARGIN 與 CASH／DAY_TRADE 部位隔離。
 
-**Stage 1（本輪）— Product Contract／Data Model／Ingest**
+**Stage 1 — Product Contract／Data Model／Ingest＝CLOSED WITH NOTES**
 
-- Stage ID＝`fr15_stage1_margin_ingest`；見 SPEC §9.4。
-- 新增 `trade_type=MARGIN`（Domain／CHECK／Alembic `d4e5f6a7b8c9`；僅開發／UAT／Disposable）。
+- Stage ID＝`fr15_stage1_margin_ingest`；見 SPEC §9.4；證據見 TDD_STATUS §1.107～§1.110。
+- Accepted Candidate＠`12b350b`；PR [#30](https://github.com/poyu88/trading_report/pull/30) **MERGED**（Merge `332803c`）。
+- 新增 `trade_type=MARGIN`（Domain／CHECK／Alembic `d4e5f6a7b8c9`；僅開發／UAT／Disposable；**未**對正式 DB Migration）。
 - 標準 CSV 與具明確映射之台股 Profile 支援融資買進／賣出入庫；保留成交價金、交割（淨收付）、費稅、利息原值。
-- 下游安全閘：FIFO 略過 MARGIN（禁止誤當 CASH）；財務報表於未完成融資投影前拒絕誤稱完整輸出。
+- 下游安全閘：FIFO 略過 MARGIN 並揭露非阻擋 Warning／`margin_excluded_count`；財務報表於未完成融資投影前拒絕誤稱完整輸出（Allow Partial 不可繞過）。
 - **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009。
+- **FR-15 母功能尚未完成**；後續 Stage **未授權**。
 
 **產品契約（全 Stage 共用；財務投影於後續 Stage 實作）**
 
@@ -384,7 +386,8 @@
 - **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
 - **P0 / Milestone 3d — 複委託交易管理（FR-14）**：**CLOSED WITH NOTES**（Accepted＠`6e41b15`；Merge `c844a13`／PR #28；§1.102）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。正式 Migration／正式 CB DB 啟用 **另案**。與台股 DB／契約隔離。
-- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14 ≠ P1 統計報表；≠ 獨立庫存報表。**
+- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`／PR #30；§1.110）。母功能**未**完成；FIFO Adapter／Finance Projection／正式 Migration＝後續 Stage／另案。
+- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14／FR-15 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 
 ## 11. 未確認的業務決策（Agent 不得自行假定）
@@ -393,7 +396,7 @@
 2. 期初持倉的來源、成本基礎如何確認？**預設不得從舊彙總表猜測買價或來源成交。**
 3. 帳戶與跨券商移轉規則？**預設不得跨帳戶 FIFO。**
 4. `實際報酬率`、`大盤連動性` 原先的明確算法？**預設留空，不臆測。**
-5. 其他交易類型、股數單位（股／張）、手續費折抵、特殊稅費？**已定案：自動處理明確可辨識的現股（CASH）與現沖（DAY_TRADE）；融資／融券／配股等其餘類型列例外，不自行擴張。**
+5. 其他交易類型、股數單位（股／張）、手續費折抵、特殊稅費？**已定案：自動處理明確可辨識的現股（CASH）與現沖（DAY_TRADE）。融資（MARGIN）入庫／安全閘＝FR-15 Stage 1（CLOSED WITH NOTES；財務投影另 Stage）。融券／配股等其餘類型仍列例外，不自行擴張。**
 6. 如同一檔不同匯入檔重複包含實際相同成交，需依來源交易 ID 或人工核准建立合併關係。
 7. 年度 FIFO 明細報表之截止日、歸檔投影、零寫入與拒絕策略？**已定案（FR-12／J-01～J-13；Allow Partial 補裁）：** 固定截止日；僅有效最新 AllocationRun；報表不執行 FIFO；摘要獨立工作表；預設完整模式擋適用 blocking；`--allow-partial` 可產 DRAFT＋FIFO 例外明細（對齊 report detail）；完全零 DB 寫入。細節以 SPEC 為準。
 8. 個股全歷史報表之未實現損益與評價價？**已定案（FR-13）：** 本產品不提供手動評價價、行情下載或外部 API；未結清損益欄位留白；保留剩餘股數／剩餘成本／已有合法費用。K 線關聯屬 Future／DEFERRED。

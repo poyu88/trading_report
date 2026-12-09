@@ -1828,6 +1828,37 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.110 FR-15 Stage 1 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-09：正式授權 PR #30 Merge、合併後驗證及 Final Closeout；接受全部 Non-blocking Notes |
+| 基準 | Base `e6a0b32`；PR HEAD／Freeze tip＝`d0f0b0c`；Accepted Candidate＝`12b350b`；PR CI `48082591727` SUCCESS；mergeable **CLEAN**；Blocking **0** |
+| Development Regression | **646 passed／1 skipped**（Exit 0；Final Delta 本機；與 Independent **分列**） |
+| Independent Regression | **635 passed／9 skipped**（Independent CR 環境；與 Development **分列**；不得混稱） |
+| Development／ChatGPT／Independent CR | 均 **PASS WITH NOTES**；CR-B01＝**CLEARED** |
+| 歷史 FAIL Evidence | Baseline MARGIN 拒收／CR-B01 無 Warning **保留**；原 Candidate `3404ef9`／Delta `74fae2d` **保留** |
+| 環境 flake 註記 | 本機曾見 DB／UNC 相關 2 案失敗後重跑 PASS；**不得**表述為根因已證實 |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；Candidate／Freeze／Remediation 歷史 **保留** |
+| PR | [#30](https://github.com/poyu88/trading_report/pull/30) **MERGED** |
+| Merge Commit | **`332803c`** — `Merge pull request #30 from poyu88/feature/fr15-margin-stage1-ingest` |
+| Accepted Product Candidate | **`12b350b`**（master ancestor；`backend`／`tests`／`alembic`／`configs`／lockfile vs Merge tip **零 diff**） |
+| 本機／遠端 master（Merge 後） | tip＝**`332803c`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | **PASS** — [run 48326976076](https://github.com/poyu88/trading_report/actions/runs/48326976076)（ruff／pytest SUCCESS；head `332803c`） |
+| Owner UAT | **PASS WITH NOTES**：Preview／Apply 29／錯誤 0；CASH 24／MARGIN 5；BUY 17／SELL 12；標準 CSV 匯出 29、18 欄無非預期差異、利息 387；FIFO `completed_with_warnings`、融資排除 5；年度／個股完整＋Allow Partial 均觸發 `MARGIN_FINANCE_NOT_IMPLEMENTED` |
+| Owner Final Acceptance | **ACCEPTED** |
+| Stage 1 結案 | **CLOSED WITH NOTES** |
+| FR-15 母功能 | **尚未完成**（後續 Stage **未授權**；≠ 宣告母功能 CLOSED） |
+| 正式 DB／Migration | 寫入閘門仍拒絕 `data/trading.db`；唯讀核對：現有正式庫 **無** `MARGIN` CHECK、**無**可用 `alembic_version` 列；**未**執行正式 Migration（無法驗證正式庫升級結果＝如實 PENDING／未執行） |
+| Non-blocking Notes（接受） | 永豐 `資買` GAP；create_all 無 alembic_version 之既有庫需重建／另授權 stamp；單一／批次 Preview 交易分類缺少融資筆數顯示（Owner UAT 新增；後續授權修正）；Stage 1 不產融資損益；正式 Migration 未做 |
+| Evidence（保留） | `data/uat/fr15_stage1_owner_uat/`（含 `owner_uat.db` 29 筆）；`output/uat_fr15_stage1_owner/`；`data/uat/fr15_margin_stage1/`；Temp 關鍵驗收 JSON／verify；私人樣本不入 Git |
+| Temporary Artifact Cleanup | **保留**：Owner UAT DB／匯出／私人測資／必要 Evidence。**清理**：本輪可重建 `_temp/.../20261208_fr15_margin_stage1` 內 pytest 日誌副本、PR body 草稿、probe 用 disposable DB／rewrite 腳本（見 Closeout 執行）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案 |
+| Closeout 文件 Commit | （本 Commit 之後填入；僅 docs；產品碼仍＝`12b350b`） |
+| master tip（Closeout 後） | （Closeout Commit 之後 tip；≠ Merge `332803c`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| GitHub CI（master／Closeout docs） | （Push 後填入） |
+| Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
+| 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 2** |
+
 ### 1.109 FR-15 Stage 1 — CR-B01 Final Delta（workflow menu 揭露）
 
 | 項目 | 結果 |
@@ -1840,7 +1871,7 @@
 | Development CR | **PASS WITH NOTES**（Warning 仍標 outcome=`success`；run_status=`completed_with_warnings`；非配對失敗） |
 | 原／先前 Candidate | **保留** `3404ef9`／`74fae2d`／Freeze `45b8c7f` |
 | Final Delta Candidate | **`12b350b`**（`12b350b8c4a46bf5efcc6b6e396fdeca51950c07`） |
-| Freeze tip | （本 doc Commit 之後 tip） |
+| Freeze tip | **`d0f0b0c`**（`d0f0b0cc93ca5df799a74d919ccf1adb8f130e13`） |
 
 ### 1.108 FR-15 Stage 1 — ChatGPT CR-B01 Delta Remediation
 
@@ -1853,7 +1884,7 @@
 | Development CR | **PASS WITH NOTES**（永豐 `資買` 維持 GAP；正式 Migration 未做；Owner 現用 DB 未動） |
 | 原 Candidate | **保留** `3404ef9`／FAIL Evidence |
 | Delta Candidate | **`74fae2d`**（`74fae2daaaff94e8d1f3a77a23ca4b8a0e5c51ee`） |
-| Freeze tip | （本 doc Commit 之後 tip） |
+| Freeze tip | **`45b8c7f`**（後續 Final Delta／Merge 見 §1.109～§1.110） |
 
 ### 1.107 FR-15 Stage 1 — MARGIN Product Contract／Data Model／Ingest
 

@@ -967,9 +967,9 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-08）**：Stage 1＝Delta Candidate＠`74fae2d`（原 `3404ef9` 保留；CR-B01 CLEARED；見 TDD_STATUS §1.107～1.108）。正式 DB Migration **未授權**。
+> **狀態（2026-12-09）**：Stage 1＝**CLOSED WITH NOTES**（Accepted Candidate＠`12b350b`；Freeze tip `d0f0b0c`；PR [#30](https://github.com/poyu88/trading_report/pull/30) Merge **`332803c`**；TDD_STATUS §1.107～§1.110）。原 Candidate `3404ef9`／CR-B01 Delta `74fae2d`／FAIL Evidence **保留**。CR-B01＝**CLEARED**。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。
 
-#### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest
+#### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
 | 項目 | 契約 |
 |---|---|
@@ -977,8 +977,8 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | Schema | `trade_type IN ('CASH','DAY_TRADE','MARGIN')`；Alembic `d4e5f6a7b8c9`（開發／UAT／Disposable） |
 | 標準 CSV | `standard_trade_csv_v1` v2；ADD 可含 `MARGIN`；18 欄原值保留；空白帳戶→既有 default |
 | 券商 Profile | 明確映射 `融資買進`／`融資賣出`→BUY／SELL＋MARGIN：`esun_xlsx_v1`／`fubon_csv_v1`／`capital_csv_v1`／`statement_html_v1`／`sinopac_xlsx_v1`（v2）。**不**猜測 `資買`／`資賣`／融券標籤 |
-| FIFO | 重用既有核心；MARGIN 組略過；不建第二套 FIFO |
-| 報表閘 | 帳戶／代號範圍含 MARGIN 時，detail／annual／stock 財務報表拒絕（Stage 1） |
+| FIFO | 重用既有核心；MARGIN 組略過並寫入非阻擋 `MARGIN_EXCLUDED_FROM_FIFO`；Audit／CLI／`workflow menu` 揭露 `margin_excluded_count`；不建第二套 FIFO |
+| 報表閘 | 帳戶／代號範圍含 MARGIN 時，detail／annual／stock 財務報表拒絕（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 Allow Partial 繞過） |
 | 非範圍 | MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 Migration、UPDATE／DELETE、VP-TR-009 |
 
 **後續 Stage（未授權）**：依 PRD FR-15 產品契約實作本金反推、Allocation 片段扣除、報表投影；成數僅輔助分析。
