@@ -1839,7 +1839,7 @@
 | REGRESSION | `uv run --locked pytest -q` → **673 passed／1 skipped**／122.60s；Exit **0**；`ruff check .` Exit **0** |
 | Development CR | **PASS WITH NOTES**（見下） |
 | Final Delta Candidate | **`e17fefa`**（`e17fefacedd5412d30e5767e6e59c318b5004dc0`） |
-| Freeze tip | （本 doc Commit 之後 tip） |
+| Freeze tip | **`15e6f19`** |
 | 歷史保留 | `1816707`／`efa8274`／`0c0c8cf`／`c22cdc0`／ChatGPT FAIL／Delta Evidence **不刪不改寫** |
 | 非範圍 | Merge／Stage 3／Excel 解鎖／正式 Migration／重寫 FIFO／本金比例 |
 | Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2_final_delta\`（若產出）；私人樣本不入 Git |
