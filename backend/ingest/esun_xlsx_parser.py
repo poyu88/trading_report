@@ -14,7 +14,9 @@ from backend.domain.exceptions import FileFormatError, ValidationError
 from backend.ingest.html_parser import ParsedTable
 from backend.ingest.mapping import MappingProfile, normalize_header
 
-_TRADE_TYPES = frozenset({"現股買進", "現股賣出", "現沖買進", "現沖賣出"})
+_TRADE_TYPES = frozenset(
+    {"現股買進", "現股賣出", "現沖買進", "現沖賣出", "融資買進", "融資賣出"}
+)
 _COUNT_RE = re.compile(r"(\d+)\s*筆")
 # 寫入 raw_json 供 B2 多列追溯；不在 column_map，不影響正規化欄位。
 _SRC_DATE_ROW = "_src_date_row"

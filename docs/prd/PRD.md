@@ -284,6 +284,26 @@
 
 細節與鎖定條款以 SPEC §9.3 為準；證據見 TDD_STATUS §1.74～§1.102。
 
+### FR-15：融資（MARGIN）交易入庫與財務投影（P0；分階段）
+
+產品目的：標準回填 CSV 與券商原始帳單之**融資交易**與現股／現沖共用同一 Trading DB 資料模型；原始金額優先；完整重用既有 FIFO 核心（不另建第二套）；MARGIN 與 CASH／DAY_TRADE 部位隔離。
+
+**Stage 1（本輪）— Product Contract／Data Model／Ingest**
+
+- Stage ID＝`fr15_stage1_margin_ingest`；見 SPEC §9.4。
+- 新增 `trade_type=MARGIN`（Domain／CHECK／Alembic `d4e5f6a7b8c9`；僅開發／UAT／Disposable）。
+- 標準 CSV 與具明確映射之台股 Profile 支援融資買進／賣出入庫；保留成交價金、交割（淨收付）、費稅、利息原值。
+- 下游安全閘：FIFO 略過 MARGIN（禁止誤當 CASH）；財務報表於未完成融資投影前拒絕誤稱完整輸出。
+- **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009。
+
+**產品契約（全 Stage 共用；財務投影於後續 Stage 實作）**
+
+- 原始資料優先，不得以理論計算覆寫來源金額。
+- 庫存成本以原始成交價金為基礎；已實現損益以實際交割價金為基礎；自有資金報酬率以實際投入資金為基礎。
+- 融資本金／交割本金由買賣雙方原始成交價金、交割價金及費稅利息加減反推；依既有 FIFO Allocation 順序逐片段扣除；不採比例、不使用固定融資成數、不引入本金 ROUND_HALF_UP。
+- 費稅及利息沿用第一片段承接；缺資料／未配對／超額／不一致時不自行假設。
+- 財務金額遵守既有精確數值契約（Decimal；禁止 float）。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |

@@ -676,6 +676,8 @@ def generate_annual_detail_report(
     as_of_d = resolve_annual_as_of(report_year, as_of, today=today_d)
     _ensure_consistent_read_snapshot(session)
 
+    from backend.services.margin_safety import assert_margin_finance_reports_allowed
+
     accounts: list[Account]
     if account_labels is not None:
         accounts = []
@@ -694,6 +696,9 @@ def generate_annual_detail_report(
         )
     if not accounts:
         raise TradingReportError("沒有可匯出的帳戶")
+
+    for acct in accounts:
+        assert_margin_finance_reports_allowed(session, acct.id)
 
     all_lines: list[AnnualLine] = []
     all_rows: list[DetailRow] = []

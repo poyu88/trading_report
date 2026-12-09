@@ -24,6 +24,7 @@ from backend.services.annual_report_service import (
     resolve_account_scope,
     resolve_annual_as_of,
 )
+from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
 
 MatchOutcome = Literal[
     "success",
@@ -104,6 +105,7 @@ class FifoMatchAccountResult:
     run_status: str | None
     blocking: bool
     issue_count: int
+    margin_excluded_count: int
     error: str | None
 
 
@@ -246,6 +248,12 @@ def execute_fifo_match_for_accounts(
             if commit_each:
                 session.commit()
             issue_count = len(match.issues)
+            margin_excluded_count = sum(
+                1
+                for issue in match.issues
+                if issue.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+            )
+            # 非阻擋 Warning（含 MARGIN 略過）不得標 failed；僅 blocking／completed_with_issues。
             if match.blocking or run.status == "completed_with_issues":
                 outcome: MatchOutcome = "completed_with_issues"
             else:
@@ -260,6 +268,7 @@ def execute_fifo_match_for_accounts(
                     run_status=run.status,
                     blocking=bool(match.blocking),
                     issue_count=issue_count,
+                    margin_excluded_count=margin_excluded_count,
                     error=None,
                 )
             )
@@ -276,10 +285,28 @@ def execute_fifo_match_for_accounts(
                     run_status=None,
                     blocking=False,
                     issue_count=0,
+                    margin_excluded_count=0,
                     error=str(exc),
                 )
             )
     return results
+
+
+def format_fifo_match_account_line(row: FifoMatchAccountResult) -> str:
+    """選單用單戶配對結果列（繁中；含融資排除揭露）。"""
+    base = (
+        f" · {row.broker_name}／{row.account_label}｜"
+        f"結果={row.outcome}｜run_status={row.run_status or '—'}｜"
+        f"issues={row.issue_count}"
+    )
+    if row.margin_excluded_count > 0:
+        base += (
+            f"｜融資排除={row.margin_excluded_count}"
+            f"（共 {row.margin_excluded_count} 筆融資交易尚未參與 FIFO 配對，非配對失敗）"
+        )
+    if row.error:
+        base += f"｜錯誤={row.error}"
+    return base
 
 
 def build_year_catalog(session: Session, accounts: list[Account]) -> YearCatalog:

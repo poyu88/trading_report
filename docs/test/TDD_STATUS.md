@@ -1828,6 +1828,61 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.109 FR-15 Stage 1 — CR-B01 Final Delta（workflow menu 揭露）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | PR #30；Delta `74fae2d`／Freeze `45b8c7f`；ChatGPT Delta：核心 PASS、互動 CLI 缺口 |
+| RED | `workflow menu`／`format_fifo_match_account_line` 須揭露各戶 `margin_excluded_count`（繁中：融資尚未參與 FIFO）；合成測資；不新增狀態機／不將 Warning 標 failed |
+| GREEN | `FifoMatchAccountResult.margin_excluded_count`；Stage2 自 `MARGIN_EXCLUDED_FROM_FIFO` 計數；menu 摘要繁中；公開測試私人數值改合成等價 |
+| 測試 | `tests/test_fr15_stage1_cr_b01_final_menu.py`（CASH／DAY_TRADE／MARGIN 選單列） |
+| REGRESSION | `uv run --locked pytest -q` → **646 passed／1 skipped**／262.90s；Exit **0**；`ruff check .` Exit **0**；FR-15 相關 24 passed |
+| Development CR | **PASS WITH NOTES**（Warning 仍標 outcome=`success`；run_status=`completed_with_warnings`；非配對失敗） |
+| 原／先前 Candidate | **保留** `3404ef9`／`74fae2d`／Freeze `45b8c7f` |
+| Final Delta Candidate | **`12b350b`**（`12b350b8c4a46bf5efcc6b6e396fdeca51950c07`） |
+| Freeze tip | （本 doc Commit 之後 tip） |
+
+### 1.108 FR-15 Stage 1 — ChatGPT CR-B01 Delta Remediation
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | PR #30；Candidate `3404ef9`；Freeze tip `179fa6a`；ChatGPT CR **FAIL**（CR-B01） |
+| RED／GREEN | `tests/test_fr15_stage1_cr_b01_margin_warning.py`；`run_fifo` MARGIN → `MARGIN_EXCLUDED_FROM_FIFO` warning；Audit／CLI `margin_excluded_count`；報表閘不可 Allow Partial 繞過；券商合成 E2E；Alembic 保全既有 CASH |
+| REGRESSION | `uv run --locked pytest -q` → **644 passed／1 skipped**／175.82s；Exit **0**；`ruff check .` Exit **0** |
+| CR-B01 | **CLEARED**（非阻擋 Warning＋status `completed_with_warnings`；CASH 仍配對） |
+| Development CR | **PASS WITH NOTES**（永豐 `資買` 維持 GAP；正式 Migration 未做；Owner 現用 DB 未動） |
+| 原 Candidate | **保留** `3404ef9`／FAIL Evidence |
+| Delta Candidate | **`74fae2d`**（`74fae2daaaff94e8d1f3a77a23ca4b8a0e5c51ee`） |
+| Freeze tip | （本 doc Commit 之後 tip） |
+
+### 1.107 FR-15 Stage 1 — MARGIN Product Contract／Data Model／Ingest
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-08：標準空白回填／MARGIN 入庫 Stage 1（不含 FIFO Adapter／Finance Projection／正式 Migration） |
+| 基準 | master＠`e6a0b32`；Baseline FAIL Evidence 保留 |
+| RED | `tests/test_fr15_margin_stage1_ingest.py`（12）；既有玉山／永豐／群益融資改支援後測試同步 |
+| GREEN | Domain／`ck_trade_type`／Alembic `d4e5f6a7b8c9`；normalizer／esun parser；Profiles v2；`margin_safety`；FIFO 略過 MARGIN；報表閘 |
+| REGRESSION | `uv run --locked pytest -q` → **634 passed／1 skipped**／194.01s；Exit **0**；`ruff check .` Exit **0** |
+| 私人樣本驗收 | 29／0 error；CASH 24／MARGIN 5；利息 387；18 欄讀回 PASS；export 29；FIFO 不配對 MARGIN；報表閘 `MARGIN_FINANCE_NOT_IMPLEMENTED` |
+| Development CR | **PASS WITH NOTES**（見下） |
+| Candidate | **`3404ef9`**（`3404ef9dda3a473a1ca3c0438039ca995a3fec75`） |
+| Freeze tip | （本 Commit 之後 tip；含 Candidate 登錄） |
+| 非範圍維持 | MARGIN FIFO Adapter／Finance Projection／正式 DB Migration／UPDATE／DELETE／VP-TR-009 |
+| Evidence（本機） | `data/uat/fr15_margin_stage1/`；Temp `…\_temp\trading_report\20261208_fr15_margin_stage1\`（私人樣本不入 Git） |
+
+**Development CR（PASS WITH NOTES）**
+
+| ID | 判定 | 說明 |
+|---|---|---|
+| CR-D01 | PASS | Schema／Domain／Alembic 與 SPEC §9.4.1 對齊 |
+| CR-D02 | PASS | 標準 CSV 與明確 `融資買進/賣出` Profile 入庫；融券／`資買` 未猜測 |
+| CR-D03 | PASS | FIFO 僅 CASH／DAY_TRADE；MARGIN 略過 |
+| CR-D04 | PASS | detail／annual／stock 含 MARGIN 時拒絕完整財務報表 |
+| CR-N01 | NOTE | 僅 `create_all`、無 `alembic_version` 之既有開發庫無法直接 `upgrade`；需重建或另授權 stamp＋upgrade |
+| CR-N02 | NOTE | 永豐原生縮寫（如 `資買`）無驗證樣本 → GAP；僅明確「融資買進／賣出」 |
+| CR-N03 | NOTE | Stage 1 不產出融資損益／本金片段；契約已寫入 PRD／SPEC，實作屬後續 Stage |
+
 ### 1.104 Owner UAT Correction — default 帳戶／全選／內容辨識／跨產品（Delta Candidate）
 
 | 項目 | 結果 |

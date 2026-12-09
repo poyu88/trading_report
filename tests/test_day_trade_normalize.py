@@ -72,7 +72,7 @@ def test_unknown_trade_type_still_errors() -> None:
     profile = load_profile("esun_xlsx_v1")
     cand = normalize_mapped_row(
         {
-            "side_raw": "融資買進",
+            "side_raw": "配股",
             "name": "精確",
             "symbol": "3162",
             "trade_date": "2025-02-25",
@@ -83,13 +83,37 @@ def test_unknown_trade_type_still_errors() -> None:
             "tax": "0",
         },
         profile,
-        {"交易類別": "融資買進"},
+        {"交易類別": "配股"},
     )
     assert cand.error_code in ("UNSUPPORTED_TRADE_TYPE", "DAY_TRADE_UNSUPPORTED") or (
         cand.error_code is not None
     )
     assert cand.error_code != ""
     assert cand.side == "" or cand.error_code is not None
+
+
+def test_esun_margin_normalize_ok() -> None:
+    profile = load_profile("esun_xlsx_v1")
+    cand = normalize_mapped_row(
+        {
+            "side_raw": "融資買進",
+            "name": "精確",
+            "symbol": "3162",
+            "trade_date": "2025-02-25",
+            "quantity": "1000",
+            "unit_price": "50",
+            "gross_amount": "50000",
+            "commission": "10",
+            "tax": "0",
+            "interest": "0",
+            "net_settlement": "20010",
+        },
+        profile,
+        {"交易類別": "融資買進"},
+    )
+    assert cand.error_code is None
+    assert cand.side == "BUY"
+    assert cand.trade_type == "MARGIN"
 
 
 def test_esun_preview_all_five_trades_ok_including_day_trade(tmp_path: Path) -> None:

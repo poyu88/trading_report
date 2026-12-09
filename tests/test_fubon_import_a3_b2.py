@@ -163,7 +163,7 @@ def test_fubon_preview_finance_and_subheader_excluded(tmp_path: Path) -> None:
     preview = preview_import(path, "fubon_csv_v1")
 
     assert preview.profile_id == "fubon_csv_v1"
-    assert preview.profile_version == 1
+    assert preview.profile_version == 2
     assert preview.file_kind == "csv"
     assert preview.trade_count == 3
     assert preview.buy_count == 2
@@ -205,7 +205,7 @@ def test_fubon_apply_provenance_and_dedupe(tmp_path: Path, db_session, monkeypat
     assert len(excluded) == 1
     for row in ok:
         assert row["profile_id"] == "fubon_csv_v1"
-        assert row["profile_version"] == 1
+        assert row["profile_version"] == 2
         assert row["sheet_name"] == "csv"
         assert row["trade_id"] is not None
         assert row["symbol"] in {"6214", "9911"}

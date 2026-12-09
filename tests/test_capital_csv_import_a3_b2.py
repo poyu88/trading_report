@@ -118,7 +118,7 @@ def test_capital_csv_preview_finance_and_subheader_excluded(tmp_path: Path) -> N
     preview = preview_import(path, "capital_csv_v1")
 
     assert preview.profile_id == "capital_csv_v1"
-    assert preview.profile_version == 1
+    assert preview.profile_version == 2
     assert preview.file_kind == "csv"
     assert preview.trade_count == 2
     assert preview.buy_count == 1
@@ -198,7 +198,7 @@ def test_capital_csv_apply_provenance_and_same_file_dedupe(
     assert len(excluded) == 2
     for row in ok:
         assert row["profile_id"] == "capital_csv_v1"
-        assert row["profile_version"] == 1
+        assert row["profile_version"] == 2
         assert row["sheet_name"] == "csv"
         assert row["trade_id"] is not None
         assert row["symbol"] in {"1589", "8038"}

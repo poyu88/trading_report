@@ -62,6 +62,7 @@ from backend.services.workflow_stage2_service import (
     build_year_catalog,
     execute_annual_reports_for_years,
     execute_fifo_match_for_accounts,
+    format_fifo_match_account_line,
     list_brokers_and_accounts,
     preview_fifo_match_scope,
     resolve_stage2_accounts,
@@ -224,7 +225,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_trades.add_argument("--broker", default=None, help="過濾券商名稱")
     p_trades.add_argument("--account", default=None, help="過濾帳戶標籤")
     p_trades.add_argument("--symbol", default=None, help="過濾股票代號")
-    p_trades.add_argument("--trade-type", default=None, dest="trade_type", help="CASH／DAY_TRADE")
+    p_trades.add_argument(
+        "--trade-type",
+        default=None,
+        dest="trade_type",
+        help="CASH／DAY_TRADE／MARGIN",
+    )
     p_trades.add_argument("--date-from", default=None, dest="date_from", help="起日 YYYY-MM-DD")
     p_trades.add_argument("--date-to", default=None, dest="date_to", help="迄日 YYYY-MM-DD")
     p_tmpl = exp_sub.add_parser("template", help="匯出空白標準交易模板 CSV")
@@ -483,6 +489,11 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
         account_id = _resolve_account_id(session, args.account)
         run, result = match_fifo_for_account(session, account_id)
         session.commit()
+        from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+
+        margin_excluded = sum(
+            1 for i in result.issues if i.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+        )
         print(
             json.dumps(
                 {
@@ -491,6 +502,7 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
                     "allocations": len(result.allocations),
                     "issues": len(result.issues),
                     "blocking": result.blocking,
+                    "margin_excluded_count": margin_excluded,
                     "unsold_lots": len(result.unsold),
                 },
                 ensure_ascii=False,
@@ -681,7 +693,7 @@ def _cmd_export(args: argparse.Namespace, db_path: Path) -> int:
         print(f"profile：{STANDARD_TRADE_PROFILE_ID}")
         print(
             "填寫說明：row_action 填 ADD 表示新增；既有匯出列為 REFERENCE（不會入帳）。"
-            "日期 YYYY-MM-DD；side=BUY|SELL；trade_type=CASH|DAY_TRADE；"
+            "日期 YYYY-MM-DD；side=BUY|SELL；trade_type=CASH|DAY_TRADE|MARGIN；"
             "股票代號保持文字（勿讓 Excel 吃掉前導零）；"
             "金額用精確小數、空欄表示無值（勿把缺值一律當 0）。"
             "Excel：資料 → 從文字／CSV 匯入，代號欄設為文字。"
@@ -744,6 +756,7 @@ def _cmd_audit(args: argparse.Namespace, db_path: Path) -> int:
                     "allocation_count": summary.allocation_count,
                     "issue_count": summary.issue_count,
                     "blocking_issue_count": summary.blocking_issue_count,
+                    "margin_excluded_count": summary.margin_excluded_count,
                     "conservation_ok": summary.conservation_ok,
                     "commission_total": summary.commission_total,
                     "tax_total": summary.tax_total,
@@ -1388,13 +1401,9 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         print("—— 配對結果 ——")
         print()
         for row in results:
-            print(
-                f" · {row.broker_name}／{row.account_label}｜"
-                f"結果={row.outcome}｜run_status={row.run_status or '—'}｜"
-                f"issues={format_display_number(row.issue_count)}"
-                + (f"｜錯誤={row.error}" if row.error else "")
-            )
+            print(format_fifo_match_account_line(row))
         print()
+        margin_total = sum(row.margin_excluded_count for row in results)
         print(
             "摘要："
             f"成功 {format_display_number(counts['success'])}｜"
@@ -1402,7 +1411,12 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
             f"失敗 {format_display_number(counts['failed'])}｜"
             f"未執行 {format_display_number(counts['skipped'])}"
         )
-        print("（completed_with_issues 不等同配對失敗）")
+        if margin_total > 0:
+            print(
+                f"融資排除合計 {format_display_number(margin_total)} 筆："
+                "融資交易尚未參與 FIFO 配對（非配對失敗；財務投影另 Stage）。"
+            )
+        print("（completed_with_issues 不等同配對失敗；融資排除 Warning 亦不視為失敗）")
         print()
     finally:
         session.close()

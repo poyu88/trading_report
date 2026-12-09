@@ -295,7 +295,7 @@ class Trade:
     trade_time: time | None
     trade_sequence: int | None # 真實或人工核准的順序；不可自行虛構
     side: Literal["BUY", "SELL"]
-    trade_type: Literal["CASH", "DAY_TRADE"]
+    trade_type: Literal["CASH", "DAY_TRADE", "MARGIN"]
     currency: str               # 預設 TWD，僅來源/設定有證據時
     quantity: int
     unit_price: Decimal
@@ -311,7 +311,8 @@ class Trade:
 ### 4.4 正規化規則
 
 - `symbol_and_name` 拆為股票代碼及名稱；股票代碼始終為字串。
-- `現股買進/賣出`、`現沖買進/賣出` 經 `side_map` → BUY／SELL；`trade_type_map` → CASH／DAY_TRADE；其他語意一律先列未支援例外（`unsupported_sides`／`UNSUPPORTED_TRADE_TYPE`）。
+- `現股買進/賣出`、`現沖買進/賣出`、`融資買進/賣出`（已映射 Profile）經 `side_map` → BUY／SELL；`trade_type_map` → CASH／DAY_TRADE／MARGIN；其他語意一律先列未支援例外（`unsupported_sides`／`UNSUPPORTED_TRADE_TYPE`）。融券等未授權標籤不得猜測映射。
+- 標準 CSV（`standard_trade_csv_v1`）`trade_type` 欄可為 `CASH`／`DAY_TRADE`／`MARGIN`；MARGIN 保留來源成交價金、淨收付、費稅、利息，不得改寫為 CASH。
 - 玉山次列代號：來源數值取絕對值後轉整數字串（如 `-4971.0` → `4971`）；禁止以 float 科學記號或帶小數點字串入庫。
 - 現沖股數、單價、成交金額、手續費、交易稅採與現股相同正規化；費用用來源值，不重算不分攤。
 - `臺幣`／`TWD` 標準化為 `TWD`；未知幣別不得推定。無幣別欄時僅在 profile 明示 `default_currency` 時使用。
@@ -352,7 +353,7 @@ CREATE TABLE IF NOT EXISTS trades (
     trade_time TEXT,                -- 可空；原始有值才填
     trade_sequence INTEGER,         -- 無可信順序時 NULL
     side TEXT NOT NULL CHECK (side IN ('BUY','SELL')),
-    trade_type TEXT NOT NULL CHECK (trade_type IN ('CASH', 'DAY_TRADE')),
+    trade_type TEXT NOT NULL CHECK (trade_type IN ('CASH', 'DAY_TRADE', 'MARGIN')),
     currency TEXT NOT NULL,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     unit_price_txt TEXT NOT NULL,
@@ -388,7 +389,8 @@ ON trades(account_id, symbol, currency, trade_date, trade_time);
 
 ### 6.1 Scope 與排序
 
-分組鍵：`account_id, symbol, currency, trade_type`；CASH 與 DAY_TRADE 為獨立 pool。
+分組鍵：`account_id, symbol, currency, trade_type`；CASH、DAY_TRADE、MARGIN 為獨立 pool。
+- **MARGIN（FR-15 Stage 1）**：僅入庫與隔離；`run_fifo` **略過** MARGIN 組（**禁止**落入 `_run_cash_group`）。每筆略過之 MARGIN 須寫入非阻擋 `reconciliation_issues`（`issue_code=MARGIN_EXCLUDED_FROM_FIFO`，`severity=warning`）；AllocationRun 為 `completed_with_warnings`（無其他 blocking 時）；Audit／CLI 須揭露 `margin_excluded_count`。MARGIN FIFO Adapter／本金片段投影＝後續 Stage；未完成前財務報表須拒絕誤稱完整輸出（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 `--allow-partial` 繞過）。
 
 - **CASH（Two-Pass）**：按交易日處理。
   - **Pass 1（不變）**：每日先以**開盤前可用庫存**（含期初 lot 與先前日期買進剩餘）沖減當日全部 SELL，再將當日 BUY 入庫；Pass 1 **不**用當日 BUY 解套當日 SELL。即使來源有 `trade_time`／`trade_sequence`，亦不依真實成交時間穿插買賣。同側決定性會計穩定鍵 `_cash_day_sort_key`＝`(trade_time or "", trade_sequence or INF, source_order, trade_id)`：有 time／seq 時僅用於**同側**排序；`source_order`／CSV 列號**不得**宣稱＝真實成交時間。同日缺序**不再**標 `ORDER_AMBIGUITY`。Pass 1 配對之 `match_type=STANDARD_FIFO`。
@@ -962,6 +964,24 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 匯出閘 | `REVIEW_REQUIRED`／`BLOCKING` **不得**匯出；**禁止** Allow Partial／`--allow-partial` 繞過；`PASS_WITH_WARNING` 可匯出且**不**標 DRAFT |
 | 選單 UX | 複委託子選單：預覽／確認匯入、FIFO、財務四態預覽、年度 Excel、個股分檔／合併 Excel；支援取消、錯誤輸入提示、服務失敗呈現；確認採嚴格 y/Y／n/N；**成功／失敗／空資料／取消／錯誤皆須停留待按鍵確認後才返回選單** |
 | 非範圍 | 正式 Migration、正式 CB／TW DB 存取、Push／PR／Merge、改寫 Stage 2～5 Accepted Candidate、台股財務／FIFO／Allow Partial 語意變更 |
+
+### 9.4 融資 MARGIN（FR-15）
+
+> **狀態（2026-12-08）**：Stage 1＝Delta Candidate＠`74fae2d`（原 `3404ef9` 保留；CR-B01 CLEARED；見 TDD_STATUS §1.107～1.108）。正式 DB Migration **未授權**。
+
+#### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr15_stage1_margin_ingest` |
+| Schema | `trade_type IN ('CASH','DAY_TRADE','MARGIN')`；Alembic `d4e5f6a7b8c9`（開發／UAT／Disposable） |
+| 標準 CSV | `standard_trade_csv_v1` v2；ADD 可含 `MARGIN`；18 欄原值保留；空白帳戶→既有 default |
+| 券商 Profile | 明確映射 `融資買進`／`融資賣出`→BUY／SELL＋MARGIN：`esun_xlsx_v1`／`fubon_csv_v1`／`capital_csv_v1`／`statement_html_v1`／`sinopac_xlsx_v1`（v2）。**不**猜測 `資買`／`資賣`／融券標籤 |
+| FIFO | 重用既有核心；MARGIN 組略過；不建第二套 FIFO |
+| 報表閘 | 帳戶／代號範圍含 MARGIN 時，detail／annual／stock 財務報表拒絕（Stage 1） |
+| 非範圍 | MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 Migration、UPDATE／DELETE、VP-TR-009 |
+
+**後續 Stage（未授權）**：依 PRD FR-15 產品契約實作本金反推、Allocation 片段扣除、報表投影；成數僅輔助分析。
 
 ## 10. CLI 介面約定
 
