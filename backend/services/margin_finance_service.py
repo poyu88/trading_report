@@ -105,6 +105,9 @@ def run_has_stage1_margin_exclusion(session: Session, run_id: str) -> bool:
     return row is not None
 
 
+_USABLE_ALLOCATION_RUN_STATUSES = frozenset({"completed", "completed_with_warnings"})
+
+
 def assert_run_usable_for_margin_finance(
     session: Session, run: AllocationRun, account_id: str
 ) -> ReconciliationIssue | None:
@@ -114,6 +117,20 @@ def assert_run_usable_for_margin_finance(
             issue_code="MARGIN_RUN_ACCOUNT_MISMATCH",
             severity="blocking",
             detail={"run_id": run.id, "account_id": account_id},
+        )
+    if run.status not in _USABLE_ALLOCATION_RUN_STATUSES:
+        return ReconciliationIssue(
+            issue_code="MARGIN_RUN_STATUS_NOT_USABLE",
+            severity="blocking",
+            detail={
+                "run_id": run.id,
+                "status": run.status,
+                "usable": sorted(_USABLE_ALLOCATION_RUN_STATUSES),
+                "message": (
+                    "AllocationRun 未完成或不合法，不得作為有效完整配對；"
+                    "請重新執行 FIFO（不刪除歷史 Evidence）"
+                ),
+            },
         )
     if run.algorithm_version != ALGORITHM_VERSION:
         return ReconciliationIssue(

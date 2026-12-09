@@ -152,10 +152,11 @@ def compute_buy_capitals(
 def compute_sell_repay(
     trade: MarginTradeAmounts,
 ) -> tuple[dict[str, Decimal] | None, ReconciliationIssue | None]:
-    """賣出償還本金＝成交價金－費稅利息－交割淨收入。
+    """賣出償還本金＝成交價金－費稅利息－實際交割淨收入。
 
-    正負號：不以 abs 掩蓋。樣本賣出淨收入為正（投資人現金回收）。
-    負號淨收入語意未另裁示 → ``MARGIN_SETTLEMENT_SIGN_ANOMALY``。
+    Owner 裁示（2026-12-09）：合法負數賣出交割金額代表實際額外支付，
+    **保留正負號、不以 abs 掩蓋**；負交割 ≠ 負融資本金。
+    償還本金仍須 ≥ 0；本金異常／不守恆依既有契約拒絕。
     """
     if trade.net_settlement is None:
         return None, ReconciliationIssue(
@@ -165,28 +166,19 @@ def compute_sell_repay(
             detail={"side": "SELL", "message": "缺少交割（淨收付），無法推算償還本金"},
         )
     net = trade.net_settlement
-    if net < 0:
-        return None, ReconciliationIssue(
-            issue_code=ISSUE_MARGIN_SIGN_ANOMALY,
-            severity="blocking",
-            trade_id=trade.trade_id,
-            detail={
-                "side": "SELL",
-                "net_settlement": str(net),
-                "message": (
-                    "賣出交割淨收入為負；不以絕對值掩蓋；"
-                    "合法負現金流語意未裁示，停止本筆本金推算"
-                ),
-            },
-        )
     fees_tax_interest = trade.commission + trade.tax + trade.interest
+    # 保留原始正負號：repay＝gross－fees－net（net 為負時 repay 增大）
     repay = trade.gross_amount - fees_tax_interest - net
     if repay < 0:
         return None, ReconciliationIssue(
             issue_code=ISSUE_MARGIN_NEGATIVE_PRINCIPAL,
             severity="blocking",
             trade_id=trade.trade_id,
-            detail={"repay_principal": str(repay)},
+            detail={
+                "repay_principal": str(repay),
+                "net_settlement": str(net),
+                "message": "推得負償還本金；負交割合法但不代表負融資本金",
+            },
         )
     return {
         "gross": trade.gross_amount,
@@ -203,6 +195,8 @@ def _invalidate(out: MarginFinanceProjection) -> MarginFinanceProjection:
     """Blocking 診斷不得冒充有效財務成果。"""
     if out.blocking:
         out.fragments = []
+        for row in out.remaining_lots:
+            row["diagnostic_only"] = True
     return out
 
 
@@ -218,10 +212,12 @@ def project_margin_finance(
         - 成交價金分割重用 TRUNC；買入／賣出均納入剩餘／未配對殘量股數。
         - 本金禁止比例／固定成數；完整消耗買入承接剩餘；賣出最後片段以償還本金反推。
         - 逐片段：投入＝交割本金＋第一片段買費；回收＝賣出價金－償還本金－第一片段賣費稅息。
-        - Blocking 時清空 fragments，不冒充有效成果。
+        - ``unsold=None`` 略過 unsold 交叉核對；明確 ``[]``／清單須含 0 股與缺 lot。
+        - Blocking 時清空 fragments；remaining 僅診斷（``diagnostic_only``）。
     """
     out = MarginFinanceProjection()
-    unsold = list(unsold or [])
+    unsold_provided = unsold is not None
+    unsold_list: list[LotRemaining] = list(unsold) if unsold_provided else []
 
     margin_allocs = [
         a
@@ -289,11 +285,14 @@ def project_margin_finance(
             )
 
     if out.blocking:
+        if unsold_provided:
+            _cross_check_unsold(out, buys, unsold_list)
         _fill_remaining(out, buys)
         return _invalidate(out)
 
     if not margin_allocs:
-        _cross_check_unsold(out, buys, unsold)
+        if unsold_provided:
+            _cross_check_unsold(out, buys, unsold_list)
         _fill_remaining(out, buys)
         return _invalidate(out)
 
@@ -390,6 +389,8 @@ def project_margin_finance(
             sell_frag_gross[sell_id][a.allocation_id] = amt
 
     if out.blocking:
+        if unsold_provided:
+            _cross_check_unsold(out, buys, unsold_list)
         _fill_remaining(out, buys)
         return _invalidate(out)
 
@@ -601,7 +602,8 @@ def project_margin_finance(
                 )
             )
 
-    _cross_check_unsold(out, buys, unsold)
+    if unsold_provided:
+        _cross_check_unsold(out, buys, unsold_list)
     _fill_remaining(out, buys)
 
     if out.blocking:
@@ -616,13 +618,14 @@ def _cross_check_unsold(
     buys: dict[str, _BuyBalance],
     unsold: Sequence[LotRemaining],
 ) -> None:
+    """明確提供 unsold 時完整核對（含 0 股、缺 lot）；未提供（None）不呼叫本函。"""
     unsold_by_buy: dict[str, int] = defaultdict(int)
     for lot in unsold:
         if lot.buy_trade_id:
             unsold_by_buy[lot.buy_trade_id] += lot.available
     for buy_id, bal in buys.items():
         uq = unsold_by_buy.get(buy_id, 0)
-        if uq and uq != bal.rem_qty:
+        if uq != bal.rem_qty:
             out.issues.append(
                 ReconciliationIssue(
                     issue_code=ISSUE_MARGIN_UNSOLD_MISMATCH,
@@ -631,7 +634,10 @@ def _cross_check_unsold(
                     detail={
                         "unsold_qty": uq,
                         "projected_remaining_qty": bal.rem_qty,
-                        "message": "FIFO unsold 與本金投影剩餘股數不一致",
+                        "message": (
+                            "FIFO unsold 與本金投影剩餘股數不一致"
+                            "（含 0 股／缺少 lot）"
+                        ),
                     },
                 )
             )

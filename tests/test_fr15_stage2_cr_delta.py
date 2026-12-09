@@ -178,7 +178,10 @@ def test_cr_b02_per_fragment_settlement_pnl_and_conservation() -> None:
         == Decimal(60000)
     )
     # 不把整筆 s1 淨收付誤標為片段淨收付欄（已移除該誤用欄位語意）
-    assert not hasattr(f1, "sell_net_proceeds") or True
+    assert not hasattr(f1, "sell_net_proceeds")
+    # 逐片段金額與剩餘：兩賣後應無庫存
+    assert proj.remaining_lots == []
+    assert f1.quantity == 400 and f2.quantity == 600
 
 
 def test_cr_b03_unmatched_sell_blocking_not_valid_finance() -> None:

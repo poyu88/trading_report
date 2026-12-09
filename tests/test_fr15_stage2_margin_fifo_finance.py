@@ -205,38 +205,38 @@ def test_margin_fifo_multi_buy_one_sell() -> None:
 
 
 def test_buy_sell_capital_formulas_synthetic_equivalent() -> None:
-    """結構等價於私人樣本智邦：交割投入／融資本金／償還本金／損益。"""
+    """真正合成測資：交割投入／融資本金／償還本金／損益守恆。"""
     buy = _amt(
         "b",
         side="BUY",
         qty=1000,
-        price="175",
-        gross="175000",
-        commission="249",
-        net="70249",
+        price="120",
+        gross="120000",
+        commission="150",
+        net="48150",
         symbol="SYN1",
     )
     sell = _amt(
         "s",
         side="SELL",
         qty=1000,
-        price="162.5",
-        gross="162500",
-        commission="231",
-        tax="487",
-        interest="387",
-        net="56395",
+        price="100",
+        gross="100000",
+        commission="120",
+        tax="200",
+        interest="80",
+        net="27600",
         symbol="SYN1",
     )
     bc, bi = compute_buy_capitals(buy)
     sc, si = compute_sell_repay(sell)
     assert bi is None and si is None
     assert bc is not None and sc is not None
-    assert bc["delivery_principal"] == Decimal(70000)
-    assert bc["margin_principal"] == Decimal(105000)
-    assert sc["repay_principal"] == Decimal(105000)
+    assert bc["delivery_principal"] == Decimal(48000)
+    assert bc["margin_principal"] == Decimal(72000)
+    assert sc["repay_principal"] == Decimal(72000)
     assert sc["repay_principal"] - bc["margin_principal"] == Decimal(0)
-    assert Decimal(56395) - Decimal(70249) == Decimal(-13854)
+    assert Decimal(27600) - Decimal(48150) == Decimal(-20550)
 
 
 def test_project_single_complete_pair_and_fees_first_slice() -> None:
@@ -244,21 +244,21 @@ def test_project_single_complete_pair_and_fees_first_slice() -> None:
         "b",
         side="BUY",
         qty=1000,
-        price="175",
-        gross="175000",
-        commission="249",
-        net="70249",
+        price="120",
+        gross="120000",
+        commission="150",
+        net="48150",
     )
     sell = _amt(
         "s",
         side="SELL",
         qty=1000,
-        price="162.5",
-        gross="162500",
-        commission="231",
-        tax="487",
-        interest="387",
-        net="56395",
+        price="100",
+        gross="100000",
+        commission="120",
+        tax="200",
+        interest="80",
+        net="27600",
     )
     alloc = Allocation(
         run_id="r",
@@ -269,19 +269,19 @@ def test_project_single_complete_pair_and_fees_first_slice() -> None:
         quantity=1000,
         sequence_no=1,
     )
-    proj = project_margin_finance([alloc], {"b": buy, "s": sell})
+    proj = project_margin_finance([alloc], {"b": buy, "s": sell}, unsold=[])
     assert proj.blocking is False
     assert len(proj.fragments) == 1
     f = proj.fragments[0]
-    assert f.margin_principal_fragment == Decimal(105000)
-    assert f.delivery_principal_fragment == Decimal(70000)
-    assert f.buy_commission == Decimal(249)
-    assert f.sell_commission == Decimal(231)
-    assert f.sell_tax == Decimal(487)
-    assert f.interest == Decimal(387)
-    assert f.buy_input == Decimal(70249)
-    assert f.sell_recovery == Decimal(56395)
-    assert f.settlement_pnl == Decimal(-13854)
+    assert f.margin_principal_fragment == Decimal(72000)
+    assert f.delivery_principal_fragment == Decimal(48000)
+    assert f.buy_commission == Decimal(150)
+    assert f.sell_commission == Decimal(120)
+    assert f.sell_tax == Decimal(200)
+    assert f.interest == Decimal(80)
+    assert f.buy_input == Decimal(48150)
+    assert f.sell_recovery == Decimal(27600)
+    assert f.settlement_pnl == Decimal(-20550)
     assert proj.remaining_lots == []
     assert proj.valid is True
 
@@ -337,45 +337,48 @@ def test_project_multi_buy_one_sell_complete_then_last_infer() -> None:
 
 
 def test_project_remaining_inventory_totals() -> None:
+    """合成剩餘庫存合計（非私人樣本金額）。"""
     b1 = _amt(
         "b1",
         side="BUY",
         qty=2000,
-        price="115",
-        gross="230000",
-        commission="327",
-        net="92327",
+        price="100",
+        gross="200000",
+        commission="200",
+        net="80200",
         symbol="X1",
     )
     b2 = _amt(
         "b2",
         side="BUY",
-        qty=10000,
-        price="32.85",
-        gross="328500",
-        commission="468",
-        net="131968",
+        qty=5000,
+        price="40",
+        gross="200000",
+        commission="200",
+        net="80200",
         symbol="X2",
     )
     b3 = _amt(
         "b3",
         side="BUY",
-        qty=10000,
-        price="31.5",
-        gross="315000",
-        commission="448",
-        net="126448",
+        qty=5000,
+        price="50",
+        gross="250000",
+        commission="250",
+        net="100250",
         symbol="X2",
     )
-    proj = project_margin_finance([], {"b1": b1, "b2": b2, "b3": b3})
-    assert sum(r["quantity"] for r in proj.remaining_lots) == 22000
+    # unsold=None：略過交叉核對，僅投影剩餘
+    proj = project_margin_finance([], {"b1": b1, "b2": b2, "b3": b3}, unsold=None)
+    assert proj.valid is True
+    assert sum(r["quantity"] for r in proj.remaining_lots) == 12000
     gross = sum(Decimal(r["remaining_gross"]) for r in proj.remaining_lots)
-    assert gross == Decimal(873500)
+    assert gross == Decimal(650000)
     delivery_inputs = sum(
         Decimal(proj.buy_capitals[r["buy_trade_id"]]["delivery_input"])
         for r in proj.remaining_lots
     )
-    assert delivery_inputs == Decimal(350743)
+    assert delivery_inputs == Decimal(260650)
 
 
 def test_project_missing_net_and_negative_sign_no_abs_mask() -> None:
@@ -393,11 +396,14 @@ def test_project_missing_net_and_negative_sign_no_abs_mask() -> None:
     assert caps2 is None
     assert issue2 is not None and issue2.issue_code == ISSUE_MARGIN_SIGN_ANOMALY
 
+    # Owner：合法負賣出交割；repay＝100000－0－(－5)＝100005
     sell = _amt(
         "s", side="SELL", qty=1000, price="100", gross="100000", commission="0", net="-5"
     )
     sc, si = compute_sell_repay(sell)
-    assert sc is None and si is not None and si.issue_code == ISSUE_MARGIN_SIGN_ANOMALY
+    assert si is None and sc is not None
+    assert sc["repay_principal"] == Decimal(100005)
+    assert sc["net_proceeds"] == Decimal(-5)
 
 
 def test_project_unmatched_sell_no_fiction() -> None:
