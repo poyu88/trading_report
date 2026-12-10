@@ -1845,7 +1845,8 @@
 | 正式匯入／正式 FIFO／正式報表 | **未**執行 |
 | 目錄處置 | 僅盤點與建議；未搬移或刪除歷史檔 |
 | Delta Candidate | **`7928fed`**（`7928fed17c1e11627d1573d58555836245fdd1a8`）— `fix：拒絕台股 CLI 寫入複委託正式路徑` |
-| Freeze | **LOCKED** @ `7928fed`；Freeze tip 於本列提交後補登 |
+| Freeze | **LOCKED** @ `7928fed`；Freeze tip＝`1107073` |
+| PR／CI | PR [#34](https://github.com/poyu88/trading_report/pull/34) OPEN；HEAD `1107073`；CI [run 48542293756](https://github.com/poyu88/trading_report/actions/runs/48542293756) ruff／pytest SUCCESS；CI pytest **716 passed／9 skipped**／45.90s。未 Merge |
 
 ### 1.124 Production Readiness — Pre-Import Closeout（本任務）
 
