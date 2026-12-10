@@ -248,7 +248,7 @@ def test_cr_b02_cash_day_trade_settlement_equivalence_reuse() -> None:
 def test_mixed_annual_summary_readback_expected_totals(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """投入 132180／回收 151520／損益 19340／報酬率 14.63%。"""
+    """摘要採成交價金成本：投入 180180／回收 199520／損益 19340／10.73%。"""
     monkeypatch.setenv("TRADING_SOURCE_ARCHIVE_DIR", str(tmp_path / "arch"))
     session = _session(tmp_path, "mix_sum.db")
     path = _write_standard_csv(tmp_path / "mix.csv", _mixed_cash_margin_rows())
@@ -262,10 +262,10 @@ def test_mixed_annual_summary_readback_expected_totals(
         today=date(2024, 12, 31),
     )
     summary = _read_annual_summary_row(annual)
-    assert summary["settled_cost"] == Decimal("132180.00")
-    assert summary["settled_income"] == Decimal("151520.00")
+    assert summary["settled_cost"] == Decimal("180180.00")
+    assert summary["settled_income"] == Decimal("199520.00")
     assert summary["realized_pnl"] == Decimal("19340.00")
-    assert summary["settled_profit_rate"] == Decimal("0.1463")
+    assert summary["settled_profit_rate"] == Decimal("0.1073")
 
 
 def test_detail_annual_stock_layouts_readback_finance_fields(

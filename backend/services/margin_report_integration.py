@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -26,6 +27,60 @@ from backend.services.margin_finance_service import (
 from backend.services.margin_safety import count_margin_trades
 
 MARGIN_FINANCE_PROJECTION_INVALID = "MARGIN_FINANCE_PROJECTION_INVALID"
+MARGIN_REPORT_CROSS_VALIDATE_FAIL = "MARGIN_REPORT_CROSS_VALIDATE_FAIL"
+_RATIO_PLACES = Decimal("0.0001")
+
+
+def interest_accrual_days(buy_date: date, sell_date: date) -> int:
+    """計息天數＝賣出日−買入日−1（排除買賣當日）。"""
+    return (sell_date - buy_date).days - 1
+
+
+def compute_margin_annual_rate(
+    interest: Decimal | None,
+    margin_principal: Decimal | None,
+    *,
+    buy_date: date,
+    sell_date: date,
+) -> Decimal | None:
+    """O 欄融資年息＝利息÷融資本金÷計息天數×365；非法分母留白。"""
+    if interest is None or margin_principal is None:
+        return None
+    if margin_principal <= 0:
+        return None
+    days = interest_accrual_days(buy_date, sell_date)
+    if days <= 0:
+        return None
+    return (interest / margin_principal / Decimal(days) * Decimal(365)).quantize(
+        _RATIO_PLACES, rounding=ROUND_HALF_UP
+    )
+
+
+def assert_margin_row_cross_validates(
+    *,
+    cost: Decimal,
+    income: Decimal,
+    profit: Decimal,
+    margin_principal: Decimal,
+    frag: MarginFragmentProjection,
+) -> None:
+    """交叉驗證：R＝settlement_pnl；P−N＝buy_input；Q−N＝sell_recovery；異常不強制平帳。"""
+    from backend.services.report_finance import q2
+
+    expected_buy_input = q2(cost - margin_principal)
+    expected_sell_recovery = q2(income - margin_principal)
+    if (
+        profit != frag.settlement_pnl
+        or expected_buy_input != frag.buy_input
+        or expected_sell_recovery != frag.sell_recovery
+    ):
+        raise TradingReportError(
+            f"{MARGIN_REPORT_CROSS_VALIDATE_FAIL}：allocation_id={frag.allocation_id}；"
+            f"R={profit} vs settlement_pnl={frag.settlement_pnl}；"
+            f"P-N={expected_buy_input} vs buy_input={frag.buy_input}；"
+            f"Q-N={expected_sell_recovery} vs sell_recovery={frag.sell_recovery}；"
+            "不得強制平帳"
+        )
 
 
 @dataclass(frozen=True)

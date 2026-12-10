@@ -315,21 +315,61 @@ def project_detail_rows(
 
             note = PARTIAL_MATCH_NOTE if (is_first_sell and sell.trade_id in sell_has_residual) else None
             margin_amount: Decimal | None = None
+            margin_annual_rate: Decimal | None = None
+            # 現股 N 視為 0 → T＝R/P＝S；融資 T＝R/(P−N)
+            own_capital_base = cost
+            actual_return_rate: Decimal | None = None
 
             frag = None
             if overlay is not None:
                 frag = overlay.by_alloc.get(alloc.allocation_id)
             if frag is not None:
-                # Stage 2 已算完：覆寫交割投入／回收／損益／報酬率／融資本金／費用
+                from backend.services.margin_report_integration import (
+                    assert_margin_row_cross_validates,
+                    compute_margin_annual_rate,
+                )
+
+                # 費用／利息沿用 Stage 2 第一片段值；P／Q 維持成交價金±費用（不覆寫為交割投入／回收）
                 buy_commission = frag.buy_commission
                 sell_commission = frag.sell_commission
                 sell_tax = frag.sell_tax
                 interest = frag.interest
-                cost = frag.buy_input
-                income = frag.sell_recovery
-                profit = frag.settlement_pnl
-                profit_rate = frag.own_capital_return_rate
+                cost = q2(frag.buy_gross_fragment + frag.buy_commission)
+                income = q2(
+                    frag.sell_gross_fragment
+                    - frag.sell_commission
+                    - frag.sell_tax
+                    - frag.interest
+                )
+                profit = q2(income - cost)
                 margin_amount = frag.margin_principal_fragment
+                assert_margin_row_cross_validates(
+                    cost=cost,
+                    income=income,
+                    profit=profit,
+                    margin_principal=margin_amount,
+                    frag=frag,
+                )
+                profit_rate = None
+                if cost > 0:
+                    profit_rate = (profit / cost).quantize(
+                        RATIO_PLACES, rounding=ROUND_HALF_UP
+                    )
+                own_capital_base = q2(cost - margin_amount)
+                margin_annual_rate = compute_margin_annual_rate(
+                    interest,
+                    margin_amount,
+                    buy_date=buy_date,
+                    sell_date=sell.trade_date,
+                )
+
+            if own_capital_base > 0:
+                actual_return_rate = (profit / own_capital_base).quantize(
+                    RATIO_PLACES, rounding=ROUND_HALF_UP
+                )
+            elif frag is None and cost > 0 and profit_rate is not None:
+                # CASH／DAY_TRADE：N 視為 0，T 與 S 相等
+                actual_return_rate = profit_rate
 
             rows.append(
                 DetailRow(
@@ -347,12 +387,12 @@ def project_detail_rows(
                     sell_tax=sell_tax,
                     interest=interest,
                     margin_amount=margin_amount,
-                    margin_annual_rate=None,
+                    margin_annual_rate=margin_annual_rate,
                     cost=cost,
                     income=income,
                     profit=profit,
                     profit_rate=profit_rate,
-                    actual_return_rate=None,
+                    actual_return_rate=actual_return_rate,
                     broker=broker,
                     market_correlation=None,
                     note=note,

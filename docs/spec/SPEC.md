@@ -1007,9 +1007,11 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | Stage ID | `fr15_stage3_margin_excel_reports` |
 | 報表範圍 | Detail／Annual／Stock（含個股分檔與合併）；CASH／DAY_TRADE／MARGIN **共用**既有 A～W；**不**建融資專屬報表；**不**改標準 CSV／空白模板 |
 | 財務來源 | 重用 Stage 2 `project_margin_finance`／`project_margin_finance_for_account`；**Writer 禁止**重算本金／費用分配／逐片段損益 |
-| 已結清映射 | E＝融資；P＝`buy_input`；Q＝`sell_recovery`；R＝`settlement_pnl`；S＝`own_capital_return_rate`（可負／＜−100%）；N＝`margin_principal_fragment`；T 空白；費稅息欄＝Stage 2 第一片段值 |
-| 未結清映射 | 庫存成本＝成交價金（＋既有買費政策）；損益／賣出欄留白；N＝剩餘融資本金（若有） |
-| 摘要 | 已結清整體獲利率＝`Σprofit/Σsettled_cost`（＝總損益÷總實際投入加權）；不平均個別報酬率；分母≤0 不虛構 |
+| 已結清映射（Owner UAT Delta 2026-12-10） | E＝融資；M＝原始利息（第一片段）；N＝`margin_principal_fragment`；O＝利息÷N÷計息天數×365（計息天數＝賣出日−買入日−1；非法分母留白）；P＝買入片段成交價金＋買費；Q＝賣出片段成交價金−賣出費稅利息；R＝Q−P；S＝R÷P；T＝R÷(P−N)；費稅息不重分配 |
+| 交叉驗證 | R＝Stage 2 `settlement_pnl`；P−N＝`buy_input`；Q−N＝`sell_recovery`；真正異常**不得**強制平帳 |
+| CASH／DAY_TRADE | N 視為 0 → S＝T；既有成交價金±費用口徑 |
+| 未結清映射 | 庫存成本＝成交價金（＋既有買費政策）；損益／賣出欄留白；N＝剩餘融資本金（若有）；O 空白 |
+| 摘要 | 已結清整體獲利率＝`Σprofit/Σsettled_cost`（成交價金成本基礎之欄位語意）；不與實際投入基礎混用；不平均個別報酬率；分母≤0 不虛構 |
 | 閘門 | 有 MARGIN 須有效投影；無效／blocking → 拒絕輸出；**不得** Allow Partial 繞過；解除暫時「未實作」整戶拒絕 |
 | Run 狀態閘 | Detail／Annual／Stock **皆**重用 Stage 2 `assert_run_usable_for_margin_finance`（含 status／fingerprint／版本／Stage1 舊 Run）；`running`／`completed_with_issues` 等不得進入融資有效財務投影；過濾後純投影**不得**略過此閘 |
 | CASH／DAY_TRADE | 既有成交價金±費用結果與來源實際交割金額等價時**沿用**既有計算（不另建計算器）；MARGIN 仍用 Stage 2 交割投影 |

@@ -171,20 +171,28 @@ def test_excel_readback_settled_margin_matches_projection(
     xlsx, _, _ = generate_detail_report(session, acct, tmp_path / "rb_out")
     wb = load_workbook(xlsx, data_only=True)
     ws = wb.active
-    # row 2 = first data；E=5, N=14, P=16, Q=17, R=18, S=19
+    # row 2：P／Q＝成交價金±費用；R＝settlement_pnl；T＝own_capital（P−N）
     assert ws.cell(2, 5).value == "融資"
     assert Decimal(str(ws.cell(2, 14).value)) == frag.margin_principal_fragment
-    assert Decimal(str(ws.cell(2, 16).value)) == frag.buy_input
-    assert Decimal(str(ws.cell(2, 17).value)) == frag.sell_recovery
+    assert Decimal(str(ws.cell(2, 16).value)) == (
+        frag.buy_gross_fragment + frag.buy_commission
+    )
+    assert Decimal(str(ws.cell(2, 17).value)) == (
+        frag.sell_gross_fragment
+        - frag.sell_commission
+        - frag.sell_tax
+        - frag.interest
+    )
     assert Decimal(str(ws.cell(2, 18).value)) == frag.settlement_pnl
-    assert Decimal(str(ws.cell(2, 19).value)) == frag.own_capital_return_rate
+    assert Decimal(str(ws.cell(2, 20).value)) == frag.own_capital_return_rate
     assert ws.cell(2, 19).number_format == "0.00%"
+    assert ws.cell(2, 20).number_format == "0.00%"
 
 
 def test_negative_settlement_excel_not_blocking(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Owner 合成：損益 −50400、報酬率 −1.2569（顯示 −125.69%）。"""
+    """Owner 合成：損益 −50400；S＝成交價金獲利率；T＝自有資金 −125.69%。"""
     monkeypatch.setenv("TRADING_SOURCE_ARCHIVE_DIR", str(tmp_path / "arch"))
     session = _session(tmp_path, "neg.db")
     path = _write_standard_csv(
@@ -223,8 +231,9 @@ def test_negative_settlement_excel_not_blocking(
     ws = load_workbook(xlsx, data_only=True).active
     assert ws.cell(2, 5).value == "融資"
     assert Decimal(str(ws.cell(2, 18).value)) == Decimal("-50400.00")
-    assert Decimal(str(ws.cell(2, 19).value)) == Decimal("-1.2569")
-    assert ws.cell(2, 19).number_format == "0.00%"
+    assert Decimal(str(ws.cell(2, 19).value)) == Decimal("-0.5035")
+    assert Decimal(str(ws.cell(2, 20).value)) == Decimal("-1.2569")
+    assert ws.cell(2, 20).number_format == "0.00%"
 
 
 def test_mixed_cash_margin_labels_and_weighted_summary(

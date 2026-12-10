@@ -312,10 +312,11 @@
 
 - Stage ID＝`fr15_stage3_margin_excel_reports`；見 SPEC §9.4.3；證據見 TDD_STATUS §1.115。
 - CASH／DAY_TRADE／MARGIN **共用**既有 Detail／Annual／Stock 報表（A～W）；以交易類別區分；**不**建融資專屬報表；**不**改標準 CSV／空白模板。
-- 重用 Stage 2 唯讀 Finance Projection；**Writer 不重算**本金／費用／逐片段損益。
-- 已結清 MARGIN：成本／收入／損益／獲利率＝交割投入／回收／`settlement_pnl`／`own_capital_return_rate`；N＝融資本金片段；E＝融資。
+- 重用 Stage 2 唯讀 Finance Projection；**Writer 不重算**本金／費用分配；報表欄位語意見 Owner UAT Delta。
+- 已結清 MARGIN：P／Q＝成交價金±費用；R＝Q−P（須＝`settlement_pnl`）；S＝R÷P；T＝R÷(P−N)；N＝融資本金；O＝融資年息輔助試算；E＝融資；M＝原始利息。
+- 交叉驗證：P−N＝`buy_input`；Q−N＝`sell_recovery`；異常不強制平帳。
 - 未結清 MARGIN：庫存成本仍以**成交價金**為基礎；損益欄留白。
-- 整體獲利率＝有效配對片段總損益÷總實際投入（摘要既有 `Σprofit/Σsettled_cost`）；不平均個別報酬率；分母不合法不虛構。
+- 摘要採既有欄位語意（成交價金成本基礎）；不與實際投入基礎混用；不平均個別報酬率；分母不合法不虛構。
 - 保留合法負交割及＜−100% 報酬率；不重複扣除已含於交割之費稅息。
 - 有效投影後解除暫時 `MARGIN_FINANCE_NOT_IMPLEMENTED`；無效投影／本金異常仍阻擋，**不得** Allow Partial 繞過。
 - Detail／Annual／Stock 融資路徑重用 Stage 2 Run 狀態閘（`assert_run_usable_for_margin_finance`）；過濾投影不得略過。

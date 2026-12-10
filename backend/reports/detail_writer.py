@@ -110,9 +110,10 @@ def write_detail_row_cells(ws: Worksheet, r_idx: int, row: DetailRow) -> None:
             cell.number_format = "yyyy-mm-dd"
         if c_idx == 3:
             cell.number_format = "@"
-        if c_idx in (6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18) and value is not None:
+        if c_idx in (6, 8, 9, 11, 12, 13, 14, 16, 17, 18) and value is not None:
             cell.number_format = "#,##0.00"
-        if c_idx in (19, 20) and value is not None:
+        # O 融資年息／S 獲利率／T 實際報酬率：比率格式（可負／＜−100%）
+        if c_idx in (15, 19, 20) and value is not None:
             cell.number_format = "0.00%"
 
 
