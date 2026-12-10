@@ -1828,6 +1828,34 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.114 FR-15 Stage 2 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-10：正式授權 PR #31 Merge、合併後驗證及 Final Closeout；接受全部 Non-blocking Notes |
+| 基準 | Base `40f30e2`；PR HEAD／Freeze tip＝`bcfa231`（Freeze 登錄 `15e6f19`）；Accepted Candidate＝`e17fefa`；PR CI `48340918397` SUCCESS；mergeable **CLEAN**；Blocking **0** |
+| Development Regression | **673 passed／1 skipped**（Exit 0；Final Delta 本機；與 Independent **分列**） |
+| Independent Regression | **662 passed／9 skipped**（Independent CR 環境；與 Development **分列**；不得混稱） |
+| Development／ChatGPT／Independent CR | 均 **PASS WITH NOTES**；CR-B01～B04＝**CLEARED** |
+| 歷史 FAIL／Delta Evidence | 原 Candidate `1816707`／Freeze `efa8274`／ChatGPT FAIL；Delta `0c0c8cf`／`c22cdc0`；Final Delta `e17fefa`／`15e6f19` **保留**（未改寫 Git 歷史） |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；Candidate／Freeze／Remediation 歷史 **保留** |
+| PR | [#31](https://github.com/poyu88/trading_report/pull/31) **MERGED** |
+| Merge Commit | **`241d485`** — `Merge pull request #31 from poyu88/feature/fr15-stage2-margin-fifo-finance` |
+| Accepted Product Candidate | **`e17fefa`**（master ancestor；`backend`／`tests`／`pyproject.toml`／`uv.lock`／`alembic`／`configs` vs Merge tip **零 diff**） |
+| 本機／遠端 master（Merge 後） | tip＝**`241d485`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | （Push Closeout 後補登） |
+| Owner UAT | **PASS WITH NOTES**：Stage1 舊 Run 拒用且 Evidence 保留；FIFO 重配 `87c96300-3664-4bd7-959f-29069c63b64f` completed／issues 0；Projection valid；智邦 1000／margin 105000／delivery 70000／投入 70249／回收 56395／損益 −13854／利息 387／報酬率 −19.72%；剩餘 22000／gross 873500／margin 524000／delivery 349500／交割投入 350743；買入成交價金守恆差 0；合成負交割償還 60000／損益 −50400／報酬率 −125.69%／本金差 0；年度報表完整＋Allow Partial 均擋；個股報表依 Independent CR 證據（非本輪 Owner 親測） |
+| Owner Final Acceptance | **ACCEPTED** |
+| Stage 2 結案 | **CLOSED WITH NOTES** |
+| FR-15 母功能 | **尚未完成**（Stage 3 等**未授權**；≠ 宣告母功能 CLOSED） |
+| 正式 DB／Migration | 寫入閘門仍拒絕 `data/trading.db`；唯讀核對：現有正式庫 **無**可用 `alembic_version` 列、trades CHECK **無** `MARGIN`；**未**執行正式 Migration |
+| Non-blocking Notes（接受） | 舊報表閘及 FIFO 提示文案；買入負交割未裁示；永豐 `資買` GAP；報酬率顯示格式；測試環境差異；Owner UAT DB 已存在較新 Run；個股報表非本輪 Owner 親測；正式 Migration 未授權 |
+| Evidence（保留） | `data/uat/fr15_stage2_owner_uat/`（含 `owner_uat.db`）；`output/uat_fr15_stage2_owner/`；Stage1 來源 DB 未改；臨時驗收腳本／READY 於 `_temp/.../20261209_fr15_stage2_owner_uat_prep/`（可重建說明另保留於 UAT 目錄）；私人樣本不入 Git |
+| Temporary Artifact Cleanup | **保留**：Owner UAT DB／匯出／財務 CSV／必要 Evidence／READY。**清理**：本輪可重建 `_temp/.../20261209_fr15_stage2*` 內 pytest 日誌、private_verify disposable DB、smoke 用可重建中間檔（見 Closeout 執行）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／Stage1 Owner UAT |
+| Closeout 文件 Commit | （本 doc Commit 後填入） |
+| master tip（Closeout 後） | （補登 tip） |
+| 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 3** |
+
 ### 1.113 FR-15 Stage 2 — Final Delta（Owner 負交割裁示＋B03 缺口）
 
 | 項目 | 結果 |
@@ -1841,8 +1869,9 @@
 | Final Delta Candidate | **`e17fefa`**（`e17fefacedd5412d30e5767e6e59c318b5004dc0`） |
 | Freeze tip | **`15e6f19`** |
 | 歷史保留 | `1816707`／`efa8274`／`0c0c8cf`／`c22cdc0`／ChatGPT FAIL／Delta Evidence **不刪不改寫** |
-| 非範圍 | Merge／Stage 3／Excel 解鎖／正式 Migration／重寫 FIFO／本金比例 |
+| 非範圍 | （當下）Merge／Stage 3／Excel 解鎖／正式 Migration／重寫 FIFO／本金比例 — Merge／Closeout 見 §1.114 |
 | Evidence | Temp `…\_temp\trading_report\20261209_fr15_stage2_final_delta\`（若產出）；私人樣本不入 Git |
+| ChatGPT／Independent | Final Delta 後均 **PASS WITH NOTES**；CR-B01～B04 **CLEARED**（結案見 §1.114） |
 
 **Development CR（PASS WITH NOTES）**
 

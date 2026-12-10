@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-09）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝本輪 Development／ChatGPT CR Delta／**Final Delta**（Owner 負交割裁示；FIFO Adapter＋本金投影；報表閘仍保留至 Stage 3）。正式 DB Migration **未授權**。**FR-15 母功能尚未完成**。原 Candidate `1816707`／Freeze `efa8274`／Delta `0c0c8cf`／ChatGPT FAIL／Delta Evidence **保留**。
+> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114；報表閘仍保留至 Stage 3）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。歷史 Candidate／FAIL／Delta Evidence **保留**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 

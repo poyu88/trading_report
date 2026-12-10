@@ -298,15 +298,15 @@
 - **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009（Stage 1 當下）。
 - Stage 1＝**CLOSED WITH NOTES**；後續見 Stage 2。
 
-**Stage 2（本輪）— FIFO Adapter／MARGIN Finance Projection**
+**Stage 2 — FIFO Adapter／MARGIN Finance Projection＝CLOSED WITH NOTES**
 
-- Stage ID＝`fr15_stage2_margin_fifo_finance`；見 SPEC §9.4.2；證據見 TDD_STATUS §1.111～§1.112。
+- Stage ID＝`fr15_stage2_margin_fifo_finance`；見 SPEC §9.4.2；證據見 TDD_STATUS §1.111～§1.114。
+- Accepted Candidate＠`e17fefa`；PR [#31](https://github.com/poyu88/trading_report/pull/31) **MERGED**（Merge `241d485`）。
 - 完整重用既有 FIFO Two-Pass 核心；MARGIN 獨立 pool；`ALGORITHM_VERSION` 不變。
-- 本金／交割／**逐片段交割損益**投影：`backend/services/margin_finance.py`（禁止比例／固定成數／float；費稅利息第一片段；TRUNC 納入剩餘／未配對殘量）。
-- 唯讀服務：`margin_finance_service.project_margin_finance_for_account`（DB＋有效 Allocation → Projection）；Stage 1 排除 Run 須重配、不刪 Evidence。
-- 調整 Stage 1 排除 Warning；Preview 交易分類顯示融資筆數。
-- **保留**財務報表安全閘至 Stage 3；**不**含 Excel 報表整合、永豐未知縮寫、正式 Migration。
-- ChatGPT CR FAIL＠原 Candidate `1816707`／Freeze `efa8274` Evidence **保留**；Delta Remediation 見 §1.112。
+- 本金／交割／**逐片段交割損益**投影：`backend/services/margin_finance.py`；唯讀 `margin_finance_service`；Stage 1 排除 Run 須重配、不刪 Evidence。
+- Owner 裁示允許合法負賣出交割；**保留**財務報表安全閘至 Stage 3。
+- Stage 2＝**CLOSED WITH NOTES**；FR-15 母功能**尚未完成**（Stage 3 等**未授權**）。
+- 歷史 FAIL／Delta Evidence（`1816707`／`efa8274`／`0c0c8cf` 等）**保留**。
 
 **產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**
 
@@ -398,7 +398,7 @@
 - **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
 - **P0 / Milestone 3d — 複委託交易管理（FR-14）**：**CLOSED WITH NOTES**（Accepted＠`6e41b15`；Merge `c844a13`／PR #28；§1.102）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。正式 Migration／正式 CB DB 啟用 **另案**。與台股 DB／契約隔離。
-- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`／PR #30；§1.110）。母功能**未**完成；FIFO Adapter／Finance Projection／正式 Migration＝後續 Stage／另案。
+- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`／PR #30；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Merge `241d485`／PR #31；§1.114）。母功能**未**完成；報表整合（Stage 3）／正式 Migration＝後續 Stage／另案。
 - **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14／FR-15 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 
