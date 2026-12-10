@@ -1846,7 +1846,9 @@
 | 跨產品閘門 | 開發模式 CB 指向正式 CB、台股開發／正式模式指向正式 CB、正式 CB 指向正式 TW，皆 exit 1；其後兩庫雜湊不變 |
 | 正式匯入／正式 FIFO／正式報表 | **未**執行。合成驗證僅在 `tmp_path` monkeypatch 正式路徑 |
 | Product Candidate | **`39138b3`**（`39138b3700b57be20f0e8ff6929e1dbe38e57864`）— `add：啟用複委託正式 CLI 與正式選單入口` |
-| Freeze | **LOCKED** @ `39138b3`；Freeze tip 以本節文件 Commit 為準 |
+| Freeze | **LOCKED** @ `39138b3`；Freeze tip＝`6834cdd` |
+| PR／CI | PR [#35](https://github.com/poyu88/trading_report/pull/35) OPEN；Freeze HEAD `6834cdd`；CI [run 48567122492](https://github.com/poyu88/trading_report/actions/runs/48567122492) ruff／pytest SUCCESS；CI pytest **723 passed／9 skipped**／45.67s。未 Merge |
+| 唯讀檢查附註 | `trading.db` 主檔雜湊與 mtime 未變；`trading.db-shm` 於唯讀 integrity 檢查後 mtime 更新。未單獨刪除 WAL／SHM |
 | PENDING 保留 | VP-TR-009 及既有私人資料驗收維持 PENDING |
 | 禁止 | 讀取私人交易；匯入正式交易；執行正式 FIFO；產出正式報表；未授權 Merge |
 
