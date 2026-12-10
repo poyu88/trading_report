@@ -1844,6 +1844,8 @@
 | 正式空庫 | integrity `ok`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`；CB 正式庫不存在 |
 | 正式匯入／正式 FIFO／正式報表 | **未**執行 |
 | 目錄處置 | 僅盤點與建議；未搬移或刪除歷史檔 |
+| Delta Candidate | **`7928fed`**（`7928fed17c1e11627d1573d58555836245fdd1a8`）— `fix：拒絕台股 CLI 寫入複委託正式路徑` |
+| Freeze | **LOCKED** @ `7928fed`；Freeze tip 於本列提交後補登 |
 
 ### 1.124 Production Readiness — Pre-Import Closeout（本任務）
 
