@@ -30,7 +30,7 @@ DETAIL_FIELDS: list[FieldDef] = [
     FieldDef("L", "交易稅", "emptyable_number"),
     FieldDef("M", "利息", "emptyable_number"),
     FieldDef("N", "融資金額", "emptyable_number"),
-    FieldDef("O", "融資年息", "emptyable_number"),
+    FieldDef("O", "融資年息", "emptyable_ratio"),
     FieldDef("P", "成本", "number"),
     FieldDef("Q", "收入", "emptyable_number"),
     FieldDef("R", "損益", "emptyable_number"),

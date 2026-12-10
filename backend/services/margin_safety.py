@@ -1,4 +1,4 @@
-"""FR-15 Stage 1：MARGIN 下游安全閘（禁止誤當 CASH／誤稱完整融資財務報表）。"""
+"""FR-15：MARGIN 報表安全閘（Stage 3：有效投影可產檔；無效投影阻擋）。"""
 
 from __future__ import annotations
 
@@ -6,37 +6,67 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.db.models import TradeRow
-from backend.domain.exceptions import TradingReportError
 
 MARGIN_FINANCE_NOT_IMPLEMENTED = "MARGIN_FINANCE_NOT_IMPLEMENTED"
+MARGIN_FINANCE_PROJECTION_INVALID = "MARGIN_FINANCE_PROJECTION_INVALID"
 
 
 def count_margin_trades(session: Session, account_id: str) -> int:
-    """回傳帳戶內 ``trade_type=MARGIN`` 筆數。"""
+    """回傳帳戶內 trade_type=MARGIN 的筆數。"""
     return int(
         session.scalar(
             select(func.count())
             .select_from(TradeRow)
-            .where(TradeRow.account_id == account_id, TradeRow.trade_type == "MARGIN")
+            .where(
+                TradeRow.account_id == account_id,
+                TradeRow.trade_type == "MARGIN",
+            )
         )
         or 0
     )
 
 
-def assert_margin_finance_reports_allowed(session: Session, account_id: str) -> None:
-    """Stage 1 未完成融資財務投影前，禁止輸出誤稱完整的財務報表。
-
-    Args:
-        session: DB session。
-        account_id: 帳戶 ID。
-
-    Raises:
-        TradingReportError: 帳戶存在 MARGIN 交易且融資財務投影尚未實作。
-    """
-    n = count_margin_trades(session, account_id)
-    if n > 0:
-        raise TradingReportError(
-            f"{MARGIN_FINANCE_NOT_IMPLEMENTED}：帳戶含 {n} 筆 MARGIN 交易；"
-            "FR-15 Stage 1 僅支援入庫／安全隔離，尚未實作融資 FIFO Adapter／"
-            "Finance Projection，不得輸出誤稱完整的財務報表。"
+def count_margin_trades_for_symbol(
+    session: Session, account_id: str, symbol: str
+) -> int:
+    """回傳帳戶＋代號內 trade_type=MARGIN 的筆數。"""
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(TradeRow)
+            .where(
+                TradeRow.account_id == account_id,
+                TradeRow.symbol == symbol,
+                TradeRow.trade_type == "MARGIN",
+            )
         )
+        or 0
+    )
+
+
+def assert_margin_finance_reports_allowed(
+    session: Session, account_id: str
+) -> None:
+    """帳戶含 MARGIN 時須有有效 Finance Projection；無效則 raise（Allow Partial 不可繞過）。
+
+    Stage 3：廢除暫時「未實作」閘；改為要求有效投影。實際 overlay 由
+    ``require_margin_overlay_for_account`` 載入。
+    """
+    from backend.services.margin_report_integration import (
+        require_margin_overlay_for_account,
+    )
+
+    require_margin_overlay_for_account(session, account_id)
+
+
+def assert_margin_finance_reports_allowed_for_symbol(
+    session: Session, account_id: str, symbol: str
+) -> None:
+    """個股報表：帳戶＋代號含 MARGIN 時須有有效投影。"""
+    if count_margin_trades_for_symbol(session, account_id, symbol) == 0:
+        return
+    from backend.services.margin_report_integration import (
+        require_margin_overlay_for_account,
+    )
+
+    require_margin_overlay_for_account(session, account_id)

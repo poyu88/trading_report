@@ -301,8 +301,9 @@ def format_fifo_match_account_line(row: FifoMatchAccountResult) -> str:
     )
     if row.margin_excluded_count > 0:
         base += (
-            f"｜融資排除={row.margin_excluded_count}"
-            f"（共 {row.margin_excluded_count} 筆融資交易尚未參與 FIFO 配對，非配對失敗）"
+            f"｜歷史Stage1融資排除={row.margin_excluded_count}"
+            f"（共 {row.margin_excluded_count} 筆為歷史 Stage1 略過紀錄；"
+            "現行 MARGIN 應重配後參與 FIFO，非配對失敗）"
         )
     if row.error:
         base += f"｜錯誤={row.error}"

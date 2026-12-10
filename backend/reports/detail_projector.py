@@ -41,6 +41,8 @@ class TradeView:
 def _trade_type_label(trade_type: str) -> str:
     if trade_type == "DAY_TRADE":
         return "現沖"
+    if trade_type == "MARGIN":
+        return "融資"
     return "現股"
 
 
@@ -99,6 +101,8 @@ def project_detail_rows(
     allocations: Iterable[AllocationView],
     unsold: Iterable[LotRemaining],
     opening_lots: Iterable[OpeningLotView] | None = None,
+    *,
+    margin_overlay: object | None = None,
 ) -> list[DetailRow]:
     """投影主明細 A～W 列（已配對片段＋未售買進殘量）。
 
@@ -110,10 +114,21 @@ def project_detail_rows(
         allocations: FIFO 配對片段。
         unsold: 未售買進／期初殘量。
         opening_lots: 可選期初庫存視圖（配對到 lot 時需要）。
+        margin_overlay: 可選 ``MarginReportOverlay``；已結清 MARGIN 覆寫
+            P／Q／R／S／N／費用；未結清僅可填 N（剩餘融資本金）。Writer 不重算。
 
     Returns:
         ``DetailRow`` 清單（無公式列、無加總列）。
     """
+    from backend.services.margin_report_integration import (
+        MarginReportOverlay,
+        remaining_margin_amount,
+    )
+
+    overlay: MarginReportOverlay | None = None
+    if isinstance(margin_overlay, MarginReportOverlay):
+        overlay = margin_overlay
+
     trade_map = {t.trade_id: t for t in trades}
     lot_map = {o.lot_id: o for o in (opening_lots or [])}
     alloc_list = sorted(allocations, key=lambda a: a.sequence_no)
@@ -227,6 +242,16 @@ def project_detail_rows(
                 buy_commission = Decimal(0)
 
             cost = compute_cost(buy_gross, buy_commission)
+            unsettled_margin_n: Decimal | None = None
+            if (
+                overlay is not None
+                and buy_trade_id
+                and key.startswith("buy:")
+                and trade_map[buy_trade_id].trade_type == "MARGIN"
+            ):
+                unsettled_margin_n = remaining_margin_amount(
+                    overlay.remaining_by_buy.get(buy_trade_id)
+                )
 
             if kind == "unsold" or alloc is None:
                 rows.append(
@@ -244,7 +269,7 @@ def project_detail_rows(
                         sell_commission=None,
                         sell_tax=None,
                         interest=None,
-                        margin_amount=None,
+                        margin_amount=unsettled_margin_n,
                         margin_annual_rate=None,
                         cost=cost,
                         income=None,
@@ -289,6 +314,62 @@ def project_detail_rows(
                 profit_rate = (profit / cost).quantize(RATIO_PLACES, rounding=ROUND_HALF_UP)
 
             note = PARTIAL_MATCH_NOTE if (is_first_sell and sell.trade_id in sell_has_residual) else None
+            margin_amount: Decimal | None = None
+            margin_annual_rate: Decimal | None = None
+            # 現股 N 視為 0 → T＝R/P＝S；融資 T＝R/(P−N)
+            own_capital_base = cost
+            actual_return_rate: Decimal | None = None
+
+            frag = None
+            if overlay is not None:
+                frag = overlay.by_alloc.get(alloc.allocation_id)
+            if frag is not None:
+                from backend.services.margin_report_integration import (
+                    assert_margin_row_cross_validates,
+                    compute_margin_annual_rate,
+                )
+
+                # 費用／利息沿用 Stage 2 第一片段值；P／Q 維持成交價金±費用（不覆寫為交割投入／回收）
+                buy_commission = frag.buy_commission
+                sell_commission = frag.sell_commission
+                sell_tax = frag.sell_tax
+                interest = frag.interest
+                cost = q2(frag.buy_gross_fragment + frag.buy_commission)
+                income = q2(
+                    frag.sell_gross_fragment
+                    - frag.sell_commission
+                    - frag.sell_tax
+                    - frag.interest
+                )
+                profit = q2(income - cost)
+                margin_amount = frag.margin_principal_fragment
+                assert_margin_row_cross_validates(
+                    cost=cost,
+                    income=income,
+                    profit=profit,
+                    margin_principal=margin_amount,
+                    frag=frag,
+                )
+                profit_rate = None
+                if cost > 0:
+                    profit_rate = (profit / cost).quantize(
+                        RATIO_PLACES, rounding=ROUND_HALF_UP
+                    )
+                own_capital_base = q2(cost - margin_amount)
+                margin_annual_rate = compute_margin_annual_rate(
+                    interest,
+                    margin_amount,
+                    buy_date=buy_date,
+                    sell_date=sell.trade_date,
+                )
+
+            if own_capital_base > 0:
+                actual_return_rate = (profit / own_capital_base).quantize(
+                    RATIO_PLACES, rounding=ROUND_HALF_UP
+                )
+            elif frag is None and cost > 0 and profit_rate is not None:
+                # CASH／DAY_TRADE：N 視為 0，T 與 S 相等
+                actual_return_rate = profit_rate
 
             rows.append(
                 DetailRow(
@@ -305,13 +386,13 @@ def project_detail_rows(
                     sell_commission=sell_commission,
                     sell_tax=sell_tax,
                     interest=interest,
-                    margin_amount=None,
-                    margin_annual_rate=None,
+                    margin_amount=margin_amount,
+                    margin_annual_rate=margin_annual_rate,
                     cost=cost,
                     income=income,
                     profit=profit,
                     profit_rate=profit_rate,
-                    actual_return_rate=None,
+                    actual_return_rate=actual_return_rate,
                     broker=broker,
                     market_correlation=None,
                     note=note,
@@ -338,11 +419,19 @@ def project_fifo_trace_rows(
     allocations: Iterable[AllocationView],
     unsold: Iterable[LotRemaining],
     opening_lots: Iterable[OpeningLotView] | None = None,
+    *,
+    margin_overlay: object | None = None,
 ) -> list[FifoTraceRow]:
     """產出 MATCHED／UNSOLD_BUY／UNMATCHED_SELL 配套列。"""
     trade_map = {t.trade_id: t for t in trades}
     alloc_list = sorted(allocations, key=lambda a: a.sequence_no)
-    detail_rows = project_detail_rows(trades, allocations, unsold, opening_lots)
+    detail_rows = project_detail_rows(
+        trades,
+        allocations,
+        unsold,
+        opening_lots,
+        margin_overlay=margin_overlay,
+    )
 
     sell_allocs: dict[str, list[AllocationView]] = defaultdict(list)
     for a in alloc_list:

@@ -304,9 +304,24 @@
 - Accepted Candidate＠`e17fefa`；PR [#31](https://github.com/poyu88/trading_report/pull/31) **MERGED**（Merge `241d485`）。
 - 完整重用既有 FIFO Two-Pass 核心；MARGIN 獨立 pool；`ALGORITHM_VERSION` 不變。
 - 本金／交割／**逐片段交割損益**投影：`backend/services/margin_finance.py`；唯讀 `margin_finance_service`；Stage 1 排除 Run 須重配、不刪 Evidence。
-- Owner 裁示允許合法負賣出交割；**保留**財務報表安全閘至 Stage 3。
-- Stage 2＝**CLOSED WITH NOTES**；FR-15 母功能**尚未完成**（Stage 3 等**未授權**）。
+- Owner 裁示允許合法負賣出交割；財務報表安全閘於 Stage 2 保留、**Stage 3 解鎖**。
+- Stage 2＝**CLOSED WITH NOTES**；後續見 Stage 3。
 - 歷史 FAIL／Delta Evidence（`1816707`／`efa8274`／`0c0c8cf` 等）**保留**。
+
+**Stage 3（本輪）— Excel Report Integration**
+
+- Stage ID＝`fr15_stage3_margin_excel_reports`；見 SPEC §9.4.3；證據見 TDD_STATUS §1.115。
+- CASH／DAY_TRADE／MARGIN **共用**既有 Detail／Annual／Stock 報表（A～W）；以交易類別區分；**不**建融資專屬報表；**不**改標準 CSV／空白模板。
+- 重用 Stage 2 唯讀 Finance Projection；**Writer 不重算**本金／費用分配；報表欄位語意見 Owner UAT Delta。
+- 已結清 MARGIN：P／Q＝成交價金±費用；R＝Q−P（須＝`settlement_pnl`）；S＝R÷P；T＝R÷(P−N)；N＝融資本金；O＝融資年息輔助試算；E＝融資；M＝原始利息。
+- 交叉驗證：P−N＝`buy_input`；Q−N＝`sell_recovery`；異常不強制平帳。
+- 未結清 MARGIN：庫存成本仍以**成交價金**為基礎；損益欄留白。
+- 摘要採既有欄位語意（成交價金成本基礎）；不與實際投入基礎混用；不平均個別報酬率；分母不合法不虛構。
+- 保留合法負交割及＜−100% 報酬率；不重複扣除已含於交割之費稅息。
+- 有效投影後解除暫時 `MARGIN_FINANCE_NOT_IMPLEMENTED`；無效投影／本金異常仍阻擋，**不得** Allow Partial 繞過。
+- Detail／Annual／Stock 融資路徑重用 Stage 2 Run 狀態閘（`assert_run_usable_for_margin_finance`）；過濾投影不得略過。
+- CASH／DAY_TRADE：既有公式與來源實際交割金額等價時沿用（不另建計算器）。
+- **不**含 Stage 4、正式 Migration、全面 CLI 重構。
 
 **產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**
 
@@ -398,7 +413,7 @@
 - **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
 - **P0 / Milestone 3d — 複委託交易管理（FR-14）**：**CLOSED WITH NOTES**（Accepted＠`6e41b15`；Merge `c844a13`／PR #28；§1.102）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。正式 Migration／正式 CB DB 啟用 **另案**。與台股 DB／契約隔離。
-- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`／PR #30；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Merge `241d485`／PR #31；§1.114）。母功能**未**完成；報表整合（Stage 3）／正式 Migration＝後續 Stage／另案。
+- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`／PR #30；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Merge `241d485`／PR #31；§1.114）。Stage 3＝本輪報表整合（§9.4.3／§1.115）。母功能**未**完成；Stage 4／正式 Migration＝後續／另案。
 - **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14／FR-15 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 

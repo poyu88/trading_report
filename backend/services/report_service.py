@@ -84,9 +84,9 @@ def generate_detail_report(
     if not account:
         raise ValueError(f"找不到帳戶：{account_id}")
 
-    from backend.services.margin_safety import assert_margin_finance_reports_allowed
-
-    assert_margin_finance_reports_allowed(session, account_id)
+    from backend.services.margin_report_integration import (
+        require_margin_overlay_for_account,
+    )
 
     if run_id:
         run = session.get(AllocationRun, run_id)
@@ -99,6 +99,11 @@ def generate_detail_report(
         )
     if not run:
         raise ValueError("尚無 FIFO 配對結果，請先執行 match fifo")
+
+    # 有 MARGIN 須有效投影；無效不得 Allow Partial 繞過（Stage 3）
+    margin_overlay = require_margin_overlay_for_account(
+        session, account_id, run_id=run.id
+    )
 
     audit = build_audit(session, account_id, run.id)
     if audit.blocking_issue_count > 0 and not allow_partial:
@@ -166,8 +171,20 @@ def generate_detail_report(
 
     unsold = _compute_unsold(trade_views, alloc_views, lot_views)
 
-    rows = project_detail_rows(trade_views, alloc_views, unsold, lot_views)
-    trace_rows = project_fifo_trace_rows(trade_views, alloc_views, unsold, lot_views)
+    rows = project_detail_rows(
+        trade_views,
+        alloc_views,
+        unsold,
+        lot_views,
+        margin_overlay=margin_overlay,
+    )
+    trace_rows = project_fifo_trace_rows(
+        trade_views,
+        alloc_views,
+        unsold,
+        lot_views,
+        margin_overlay=margin_overlay,
+    )
     draft = allow_partial and audit.blocking_issue_count > 0
     xlsx_path = write_detail_xlsx(rows, output_dir, draft=draft)
     trace_path = write_fifo_trace_xlsx(trace_rows, output_dir)

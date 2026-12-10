@@ -1413,10 +1413,14 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         )
         if margin_total > 0:
             print(
-                f"融資排除合計 {format_display_number(margin_total)} 筆："
-                "融資交易尚未參與 FIFO 配對（非配對失敗；財務投影另 Stage）。"
+                f"歷史 Stage1 融資排除合計 {format_display_number(margin_total)} 筆："
+                "為歷史略過紀錄；現行 MARGIN 應重配後參與 FIFO"
+                "（非配對失敗；財務報表重用有效投影）。"
             )
-        print("（completed_with_issues 不等同配對失敗；融資排除 Warning 亦不視為失敗）")
+        print(
+            "（completed_with_issues 不等同配對失敗；"
+            "歷史 Stage1 融資排除 Warning 亦不視為失敗）"
+        )
         print()
     finally:
         session.close()

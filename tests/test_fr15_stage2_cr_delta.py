@@ -17,7 +17,6 @@ from backend.db.models import (
     TradeRow,
 )
 from backend.db.session import init_db, make_session_factory
-from backend.domain.exceptions import TradingReportError
 from backend.services.allocation_service import match_fifo_for_account
 from backend.services.fifo_matcher import (
     ISSUE_MARGIN_EXCLUDED_FROM_FIFO,
@@ -302,9 +301,8 @@ def test_cr_b04_stage1_exclusion_run_requires_rematch(
     assert len(proj2.fragments) == 1
     assert proj2.fragments[0].settlement_pnl is not None
 
-    # 報表閘仍保留
-    with __import__("pytest").raises(TradingReportError, match="MARGIN_FINANCE_NOT_IMPLEMENTED"):
-        assert_margin_finance_reports_allowed(session, acct)
+    # Stage 3：重配後有效投影 → 報表閘解鎖
+    assert_margin_finance_reports_allowed(session, acct)
 
 
 def test_cr_b04_db_service_read_only_projection(tmp_path: Path, monkeypatch) -> None:

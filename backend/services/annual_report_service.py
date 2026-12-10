@@ -485,7 +485,33 @@ def project_annual_rows_for_account(
 
     unsold = _compute_unsold(trade_views, alloc_asof, lot_views)
     # 僅保留 buy/lot 日期 ≤ as_of 的 unsold（_compute_unsold 已只看傳入集合）
-    detail_rows = project_detail_rows(trade_views, alloc_asof, unsold, lot_views)
+    from backend.services.margin_report_integration import (
+        allocation_views_to_domain,
+        ensure_run_usable_for_margin_reports,
+        require_margin_overlay_from_inputs,
+        trades_to_margin_amounts,
+    )
+
+    margin_overlay = None
+    if any(t.trade_type == "MARGIN" for t in trade_views):
+        ctx = f"annual account_id={account_id} as_of={as_of.isoformat()}"
+        ensure_run_usable_for_margin_reports(session, run, account_id, context=ctx)
+        trade_rows_asof = [
+            t for t in trades if date.fromisoformat(t.trade_date) <= as_of
+        ]
+        margin_overlay = require_margin_overlay_from_inputs(
+            trades_to_margin_amounts(trade_rows_asof),
+            allocation_views_to_domain(run.id, alloc_asof),
+            unsold=unsold,
+            context=ctx,
+        )
+    detail_rows = project_detail_rows(
+        trade_views,
+        alloc_asof,
+        unsold,
+        lot_views,
+        margin_overlay=margin_overlay,
+    )
     year_rows = [r for r in detail_rows if r.buy_date.year == report_year]
 
     lines: list[AnnualLine] = []
@@ -676,8 +702,6 @@ def generate_annual_detail_report(
     as_of_d = resolve_annual_as_of(report_year, as_of, today=today_d)
     _ensure_consistent_read_snapshot(session)
 
-    from backend.services.margin_safety import assert_margin_finance_reports_allowed
-
     accounts: list[Account]
     if account_labels is not None:
         accounts = []
@@ -697,9 +721,7 @@ def generate_annual_detail_report(
     if not accounts:
         raise TradingReportError("沒有可匯出的帳戶")
 
-    for acct in accounts:
-        assert_margin_finance_reports_allowed(session, acct.id)
-
+    # MARGIN 閘門於 project_annual_rows_for_account 依 as-of 過濾後投影驗證
     all_lines: list[AnnualLine] = []
     all_rows: list[DetailRow] = []
     all_exceptions: list[AnnualExceptionRow] = []

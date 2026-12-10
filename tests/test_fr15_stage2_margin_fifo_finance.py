@@ -426,13 +426,12 @@ def test_project_unmatched_sell_no_fiction() -> None:
     assert any(i.issue_code == ISSUE_MARGIN_UNMATCHED_SELL for i in proj.issues)
 
 
-def test_report_guard_still_blocks_stage2(tmp_path, monkeypatch) -> None:
-    import pytest
+def test_report_guard_unlocks_when_projection_valid(tmp_path, monkeypatch) -> None:
+    """Stage 3：有效投影解鎖報表；買入-only MARGIN（合法本金）可產檔。"""
     from sqlalchemy import select
 
     from backend.db.models import TradeRow
     from backend.db.session import init_db, make_session_factory
-    from backend.domain.exceptions import TradingReportError
     from backend.services.allocation_service import match_fifo_for_account
     from backend.services.import_service import apply_import
     from backend.services.margin_safety import (
@@ -449,7 +448,14 @@ def test_report_guard_still_blocks_stage2(tmp_path, monkeypatch) -> None:
         tmp_path / "m.csv",
         [
             _add_row(trade_type="CASH", symbol="0050"),
-            _add_row(trade_type="MARGIN", symbol="2345", net_settlement="40100"),
+            _add_row(
+                trade_type="MARGIN",
+                symbol="2345",
+                commission="100",
+                net_settlement="40100",
+                gross_amount="100000",
+                unit_price="100",
+            ),
         ],
     )
     result = apply_import(session, path, "TEST_BROKER", "TEST_ACCT", "standard_trade_csv_v1")
@@ -460,12 +466,11 @@ def test_report_guard_still_blocks_stage2(tmp_path, monkeypatch) -> None:
     assert count_margin_trades(session, acct) == 1
     match_fifo_for_account(session, acct)
     session.commit()
-    with pytest.raises(TradingReportError, match="MARGIN_FINANCE_NOT_IMPLEMENTED"):
-        assert_margin_finance_reports_allowed(session, acct)
-    with pytest.raises(TradingReportError, match="MARGIN_FINANCE_NOT_IMPLEMENTED"):
-        generate_detail_report(
-            session,
-            acct,
-            tmp_path / "out",
-            allow_partial=True,
-        )
+    assert_margin_finance_reports_allowed(session, acct)
+    xlsx, _, _ = generate_detail_report(
+        session,
+        acct,
+        tmp_path / "out",
+        allow_partial=True,
+    )
+    assert xlsx.exists()
