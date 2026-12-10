@@ -1843,7 +1843,8 @@
 | Merge Commit | **`241d485`** — `Merge pull request #31 from poyu88/feature/fr15-stage2-margin-fifo-finance` |
 | Accepted Product Candidate | **`e17fefa`**（master ancestor；`backend`／`tests`／`pyproject.toml`／`uv.lock`／`alembic`／`configs` vs Merge tip **零 diff**） |
 | 本機／遠端 master（Merge 後） | tip＝**`241d485`**（`git pull --ff-only` 同步） |
-| GitHub CI（master／Merge） | （Push 後補登） |
+| GitHub CI（master／Merge） | **PASS** — [run 48437620692](https://github.com/poyu88/trading_report/actions/runs/48437620692)（ruff／pytest SUCCESS；head `241d485`） |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 48437798865](https://github.com/poyu88/trading_report/actions/runs/48437798865)（tip 含 `cfc400b`／補登；ruff／pytest SUCCESS） |
 | Owner UAT | **PASS WITH NOTES**：Stage1 舊 Run 拒用且 Evidence 保留；FIFO 重配 `87c96300-3664-4bd7-959f-29069c63b64f` completed／issues 0；Projection valid；智邦 1000／margin 105000／delivery 70000／投入 70249／回收 56395／損益 −13854／利息 387／報酬率 −19.72%；剩餘 22000／gross 873500／margin 524000／delivery 349500／交割投入 350743；買入成交價金守恆差 0；合成負交割償還 60000／損益 −50400／報酬率 −125.69%／本金差 0；年度報表完整＋Allow Partial 均擋；個股報表依 Independent CR 證據（非本輪 Owner 親測） |
 | Owner Final Acceptance | **ACCEPTED** |
 | Stage 2 結案 | **CLOSED WITH NOTES** |
@@ -1853,7 +1854,7 @@
 | Evidence（保留） | `data/uat/fr15_stage2_owner_uat/`（含 `owner_uat.db`）；`output/uat_fr15_stage2_owner/`；Stage1 來源 DB 未改；臨時驗收腳本／READY 於 `_temp/.../20261209_fr15_stage2_owner_uat_prep/`（可重建說明另保留於 UAT 目錄）；私人樣本不入 Git |
 | Temporary Artifact Cleanup | **保留**：Owner UAT DB／匯出／財務 CSV／必要 Evidence／READY。**清理**：本輪可重建 `_temp/.../20261209_fr15_stage2*` 內 pytest 日誌、private_verify disposable DB、smoke 用可重建中間檔（見 Closeout 執行）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／Stage1 Owner UAT |
 | Closeout 文件 Commit | **`84b0145`** — `doc：完成 FR-15 Stage2 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`e17fefa`） |
-| master tip（Closeout 後） | **≥ `02524a5`**（Closeout `84b0145`；補登 tip `02524a5`；≠ Merge `241d485`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| master tip（Closeout 後） | **≥ `cfc400b`**（Closeout `84b0145`；補登 tip `cfc400b`；≠ Merge `241d485`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 3** |
 
 ### 1.113 FR-15 Stage 2 — Final Delta（Owner 負交割裁示＋B03 缺口）
