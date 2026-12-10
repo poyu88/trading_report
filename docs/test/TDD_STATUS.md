@@ -1848,7 +1848,7 @@
 | Accepted Product Candidate | **`71484e8`**（財務產品碼＝`8f4bc6f`；`backend`／`tests`／`pyproject.toml`／`uv.lock`／`alembic`／`configs` vs Merge tip **零 diff**；`backend` vs `8f4bc6f` **零 diff**） |
 | 本機／遠端 master（Merge 後） | tip＝**`ba30456`**（`git pull --ff-only` 同步） |
 | GitHub CI（master／Merge） | **PASS** — [run 48456388359](https://github.com/poyu88/trading_report/actions/runs/48456388359)（ruff／pytest SUCCESS；head `ba30456`） |
-| GitHub CI（master／Closeout docs） | （Closeout Commit 後補登） |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 48456679488](https://github.com/poyu88/trading_report/actions/runs/48456679488)（tip 含 `bb10718`／補登；ruff／pytest SUCCESS） |
 | Owner Final Acceptance | **ACCEPTED** |
 | Stage 3 結案 | **CLOSED WITH NOTES** |
 | FR-15 母功能 | **尚未完成**（Stage 4 等**未授權**；≠ 宣告母功能 CLOSED） |
@@ -1858,7 +1858,7 @@
 | Evidence（保留） | `data/uat/fr15_stage3_owner_uat/`（含 `owner_uat.db`／READY／anomaly／archive）；`data/uat/fr15_stage3_offline/`；`output/uat_fr15_stage3_owner/`（含 `final_retest/`）；`output/uat_fr15_stage3/`（歷史／舊語意）；Stage2 來源 UAT **保留**；私人樣本不入 Git |
 | Temporary Artifact Cleanup | **保留**：Owner UAT／Retest 報表／DB／READY／anomaly／歷史 Excel Evidence。**清理**：本輪可重建 `%TEMP%\pytest-of-billh`（2026-12-10）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／Stage1～2 Owner UAT |
 | Closeout 文件 Commit | **`0e96e9c`** — `doc：完成 FR-15 Stage3 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`71484e8`／`8f4bc6f`） |
-| master tip（Closeout 後） | **≥ `0e96e9c`**（Closeout `0e96e9c`；≠ Merge `ba30456`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| master tip（Closeout 後） | **≥ `bb10718`**（Closeout `0e96e9c`；補登 tip `bb10718`；≠ Merge `ba30456`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 4** |
 
 ### 1.118 FR-15 Stage 3 — UAT Delta Review Follow-up（測資去私人化）
