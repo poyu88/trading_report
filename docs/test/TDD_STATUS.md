@@ -1843,7 +1843,8 @@
 | 本機全量 Regression | 本輪結案未重跑；完整套件以 PR／master CI 為準 |
 | 正式匯入／正式 FIFO／正式報表 | **未**執行 |
 | PENDING 保留 | VP-TR-009 及既有私人資料驗收維持 PENDING |
-| Closeout 文件 | 本節；產品碼仍＝Accepted Candidate `8311680` |
+| Closeout 文件 | **`722b1cb`** — `doc：完成複委託正式環境 Merge 後 Final Closeout 紀錄`；產品碼仍＝Accepted Candidate `8311680` |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 48570252850](https://github.com/poyu88/trading_report/actions/runs/48570252850)（ruff／pytest SUCCESS；**730 passed／9 skipped**／62.54s；head `722b1cb`） |
 | 正式 CLI | `uv run python -m backend.cli --production workflow menu`；台股選 `1`，複委託選 `2`。台股亦可 `--production` 子命令操作 `data/trading.db`；複委託以 `--production cb` 操作 `data/complex_brokerage.db` |
 | 狀態 | TW PRODUCTION READY；CB PRODUCTION READY；FORMAL DATABASES EMPTY；OWNER SELF-SERVICE ENABLED；NO PRIVATE TRANSACTION REVIEW；PRE-IMPORT TASK CLOSED |
 | 禁止 | 新增功能；重複 Review；要求 Owner 回傳交易資料或結果 |
