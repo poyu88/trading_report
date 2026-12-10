@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝**CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；Freeze `00e83a4`；Merge `ba30456`／PR #32；§1.119）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**（Stage 4 等**未授權**）。歷史 Candidate／FAIL／Delta Evidence **保留**。
+> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝**CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；Freeze `00e83a4`；Merge `ba30456`／PR #32；§1.119）。Stage 4＝本輪 CLI 整合／端到端驗證（§9.4.4）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。歷史 Candidate／FAIL／Delta Evidence **保留**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
@@ -1019,7 +1019,21 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | as-of／個股 | Annual 對過濾後 Allocation＋unsold 呼叫純投影（先過 Run 閘）；Stock 依代號過濾片段／剩餘 |
 | 非範圍 | Stage 4、正式 Migration、全面 CLI 重構、融資專屬工作表、新增使用者欄位 |
 
-**後續 Stage（未授權）**：Stage 4 等；成數僅輔助分析。
+#### 9.4.4 Stage 4 — CLI Integration／End-to-End Validation
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr15_stage4_cli_e2e` |
+| 目標 | 以一般使用者 CLI（互動／非互動）完成匯入→FIFO→Finance Projection→Detail／Annual／Stock 端到端；重啟後交易、設定與有效 Run 保留 |
+| 重用 | 完整重用既有 FIFO、Stage 2 Finance Projection、Stage 3 報表服務；**不**新建平行計算模組；**不**新增主選單功能；**不**全面重構 CLI |
+| Preview | 須完整顯示現股／現沖／融資分類（繁中標籤）；互動與非互動語意一致 |
+| FIFO 提示 | 現行 MARGIN **納入**配對；僅在出現歷史 Stage1 `MARGIN_EXCLUDED_FROM_FIFO` 時揭露舊排除 Warning；過時「財務未實作」閘文案不得再誤導 |
+| Schema 閘 | 既有開發／隔離 DB 若 trades CHECK 不含 `MARGIN` → 明確 `TW_SCHEMA_INCOMPATIBLE` 提示；**禁止**擅自 Migration／刪除／重建；正式 Migration 另授權 |
+| 報表／閘門 | 延用 §9.4.3；無效融資投影 **不得** Allow Partial 繞過 |
+| 標準 CSV／空白表單／CB | **不變** |
+| 非範圍 | VP-TR-009、永豐未知縮寫、融券、正式 Migration、Merge／母功能結案宣告 |
+
+**後續**：正式 Migration／母功能 Final Closeout 另案；成數僅輔助分析。
 
 ## 10. CLI 介面約定
 

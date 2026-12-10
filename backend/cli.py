@@ -78,6 +78,7 @@ from backend.services.workflow_ux import (
     format_display_number,
     format_history_timestamp,
     format_preview_summary_block,
+    format_trade_type_counts_line,
     label_detect_reason,
     resolve_export_output_path,
     shorten_display_path,
@@ -411,7 +412,7 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
             f"財務合計：股數 {totals.get('quantity')}，成交金額 {totals.get('gross_amount')}，"
             f"手續費 {totals.get('commission')}，交易稅 {totals.get('tax')}，"
             f"利息 {totals.get('interest')}，淨收付 {totals.get('net_settlement')}；"
-            f"trade_type={type_counts}"
+            f"交易分類：{format_trade_type_counts_line(type_counts)}"
         )
         return 0
     if args.import_command == "apply":
@@ -419,6 +420,10 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
         # 確保 DB 存在
         if not db_path.exists():
             init_db(db_path)
+        else:
+            from backend.db.schema_compat import assert_tw_db_schema_compatible
+
+            assert_tw_db_schema_compatible(db_path)
         session = _session(db_path)
         try:
             result = apply_import(session, path, args.broker, args.account, args.profile)
@@ -484,6 +489,9 @@ def _resolve_account_id(session: Session, label: str) -> str:
 def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
     if args.match_command != "fifo":
         return 2
+    from backend.db.schema_compat import assert_tw_db_schema_compatible
+
+    assert_tw_db_schema_compatible(db_path)
     session = _session(db_path)
     try:
         account_id = _resolve_account_id(session, args.account)
@@ -509,6 +517,13 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
                 indent=2,
             )
         )
+        if margin_excluded == 0:
+            print("說明：融資（MARGIN）已納入 FIFO 配對，未再排除。")
+        else:
+            print(
+                "說明：偵測到歷史 Stage1 融資排除 Warning；"
+                "現行融資應重配後參與 FIFO（非配對失敗）。"
+            )
         return 0
     except Exception:
         session.rollback()

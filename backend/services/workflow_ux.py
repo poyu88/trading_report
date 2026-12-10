@@ -226,6 +226,16 @@ def label_trade_type(code: object) -> str:
     return mapping.get(key, format_display_value(code))
 
 
+def format_trade_type_counts_line(type_counts: object) -> str:
+    """Preview／摘要用：完整顯示現股／現沖／融資筆數（缺省視為 0）。"""
+    types = type_counts if isinstance(type_counts, dict) else {}
+    return (
+        f"{label_trade_type('CASH')} {format_display_number(types.get('CASH', 0))}／"
+        f"{label_trade_type('DAY_TRADE')} {format_display_number(types.get('DAY_TRADE', 0))}／"
+        f"{label_trade_type('MARGIN')} {format_display_number(types.get('MARGIN', 0))}"
+    )
+
+
 def label_detect_reason(reason: object) -> str:
     mapping = {
         "single_match": "已辨識",
@@ -344,12 +354,7 @@ def format_preview_summary_block(item: dict) -> str:
             f"賣 {format_display_number(item.get('sell_count', 0))}）"
             "｜非保證可入帳"
         ),
-        (
-            "  交易分類："
-            f"{label_trade_type('CASH')} {format_display_number(types.get('CASH', 0))}／"
-            f"{label_trade_type('DAY_TRADE')} {format_display_number(types.get('DAY_TRADE', 0))}／"
-            f"{label_trade_type('MARGIN')} {format_display_number(types.get('MARGIN', 0))}"
-        ),
+        f"  交易分類：{format_trade_type_counts_line(types)}",
         (
             "  參考資料："
             f"{format_display_number(item.get('reference_count', 0))}｜"
