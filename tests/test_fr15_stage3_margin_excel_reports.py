@@ -267,23 +267,12 @@ def test_mixed_cash_margin_labels_and_weighted_summary(
         ],
     )
     acct = _import_and_match(session, path)
+    # 混合報酬率改讀年度摘要（見 test_fr15_stage3_cr_delta）；此處僅驗類別標籤
     xlsx, _, _ = generate_detail_report(session, acct, tmp_path / "mix_out")
     ws = load_workbook(xlsx, data_only=True).active
     labels = {ws.cell(r, 5).value for r in range(2, ws.max_row + 1)}
     assert "現股" in labels
     assert "融資" in labels
-
-    settled_cost = Decimal(0)
-    settled_pnl = Decimal(0)
-    for r in range(2, ws.max_row + 1):
-        if ws.cell(r, 2).value is None:
-            continue
-        settled_cost += Decimal(str(ws.cell(r, 16).value))
-        settled_pnl += Decimal(str(ws.cell(r, 18).value))
-    weighted = (settled_pnl / settled_cost).quantize(Decimal("0.0001"))
-    # 摘要列若存在於其他 sheet／annual；此處驗證加權定義可自明細還原
-    assert settled_cost > 0
-    assert weighted == (settled_pnl / settled_cost).quantize(Decimal("0.0001"))
 
 
 def test_unsettled_inventory_keeps_gross_cost(

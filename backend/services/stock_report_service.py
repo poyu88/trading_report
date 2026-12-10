@@ -282,22 +282,22 @@ def _project_account_stock_lines(
     ]
 
     unsold = _compute_unsold(trade_views_all, alloc_asof, lot_views)
-    from backend.services.margin_finance_service import run_has_stage1_margin_exclusion
     from backend.services.margin_report_integration import (
-        MARGIN_FINANCE_PROJECTION_INVALID,
         allocation_views_to_domain,
+        ensure_run_usable_for_margin_reports,
         require_margin_overlay_from_inputs,
         trades_to_margin_amounts,
     )
 
     margin_overlay = None
     if any(t.trade_type == "MARGIN" for t in trade_views_all):
-        if run_has_stage1_margin_exclusion(session, run.id):
-            raise TradingReportError(
-                f"{MARGIN_FINANCE_PROJECTION_INVALID}：account_id={account.id}；"
-                "blocking=MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH；"
-                "不得以 Allow Partial 繞過無效融資財務投影"
-            )
+        ctx = (
+            f"stock account_id={account.id} symbols={sorted(symbols)} "
+            f"as_of={as_of.isoformat()}"
+        )
+        ensure_run_usable_for_margin_reports(
+            session, run, account.id, context=ctx
+        )
         # 僅納入代號＋as_of 範圍內交易金額，避免未來賣出被誤判未配對
         scoped_rows = [
             t
@@ -308,10 +308,7 @@ def _project_account_stock_lines(
             trades_to_margin_amounts(scoped_rows),
             allocation_views_to_domain(run.id, alloc_asof),
             unsold=unsold,
-            context=(
-                f"stock account_id={account.id} symbols={sorted(symbols)} "
-                f"as_of={as_of.isoformat()}"
-            ),
+            context=ctx,
         )
     detail_rows = project_detail_rows(
         trade_views_all,

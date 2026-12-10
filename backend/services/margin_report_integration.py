@@ -9,7 +9,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from backend.db.models import TradeRow
+from backend.db.models import AllocationRun, TradeRow
 from backend.domain.exceptions import TradingReportError
 from backend.domain.models import Allocation, LotRemaining, txt_to_decimal
 from backend.services.margin_finance import (
@@ -20,6 +20,7 @@ from backend.services.margin_finance import (
 )
 from backend.services.margin_finance_service import (
     _trade_to_amounts,
+    assert_run_usable_for_margin_finance,
     project_margin_finance_for_account,
 )
 from backend.services.margin_safety import count_margin_trades
@@ -52,6 +53,23 @@ def _raise_invalid(proj: MarginFinanceProjection, *, context: str) -> None:
     raise TradingReportError(
         f"{MARGIN_FINANCE_PROJECTION_INVALID}：{context}；"
         f"blocking={detail}；不得以 Allow Partial 繞過無效融資財務投影"
+    )
+
+
+def ensure_run_usable_for_margin_reports(
+    session: Session,
+    run: AllocationRun,
+    account_id: str,
+    *,
+    context: str,
+) -> None:
+    """重用 Stage 2 Run 狀態／指紋／版本／舊 Run 閘；失敗則 raise（不可 Allow Partial 繞過）。"""
+    bad = assert_run_usable_for_margin_finance(session, run, account_id)
+    if bad is None:
+        return
+    raise TradingReportError(
+        f"{MARGIN_FINANCE_PROJECTION_INVALID}：{context}；"
+        f"blocking={bad.issue_code}；不得以 Allow Partial 繞過無效融資財務投影"
     )
 
 

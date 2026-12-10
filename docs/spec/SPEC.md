@@ -1011,7 +1011,9 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 未結清映射 | 庫存成本＝成交價金（＋既有買費政策）；損益／賣出欄留白；N＝剩餘融資本金（若有） |
 | 摘要 | 已結清整體獲利率＝`Σprofit/Σsettled_cost`（＝總損益÷總實際投入加權）；不平均個別報酬率；分母≤0 不虛構 |
 | 閘門 | 有 MARGIN 須有效投影；無效／blocking → 拒絕輸出；**不得** Allow Partial 繞過；解除暫時「未實作」整戶拒絕 |
-| as-of／個股 | Annual 對過濾後 Allocation＋unsold 呼叫純投影；Stock 依代號過濾片段／剩餘 |
+| Run 狀態閘 | Detail／Annual／Stock **皆**重用 Stage 2 `assert_run_usable_for_margin_finance`（含 status／fingerprint／版本／Stage1 舊 Run）；`running`／`completed_with_issues` 等不得進入融資有效財務投影；過濾後純投影**不得**略過此閘 |
+| CASH／DAY_TRADE | 既有成交價金±費用結果與來源實際交割金額等價時**沿用**既有計算（不另建計算器）；MARGIN 仍用 Stage 2 交割投影 |
+| as-of／個股 | Annual 對過濾後 Allocation＋unsold 呼叫純投影（先過 Run 閘）；Stock 依代號過濾片段／剩餘 |
 | 非範圍 | Stage 4、正式 Migration、全面 CLI 重構、融資專屬工作表、新增使用者欄位 |
 
 **後續 Stage（未授權）**：Stage 4 等；成數僅輔助分析。

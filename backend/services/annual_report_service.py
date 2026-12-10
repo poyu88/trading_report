@@ -485,22 +485,17 @@ def project_annual_rows_for_account(
 
     unsold = _compute_unsold(trade_views, alloc_asof, lot_views)
     # 僅保留 buy/lot 日期 ≤ as_of 的 unsold（_compute_unsold 已只看傳入集合）
-    from backend.services.margin_finance_service import run_has_stage1_margin_exclusion
     from backend.services.margin_report_integration import (
-        MARGIN_FINANCE_PROJECTION_INVALID,
         allocation_views_to_domain,
+        ensure_run_usable_for_margin_reports,
         require_margin_overlay_from_inputs,
         trades_to_margin_amounts,
     )
 
     margin_overlay = None
     if any(t.trade_type == "MARGIN" for t in trade_views):
-        if run_has_stage1_margin_exclusion(session, run.id):
-            raise TradingReportError(
-                f"{MARGIN_FINANCE_PROJECTION_INVALID}：account_id={account_id}；"
-                "blocking=MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH；"
-                "不得以 Allow Partial 繞過無效融資財務投影"
-            )
+        ctx = f"annual account_id={account_id} as_of={as_of.isoformat()}"
+        ensure_run_usable_for_margin_reports(session, run, account_id, context=ctx)
         trade_rows_asof = [
             t for t in trades if date.fromisoformat(t.trade_date) <= as_of
         ]
@@ -508,7 +503,7 @@ def project_annual_rows_for_account(
             trades_to_margin_amounts(trade_rows_asof),
             allocation_views_to_domain(run.id, alloc_asof),
             unsold=unsold,
-            context=f"annual account_id={account_id} as_of={as_of.isoformat()}",
+            context=ctx,
         )
     detail_rows = project_detail_rows(
         trade_views,

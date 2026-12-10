@@ -318,6 +318,8 @@
 - 整體獲利率＝有效配對片段總損益÷總實際投入（摘要既有 `Σprofit/Σsettled_cost`）；不平均個別報酬率；分母不合法不虛構。
 - 保留合法負交割及＜−100% 報酬率；不重複扣除已含於交割之費稅息。
 - 有效投影後解除暫時 `MARGIN_FINANCE_NOT_IMPLEMENTED`；無效投影／本金異常仍阻擋，**不得** Allow Partial 繞過。
+- Detail／Annual／Stock 融資路徑重用 Stage 2 Run 狀態閘（`assert_run_usable_for_margin_finance`）；過濾投影不得略過。
+- CASH／DAY_TRADE：既有公式與來源實際交割金額等價時沿用（不另建計算器）。
 - **不**含 Stage 4、正式 Migration、全面 CLI 重構。
 
 **產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**

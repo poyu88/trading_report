@@ -1828,6 +1828,25 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.116 FR-15 Stage 3 — ChatGPT CR Delta Remediation
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-10：ChatGPT CR FAIL（Blocking 2）Delta；保留原 Candidate／FAIL Evidence |
+| 基準 | PR [#32](https://github.com/poyu88/trading_report/pull/32)；原 Candidate **`75474e9`**；Freeze **`74512cb`**；tip **`4ce7879`**；CI `48440961740` SUCCESS（歷史保留） |
+| ChatGPT CR | **FAIL**；CR-B01 Run 狀態閘；CR-B02 實際交割基礎 |
+| CR-B01 | Annual／Stock 改呼叫 `ensure_run_usable_for_margin_reports`→`assert_run_usable_for_margin_finance`；`completed_with_issues`／`running`／Stage1 舊 Run 三報表皆擋；`allow_partial` 不可繞過 |
+| CR-B02 | 驗證 CASH／DAY_TRADE `compute_cost`／`compute_income` 與來源交割淨額等價（完整／多片段／正負號）→ **一致，沿用既有計算**；不另建計算器；**不**重寫現股契約 |
+| 測試 | `tests/test_fr15_stage3_cr_delta.py`；混合摘要讀回投入 132180／回收 151520／損益 19340／14.63%；移除自我比較斷言 |
+| Targeted | Stage3＋Delta → **15 passed** |
+| Lint | `ruff check .` Exit **0** |
+| REGRESSION | `pytest -q` → **688 passed／1 skipped**／132.36s；Exit **0** |
+| Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review） |
+| Delta Candidate | （本輪 Commit 後補登） |
+| 原 Candidate／FAIL | **`75474e9`／`74512cb`／`4ce7879`／CI 48440961740 保留** |
+| 禁止 | Merge；Stage 4；正式 DB；改寫歷史 |
+| Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
+
 ### 1.115 FR-15 Stage 3 — Excel Report Integration
 
 | 項目 | 結果 |
@@ -1846,14 +1865,15 @@
 | Development CR | **PASS WITH NOTES**（≠ Independent／ChatGPT CR）；Notes：私人驗收僅離線副本；Writer 零重算；無新 Excel 欄 |
 | Product Candidate | **`75474e9`**（`75474e914c3ad3d142bac051e882968a19dfc129`）— `add：完成 FR-15 Stage3 融資 Excel 報表整合`（17 檔；不含 data／input／output） |
 | Candidate Freeze | **LOCKED** @ `75474e9`；Freeze tip＝`74512cb`（Tip 僅允許純文件 Freeze／CR／PR 紀錄；不含業務碼變更） |
-| PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN；head＝`74512cb` |
-| GitHub CI | **PASS** — [run 48440961740](https://github.com/poyu88/trading_report/actions/runs/48440961740)（ruff／pytest SUCCESS） |
+| PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN；head＝`74512cb`（其後 tip／Delta 前進；原 FAIL Evidence **保留**） |
+| GitHub CI | **PASS** — [run 48440961740](https://github.com/poyu88/trading_report/actions/runs/48440961740)（ruff／pytest SUCCESS；原 Candidate 輪） |
+| ChatGPT CR | **FAIL**（Blocking 2）→ Delta 見 §1.116 |
 | 欄位變更 | **無新欄**；E／N／P／Q／R／S 語意增量（MARGIN）；T 仍空白 |
 | 閘門矩陣 | 無 MARGIN→放行；有效投影→Detail／Annual／Stock 可產檔；無效投影→`MARGIN_FINANCE_PROJECTION_INVALID`；`allow_partial` **不可**繞過 |
 | 非範圍 | Merge／Stage 4／正式 Migration／標準 CSV 變更 |
 | Evidence | `output/uat_fr15_stage3/`；UAT 副本；公開合成測；私人樣本不入 Git |
 | 禁止 | Merge；Stage 4；正式 DB／Migration；改寫 Git 歷史 |
-| Gate | **STOP — AWAITING CHATGPT CODE REVIEW** |
+| Gate | 原輪 **STOP — AWAITING CHATGPT CODE REVIEW**（已 FAIL；後續 Delta） |
 
 ### 1.114 FR-15 Stage 2 — Merge & Final Closeout
 
