@@ -1828,25 +1828,37 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.118 FR-15 Stage 3 — UAT Delta Review Follow-up（測資去私人化）
+
+| 項目 | 結果 |
+|---|---|
+| Owner／ChatGPT | UAT Delta 財務 **PASS WITH NOTES**；Blocking 0；唯一待辦＝測資去私人樣貌 |
+| 基準 | Candidate **`8f4bc6f`**／Freeze **`7abc7df`**／tip **`b50c5f6`**／CI `48453647463`（**保留**） |
+| 變更 | **僅** `tests/test_fr15_stage3_uat_column_delta.py`：獨立合成預期；補 CASH／DAY_TRADE／MARGIN Excel 讀回；Detail／Annual／Stock 共用語意；**不改產品碼** |
+| Targeted | `pytest tests/test_fr15_stage3_uat_column_delta.py -q` → **11 passed** |
+| Candidate／Freeze／CI | （本輪 Commit 後補登） |
+| 禁止 | Merge；Stage 4；改寫歷史；改產品碼 |
+| Gate | **STOP — AWAITING CHATGPT DELTA CONFIRMATION** |
+
 ### 1.117 FR-15 Stage 3 — Owner UAT Column Semantics Delta
 
 | 項目 | 結果 |
 |---|---|
 | Owner 授權 | 2026-12-10：UAT 發現 P／Q／S／T／O 語意須修正；維持 A～W；不新增欄 |
 | 基準 | PR [#32](https://github.com/poyu88/trading_report/pull/32)；Delta Candidate `2daf321`／Freeze `1a8362b`／tip `e9e1573`（CR Evidence **保留**） |
-| 契約 | P／Q＝成交價金±費用；R＝Q−P＝`settlement_pnl`；S＝R÷P；T＝R÷(P−N)；O＝利息÷N÷天×365（天＝賣−買−1）；交叉驗證 P−N／Q−N |
+| 契約 | P／Q＝成交價金±費用；R＝Q−P＝`settlement_pnl`；S＝R÷P；T＝R÷(P−N)；O＝利息÷N÷天×365（天＝賣−買−1）；交叉驗證 P−N／Q−N；**共用**於 CASH／DAY_TRADE／MARGIN |
 | 測試 | `tests/test_fr15_stage3_uat_column_delta.py`；既有 Stage3 測對齊新語意 |
-| Targeted | Stage3 相關 → **23 passed**（UAT column＋既有 Stage3） |
+| Targeted | Stage3 相關 → **23 passed**（UAT column＋既有 Stage3；後續 Follow-up 見 §1.118） |
 | Lint | `ruff check .` Exit **0** |
 | REGRESSION | `pytest -q` → **696 passed／1 skipped**／112.62s；Exit **0** |
-| 私人預期（合成等價測） | 智邦：M=387／N=105000／O=6.73%／P=175249／Q=161395／R=−13854／S=−7.91%／T=−19.72%；剩餘 22000／873500／874743 不變 |
-| Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review） |
+| 私人 UAT 對照（不入公開測） | 智邦：M=387／N=105000／O=6.73%／P=175249／Q=161395／R=−13854／S=−7.91%／T=−19.72%；剩餘 22000／873500／874743 |
+| Development CR | **PASS WITH NOTES**；ChatGPT UAT Delta：**PASS WITH NOTES**（財務 Blocking 0） |
 | UAT Column Candidate | **`8f4bc6f`**（`8f4bc6f55415efb6ac0b93772405c7f15ac8443b`）— `fix：修正 FR-15 Stage3 報表 P／Q／S／T／O 欄位語意` |
-| Freeze | **LOCKED** @ `8f4bc6f`；Freeze tip＝`7abc7df`（Tip 僅允許純文件 Freeze／PR／CI 紀錄） |
+| Freeze | **LOCKED** @ `8f4bc6f`；Freeze tip＝`7abc7df`；CI tip＝`b50c5f6` |
 | PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN |
 | GitHub CI | **PASS** — [run 48453647463](https://github.com/poyu88/trading_report/actions/runs/48453647463)（ruff／pytest SUCCESS） |
 | 禁止 | Merge；Stage 4；正式 DB；改寫歷史 |
-| Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
+| Gate | 原輪 **STOP — AWAITING CHATGPT DELTA REVIEW** → Follow-up §1.118 |
 
 ### 1.116 FR-15 Stage 3 — ChatGPT CR Delta Remediation
 
