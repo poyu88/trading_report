@@ -155,9 +155,53 @@ def save_workflow_settings(
     return settings_path
 
 
-def assert_isolated_db_path(db_path: Path) -> None:
-    """拒絕正式 trading.db 作為互動／批次寫入目標。"""
+_PRODUCTION_CLI_MODE = False
+
+
+def set_production_cli_mode(enabled: bool) -> None:
+    """設定目前 CLI 呼叫是否為明示正式模式。"""
+    global _PRODUCTION_CLI_MODE
+    _PRODUCTION_CLI_MODE = bool(enabled)
+
+
+def production_cli_mode() -> bool:
+    """回傳目前是否為明示正式 CLI 模式。"""
+    return _PRODUCTION_CLI_MODE
+
+
+def assert_cli_db_access(db_path: Path, *, production: bool) -> None:
+    """依正式／開發模式檢查資料庫路徑。
+
+    Args:
+        db_path: 目標 SQLite 路徑。
+        production: True 時僅允許正式 ``data/trading.db``。
+
+    Raises:
+        TradingReportError: 路徑不符合目前模式。
+    """
     resolved = db_path.expanduser().resolve()
+    formal = DEFAULT_DB_PATH.resolve()
+    if production:
+        if resolved != formal:
+            raise TradingReportError(
+                "正式模式僅允許 data/trading.db；請勿以 --production 指向開發／測試庫"
+            )
+        return
+    if resolved == formal:
+        raise TradingReportError(
+            "拒絕使用正式 data/trading.db；請指定安全隔離 UAT DB（--db 或設定），"
+            "或明示 --production"
+        )
+
+
+def assert_isolated_db_path(db_path: Path) -> None:
+    """拒絕正式 trading.db 作為互動／批次寫入目標。
+
+    明示 ``--production`` 且目標為正式路徑時放行。
+    """
+    resolved = db_path.expanduser().resolve()
+    if production_cli_mode() and resolved == DEFAULT_DB_PATH.resolve():
+        return
     if resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用正式 data/trading.db；請指定安全隔離 UAT DB（--db 或設定）"

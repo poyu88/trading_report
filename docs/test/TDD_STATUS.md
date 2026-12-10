@@ -1828,6 +1828,29 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.124 Production Readiness — Pre-Import Closeout（本任務）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | master＠`969076d`；分支 `feature/production-readiness-preimport` |
+| RED | `tests/test_production_cli_entry.py`：6 failed／4 passed；失敗原因＝`--production` 尚未存在、正式路徑開發寫入未被拒絕 |
+| GREEN | 新增明示 `--production`；非正式模式拒絕正式路徑；正式模式僅允許 `data/trading.db` |
+| Targeted | production／dev policy／apply-batch／PR29 相關 → **43 passed**；CR 修正後 `tests/test_production_cli_entry.py` 等 → **35 passed**／30.10s；Exit **0** |
+| Lint | `uv run --locked ruff check .` → Exit **0**（CR 修正後工作區與隔離副本皆 Exit **0**） |
+| REGRESSION（隔離 Temp Root 副本，無正式 data） | 首次有效隔離：`uv run --locked pytest -q` → **707 passed／9 skipped**／231.79s；Exit **0**。CR 修正後重跑：**709 passed／9 skipped**／227.43s；Exit **0**。Skipped 原因：`PRIVATE_FIXTURE_UNAVAILABLE`（缺私人 fixture；對應既有私人驗收維持 PENDING，非正式需求本輪範圍） |
+| CR 修正 | 測試隔離 `TRADING_SOURCE_ARCHIVE_DIR`；僅刪除本輪合成歸檔檔；`db backup` 納入正式路徑閘；`_init_tw_schema` 還原 `TRADING_DB_PATH`；正式模式缺庫不自動初始化；批次 `trace_hint` 含 `--production` |
+| 缺庫 RED | `test_production_missing_formal_match_does_not_create_stub` 失敗：正式模式 match 在缺庫時建立 stub（`formal.exists()` 為 True） |
+| 缺庫 GREEN | 正式模式非 `db init` 且目標不存在時拒絕；`tests/test_production_cli_entry.py` → **13 passed**／5.01s；Exit **0** |
+| 最終 REGRESSION（隔離副本） | `uv run --locked pytest -q` → **710 passed／9 skipped**／207.80s；Exit **0**。Skipped 仍為 `PRIVATE_FIXTURE_UNAVAILABLE` |
+| Independent CR | **PASS WITH NOTES**；Blocking **0**。CR-PR-01／02／04／05／07／08／09 **CLEARED**；CR-PR-03／06／10 列為可接受註記。後續 Low：缺庫 match 建 stub 已修；README §3 正式示例改 `--production` |
+| Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）；Notes 同清理採封存複製、歷史測試 DB 仍留於 `data/` 以保留追溯 |
+| Commit／PR／CI | 待本輪提交後補登 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行；空庫維持 `trades=0` |
+| 首次隔離失敗 | 排除 `.git` 時 GOLD-CR-04 因 `git ls-files` 失敗 → **1 failed／706 passed／9 skipped**；補上 git metadata 後重跑通過。此失敗屬環境，非業務斷言弱化 |
+| 正式空庫 | Alembic head `d4e5f6a7b8c9`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`；integrity `ok`；支援 CASH／DAY_TRADE／MARGIN |
+| 正式 FIFO／正式匯入 | **未**執行 |
+| Development CR | 見本輪交付；Independent CR 另列 |
+
 ### 1.123 FR-15 — Merge & Final Closeout（母功能）
 
 | 項目 | 結果 |

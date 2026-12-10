@@ -24,9 +24,43 @@ uv run pytest
 Copy-Item ".\來源檔.xls" ".\input\statement.xls"
 ```
 
+### 1.1 正式台股日常操作（Owner）
+
+正式庫：`data/trading.db`。來源目錄：`input/`。輸出目錄：`output/`。  
+必須在子命令**之前**加上 `--production`。未加此旗標時，正式庫寫入會被拒絕。
+
+```powershell
+# 互動選單（正式台股）
+uv run python -m backend.cli --production workflow menu
+
+# 初始化正式 schema（已存在則升級至最新 migration；不會匯入交易）
+uv run python -m backend.cli --production db init
+
+# Preview（不入庫）／Apply
+uv run python -m backend.cli import preview --file "input\statement.xls" --profile statement_html_v1
+uv run python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "main" --profile statement_html_v1
+
+# 批次 Preview → 確認 → Apply
+uv run python -m backend.cli --production workflow apply-batch --input-dir input
+
+# FIFO 配對
+uv run python -m backend.cli --production match fifo --account "main"
+
+# 標準 CSV 匯出
+uv run python -m backend.cli --production export trades --account "main" --output "output\trades.csv"
+
+# 年度／個股／明細報表
+uv run python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir output
+uv run python -m backend.cli --production report stock --all-symbols --output-dir output
+uv run python -m backend.cli --production report detail --account "main" --output-dir output
+
+# 備份正式庫
+uv run python -m backend.cli --production db backup --output-dir data/backups
+```
+
 ### 2. 標準流程（匯入 → 配對 → 報表）
 
-開發期預設 DB：台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`（缺檔才建立；不覆寫既有庫）。`data/trading.db`／`data/complex_brokerage.db` 為正式 reserved 路徑，workflow 寫入閘門會拒絕。
+開發期預設 DB：台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`（缺檔才建立；不覆寫既有庫）。一般開發／測試流程不得寫入正式 `data/trading.db`。Owner 正式日常操作請加 `--production`（見上方 §1.1）。`data/complex_brokerage.db` 仍為複委託 reserved 路徑，寫入閘門拒絕。
 
 ```powershell
 # 一般啟動互動選單（使用開發預設測試 DB）
@@ -84,10 +118,10 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 
 ```powershell
 # 看稽核／例外摘要
-uv run python -m backend.cli audit --account "main" --db data/trading.db
+uv run python -m backend.cli --production audit --account "main"
 
-# 備份資料庫
-uv run python -m backend.cli db backup --output-dir data/backups --db data/trading.db
+# 備份正式資料庫
+uv run python -m backend.cli --production db backup --output-dir data/backups
 ```
 
 ### 3.1 B1-A 批次操作（互動選單／掃描／批次套用）

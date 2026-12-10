@@ -19,6 +19,7 @@ from backend.config import (
     DEFAULT_OUTPUT_DIR,
     PROJECT_ROOT,
     ensure_dev_tw_db,
+    ensure_production_tw_db,
     resolve_db_path,
 )
 from backend.db.repositories import find_account_by_label
@@ -30,6 +31,7 @@ from backend.services.batch_workflow_service import (
     MOVE_SKIPPED_BY_SETTING,
     ImportArchiveConfig,
     assert_account_cli_safe_for_batch,
+    assert_cli_db_access,
     assert_isolated_db_path,
     assert_tw_import_profile_allowed,
     classify_existing_batch,
@@ -40,9 +42,11 @@ from backend.services.batch_workflow_service import (
     list_import_batch_summaries,
     load_workflow_settings,
     move_source_file_to_bucket,
+    production_cli_mode,
     resolve_account_for_broker,
     save_workflow_settings,
     scan_input_files,
+    set_production_cli_mode,
     verify_archive_file,
 )
 from backend.services.export_service import (
@@ -127,6 +131,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="SQLite 路徑（或設 TRADING_DB_PATH）",
     )
     parser.add_argument("--db", default=None, help="SQLite 路徑（或設 TRADING_DB_PATH）")
+    parser.add_argument(
+        "--production",
+        action="store_true",
+        help="正式台股模式：僅允許 data/trading.db（須置於子命令之前）",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     db = sub.add_parser("db", help="資料庫操作", parents=[db_parent])
@@ -342,25 +351,45 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        production = bool(getattr(args, "production", False))
         if args.command == "cb":
+            if production:
+                print("錯誤：複委託本輪不啟用正式模式", file=sys.stderr)
+                return 1
             return _cmd_cb(args)
-        db_path = resolve_db_path(args.db)
-        if args.command == "db":
-            return _cmd_db(args, db_path)
-        if args.command == "import":
-            return _cmd_import(args, db_path)
-        if args.command == "match":
-            return _cmd_match(args, db_path)
-        if args.command == "report":
-            return _cmd_report(args, db_path)
-        if args.command == "audit":
-            return _cmd_audit(args, db_path)
-        if args.command == "export":
-            return _cmd_export(args, db_path)
-        if args.command == "workflow":
-            return _cmd_workflow(args, db_path)
-        parser.error(f"未知命令：{args.command}")
-        return 2
+        set_production_cli_mode(production)
+        try:
+            db_path = resolve_db_path(args.db, production=production)
+            if _command_needs_db_gate(args):
+                assert_cli_db_access(db_path, production=production)
+            if (
+                production
+                and not (
+                    args.command == "db" and getattr(args, "db_command", None) == "init"
+                )
+                and not db_path.exists()
+            ):
+                raise TradingReportError(
+                    "正式資料庫不存在，請先執行：uv run python -m backend.cli --production db init"
+                )
+            if args.command == "db":
+                return _cmd_db(args, db_path)
+            if args.command == "import":
+                return _cmd_import(args, db_path)
+            if args.command == "match":
+                return _cmd_match(args, db_path)
+            if args.command == "report":
+                return _cmd_report(args, db_path)
+            if args.command == "audit":
+                return _cmd_audit(args, db_path)
+            if args.command == "export":
+                return _cmd_export(args, db_path)
+            if args.command == "workflow":
+                return _cmd_workflow(args, db_path)
+            parser.error(f"未知命令：{args.command}")
+            return 2
+        finally:
+            set_production_cli_mode(False)
     except TradingReportError as exc:
         print(f"錯誤：{exc}", file=sys.stderr)
         return 1
@@ -369,21 +398,43 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
+def _command_needs_db_gate(args: argparse.Namespace) -> bool:
+    """判斷此命令是否會開啟台股資料庫。"""
+    if args.command == "import" and getattr(args, "import_command", None) == "preview":
+        return False
+    if args.command == "export" and getattr(args, "export_command", None) == "template":
+        return False
+    return not (
+        args.command == "workflow" and getattr(args, "workflow_command", None) == "scan"
+    )
+
+
 def _session(db_path: Path) -> Session:
     engine = create_db_engine(db_path)
     return make_session_factory(engine)()
 
 
-def _cmd_db(args: argparse.Namespace, db_path: Path) -> int:
-    if args.db_command == "init":
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        # 以 Alembic migration 建表（測試可用 backend.db.session.init_db）
-        os.environ["TRADING_DB_PATH"] = str(db_path.resolve())
+def _init_tw_schema(db_path: Path) -> str:
+    """以 Alembic head 初始化台股 schema，回傳 integrity_check 結果。"""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    previous = os.environ.get("TRADING_DB_PATH")
+    os.environ["TRADING_DB_PATH"] = str(db_path.resolve())
+    try:
         cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
         cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.resolve().as_posix()}")
         command.upgrade(cfg, "head")
         engine = create_db_engine(db_path)
-        check = integrity_check(engine)
+        return integrity_check(engine)
+    finally:
+        if previous is None:
+            os.environ.pop("TRADING_DB_PATH", None)
+        else:
+            os.environ["TRADING_DB_PATH"] = previous
+
+
+def _cmd_db(args: argparse.Namespace, db_path: Path) -> int:
+    if args.db_command == "init":
+        check = _init_tw_schema(db_path)
         print(f"資料庫已初始化：{db_path}")
         print(f"integrity_check={check}")
         return 0
@@ -419,6 +470,10 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
         path = Path(args.file)
         # 確保 DB 存在
         if not db_path.exists():
+            if production_cli_mode():
+                raise TradingReportError(
+                    "正式資料庫不存在，請先執行：uv run python -m backend.cli --production db init"
+                )
             init_db(db_path)
         else:
             from backend.db.schema_compat import assert_tw_db_schema_compatible
@@ -1096,6 +1151,10 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
     # Preview 後再確認路徑／隔離條件
     assert_isolated_db_path(db_path)
     if not db_path.exists():
+        if production_cli_mode():
+            raise TradingReportError(
+                "正式資料庫不存在，請先執行：uv run python -m backend.cli --production db init"
+            )
         init_db(db_path)
 
     applied: list[dict[str, Any]] = []
@@ -1189,8 +1248,15 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
                     "move_error": move_error,
                     "message": result.message,
                     "trace_hint": (
-                        f'uv run python -m backend.cli --db "{db_path}" '
-                        f"import trace --batch-id {result.batch_id}"
+                        (
+                            "uv run python -m backend.cli --production "
+                            f"import trace --batch-id {result.batch_id}"
+                        )
+                        if production_cli_mode()
+                        else (
+                            f'uv run python -m backend.cli --db "{db_path}" '
+                            f"import trace --batch-id {result.batch_id}"
+                        )
                     ),
                 }
             )
@@ -1907,7 +1973,10 @@ def _run_workflow_menu(db_path: Path) -> int:
 
 def _run_tw_workflow_menu(db_path: Path) -> int:
     try:
-        db_path = ensure_dev_tw_db(db_path)
+        if production_cli_mode():
+            db_path = ensure_production_tw_db(db_path)
+        else:
+            db_path = ensure_dev_tw_db(db_path)
     except TradingReportError as exc:
         print(f"安全閘門：{exc}")
         _tw_wait_return()
@@ -1918,7 +1987,10 @@ def _run_tw_workflow_menu(db_path: Path) -> int:
         clear_terminal_if_tty()
         print("=== 交易報表主選單 ===")
         print()
-        print("模式：開發測試 DB（禁止正式 reserved 路徑）")
+        if production_cli_mode():
+            print("模式：正式台股 DB（data/trading.db）")
+        else:
+            print("模式：開發測試 DB（禁止正式 reserved 路徑）")
         print(f"資料庫：{shorten_display_path(db_path, project_root=PROJECT_ROOT)}")
         print(f"來源：{shorten_display_path(Path(settings.input_dir), project_root=PROJECT_ROOT)}")
         print(f"輸出：{shorten_display_path(Path(settings.output_dir), project_root=PROJECT_ROOT)}")
