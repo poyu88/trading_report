@@ -322,16 +322,19 @@
 - 有效投影後解除暫時 `MARGIN_FINANCE_NOT_IMPLEMENTED`；無效投影／本金異常仍阻擋，**不得** Allow Partial 繞過。
 - Detail／Annual／Stock 融資路徑重用 Stage 2 Run 狀態閘（`assert_run_usable_for_margin_finance`）；過濾投影不得略過。
 - CASH／DAY_TRADE：既有公式與來源實際交割金額等價時沿用（不另建計算器）。
-- Stage 3＝**CLOSED WITH NOTES**；**FR-15 母功能尚未完成**；正式 Migration／全面 CLI 重構 **另案**。
+- Stage 3＝**CLOSED WITH NOTES**；正式 Migration／全面 CLI 重構 **另案**。
 - 歷史 FAIL／Delta／舊財務語意 Evidence（`75474e9`／`2daf321`／`8f4bc6f` 等）**保留**。
 
-**Stage 4（本輪）— CLI Integration／End-to-End Validation**
+**Stage 4 — CLI Integration／End-to-End Validation＝CLOSED WITH NOTES**
 
-- Stage ID＝`fr15_stage4_cli_e2e`；見 SPEC §9.4.4；證據見 TDD_STATUS。
+- Stage ID＝`fr15_stage4_cli_e2e`；見 SPEC §9.4.4；證據見 TDD_STATUS §1.120～§1.122。
+- Accepted Candidate＠`02f5dfe`；PR [#33](https://github.com/poyu88/trading_report/pull/33) **MERGED**（Merge `99ab467`）。
 - 以一般使用者 CLI 驗證：標準回填 CSV／已支援券商原始帳單 → Preview／Apply → FIFO／MARGIN Finance Projection → 標準 CSV 匯出、Detail／Annual／Stock（per_stock／merged）→ 完整模式與 Allow Partial 安全閘 → 關閉重啟後資料與有效 Run 保留。
-- Preview 完整顯示現股／現沖／融資；更新過時融資排除／Stage1～2 提示；既有 DB schema 不相容須明確提示，不擅自 Migration／刪除／重建。
-- **不**新增主選單、**不**全面重構 CLI、**不**重開已結案 Stage；財務契約延用 Stage 2／3。
-- **不**含 VP-TR-009、永豐未知縮寫、融券、正式 Migration、Merge／母功能結案。
+- Preview 完整顯示現股／現沖／融資；非互動 `match fifo` stdout 純 JSON；既有 DB schema 不相容明確提示，不擅自 Migration／刪除／重建。
+- Stage 4＝**CLOSED WITH NOTES**；**不**新增主選單、**不**全面重構 CLI；財務契約延用 Stage 2／3。
+- 歷史 FAIL／Delta Evidence（`cc910f1`／CR-B01）**保留**。
+
+**FR-15 母功能＝CLOSED WITH NOTES**（Stage 1～4 工程交付完成；見 TDD_STATUS §1.123）。正式 Migration／VP-TR-009／永豐未知縮寫／融券＝**另案**；≠ 正式 DB 恢復安全。
 
 **產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**
 
@@ -423,7 +426,7 @@
 - **P0 / Milestone 3b — 年度 FIFO 明細（FR-12）**：依已歸檔配對做截止日投影與年度匯出（Stage 1）；互動選單整合（Stage 2）另案。**CLOSED WITH NOTES**。
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
 - **P0 / Milestone 3d — 複委託交易管理（FR-14）**：**CLOSED WITH NOTES**（Accepted＠`6e41b15`；Merge `c844a13`／PR #28；§1.102）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。正式 Migration／正式 CB DB 啟用 **另案**。與台股 DB／契約隔離。
-- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`／PR #30；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Merge `241d485`／PR #31；§1.114）。Stage 3＝**CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正＠`8f4bc6f`；Merge `ba30456`／PR #32；§1.119）。Stage 4＝本輪 CLI／E2E（§9.4.4）。母功能**未**完成；正式 Migration＝另案。
+- **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：**CLOSED WITH NOTES**。Stage 1～4＝**CLOSED WITH NOTES**（Accepted＠`12b350b`／`e17fefa`／`71484e8`／`02f5dfe`；Merge `332803c`／`241d485`／`ba30456`／`99ab467`；§1.110／§1.114／§1.119／§1.122～1.123）。正式 Migration／VP-TR-009／永豐未知縮寫／融券＝另案。
 - **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14／FR-15 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 

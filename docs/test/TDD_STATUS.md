@@ -1828,6 +1828,50 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.123 FR-15 — Merge & Final Closeout（母功能）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-10：正式授權 PR #33 Merge、Stage 4 Closeout 及 **FR-15 母功能 Final Closeout**；接受全部 Non-blocking Notes |
+| Stage 結案矩陣 | Stage 1＝**CLOSED WITH NOTES**（`12b350b`／`332803c`／§1.110）；Stage 2＝**CLOSED WITH NOTES**（`e17fefa`／`241d485`／§1.114）；Stage 3＝**CLOSED WITH NOTES**（`71484e8`／`8f4bc6f`／`ba30456`／§1.119）；Stage 4＝**CLOSED WITH NOTES**（`02f5dfe`／`99ab467`／§1.122） |
+| FR-15 母功能結案 | **CLOSED WITH NOTES**（Stage 1～4 工程交付完成；Notes 保留） |
+| 產品契約 | 入庫／FIFO／Finance Projection／A～W 報表／CLI E2E 依 SPEC §9.4；原始資料優先；本金加減法；無效投影不得 Allow Partial 繞過 |
+| 正式 Migration／VP-TR-009／永豐 `資買`／`資賣`／融券 | **另案**（未授權；≠ 本結案範圍） |
+| 正式 DB | 寫入閘仍拒；**未** Migration／刪除／重建；`tw_dev.db` **未**重建 |
+| Closeout 文件 | 與 §1.122 同輪 docs Commit（產品碼仍＝`02f5dfe`） |
+| 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；啟動 VP-TR-009 或其他新功能 |
+
+### 1.122 FR-15 Stage 4 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-10：正式授權 PR #33 Merge、合併後驗證及 Stage 4／母功能 Final Closeout；接受全部 Non-blocking Notes；Owner Final Acceptance **ACCEPTED** |
+| 基準 | Base `bcb3e76`；PR HEAD／tip＝`e6e8bad`；Freeze tip＝`7e1b658`；Accepted Candidate＝`02f5dfe`；PR CI `48467230356` SUCCESS；tip CI `48467657012` SUCCESS；mergeable **CLEAN**；Blocking **0**；CR-B01 **CLEARED** |
+| Development Regression | **708 passed／1 skipped**（Exit 0；與 Independent **分列**） |
+| Development Delta | **4 passed**（`test_fr15_stage4_cr_delta.py`；與 Independent **分列**） |
+| Independent Regression | **697 passed／9 skipped**（Independent CR 環境；與 Development **分列**） |
+| Independent Stage 4 | **9 passed**（Independent 環境；與 Development **分列**） |
+| Development／ChatGPT／Independent CR | 均 **PASS WITH NOTES**；CR-B01＝**CLEARED** |
+| Owner UAT | **PASS（8／8）**：Preview 29／CASH24／MARGIN5／BUY17／SELL12／利息387／錯誤0；Apply 29＋歸檔；FIFO completed／issues=0／融資不排除；標準 CSV 29；年度2019（明細17／例外0）；個股 per_stock 3＋merged 1；跨重啟 current／completed／29 保留；Detail `交易明細_2026-12-10_12-32-34.xlsx`；最終財務：已結清12／未結清5；智邦 M=387／N=105000／O=6.73%／P=175249／Q=161395／R=−13854／S=−7.91%／T=−19.72%；剩餘 22000／873500／874743 |
+| 非 Owner 親測分列 | 現沖／負交割／多片段／異常安全閘＝Development／Independent Evidence（**不**冒稱全部 Owner 親測） |
+| Owner Final Acceptance | **ACCEPTED** |
+| 歷史 FAIL／Delta Evidence | 原 Candidate `cc910f1`／Freeze `ef0d9dc`／CI `48459407457`；CR-B01 FAIL→Delta `02f5dfe`／`7e1b658`／CI `48467230356` **保留** |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；Candidate／Freeze／Remediation 歷史 **保留** |
+| PR | [#33](https://github.com/poyu88/trading_report/pull/33) **MERGED** |
+| Merge Commit | **`99ab467`** — `Merge pull request #33 from poyu88/feature/fr15-stage4-cli-e2e` |
+| Accepted Product Candidate | **`02f5dfe`**（`backend`／`tests`／`pyproject.toml`／`uv.lock`／`alembic`／`configs` vs Merge tip **零 diff**） |
+| 本機／遠端 master（Merge 後） | tip＝**`99ab467`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | **PASS** — [run 48473531231](https://github.com/poyu88/trading_report/actions/runs/48473531231)（ruff／pytest SUCCESS；head `99ab467`） |
+| GitHub CI（master／Closeout docs） | （Closeout Commit 後補登） |
+| Stage 4 結案 | **CLOSED WITH NOTES** |
+| FR-15 母功能 | 見 §1.123＝**CLOSED WITH NOTES** |
+| 正式 DB／Migration | 寫入閘仍拒絕 `data/trading.db`；唯讀：`alembic_version` 空；**未** Migration／刪除／重建任何現有 DB；**未**重建 `tw_dev.db` |
+| Non-blocking Notes（接受） | 永豐 `資買`／`資賣` GAP；舊開發 DB（如 `tw_dev.db`）Schema 不相容須換隔離庫；FIFO Preview／選單英文狀態碼；stderr 中文說明分層；現沖／負交割／多片段／異常閘非本輪 Owner 親測；正式 Migration／VP-TR-009 未授權 |
+| Evidence（保留） | `data/uat/fr15_stage4_cli_e2e/owner_final_uat/`（含 `owner_uat.db`／READY／settings）；`output/uat_fr15_stage4_owner_final/`（含最終 Detail `交易明細_2026-12-10_12-32-34.xlsx`／年度／個股／CSV）；Agent `stage4_e2e.db`／`private_e2e` **保留**；Stage1～3 Owner UAT **保留**；私人樣本不入 Git |
+| Temporary Artifact Cleanup | **保留**：Owner UAT DB／報表／READY／Agent Evidence。**清理**：本輪 `%TEMP%\pytest-of-billh`。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／`tw_dev.db` |
+| Closeout 文件 Commit | （本輪填 SHA）— `doc：完成 FR-15 Stage4／母功能 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`02f5dfe`） |
+| 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；正式 Migration；重建 `tw_dev.db`；啟動 VP-TR-009／其他新功能 |
+
 ### 1.121 FR-15 Stage 4 — ChatGPT CR Delta（CR-B01 JSON stdout）
 
 | 項目 | 結果 |
@@ -1846,8 +1890,8 @@
 | Freeze | **LOCKED** @ `02f5dfe`；Freeze tip＝`7e1b658` |
 | GitHub CI | **PASS** — [run 48467230356](https://github.com/poyu88/trading_report/actions/runs/48467230356)（ruff／pytest SUCCESS；head `7e1b658`） |
 | 原 Candidate／FAIL | **`cc910f1`／`ef0d9dc`／`761ec8f`／CI 48459407457 保留** |
-| 禁止 | Merge；正式 Migration；宣告母功能結案；改寫歷史 |
-| Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
+| 禁止 | （原輪）Merge；正式 Migration；宣告母功能結案；改寫歷史 |
+| Gate | 原輪 **STOP — AWAITING CHATGPT DELTA REVIEW** → Closeout §1.122／§1.123 |
 
 ### 1.120 FR-15 Stage 4 — CLI Integration／End-to-End Validation
 
@@ -1871,10 +1915,10 @@
 | Temporary Artifact | 保留 UAT DB／報表／READY；pytest temp 可重建；未清正式／Downloads／歷史私人備份 |
 | Product Candidate | **`cc910f1`**（`cc910f14d52ddd371d9f73b69288f6ae1ecf797e`）— `add：完成 FR-15 Stage4 CLI 整合與 Schema 相容閘` |
 | Freeze | **LOCKED** @ `cc910f1`；Freeze tip＝`ef0d9dc` |
-| PR | [#33](https://github.com/poyu88/trading_report/pull/33) OPEN |
+| PR | [#33](https://github.com/poyu88/trading_report/pull/33)（其後 **MERGED**；見 §1.122） |
 | GitHub CI | **PASS** — [run 48459407457](https://github.com/poyu88/trading_report/actions/runs/48459407457)（ruff／pytest SUCCESS；head `ef0d9dc`） |
-| 禁止 | Merge；正式 Migration；宣告 FR-15 母功能結案；VP-TR-009／永豐未知縮寫／融券 |
-| Gate | 原輪 **STOP — AWAITING CHATGPT CODE REVIEW** → Delta §1.121 |
+| 禁止 | （原輪）Merge；正式 Migration；宣告 FR-15 母功能結案；VP-TR-009／永豐未知縮寫／融券 |
+| Gate | 原輪 **STOP — AWAITING CHATGPT CODE REVIEW** → Delta §1.121 → Closeout §1.122／§1.123 |
 
 ### 1.119 FR-15 Stage 3 — Merge & Final Closeout
 

@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝**CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；Freeze `00e83a4`；Merge `ba30456`／PR #32；§1.119）。Stage 4＝本輪 CLI 整合／端到端驗證（§9.4.4）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。歷史 Candidate／FAIL／Delta Evidence **保留**。
+> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝**CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；Freeze `00e83a4`；Merge `ba30456`／PR #32；§1.119）。Stage 4＝**CLOSED WITH NOTES**（Accepted＠`02f5dfe`；Freeze `7e1b658`；Merge `99ab467`／PR #33；§1.122）。**FR-15 母功能＝CLOSED WITH NOTES**（§1.123）。正式 DB Migration **未授權／未執行**。歷史 Candidate／FAIL／Delta Evidence **保留**。VP-TR-009／永豐未知縮寫／融券＝另案。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
@@ -1004,7 +1004,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 | 項目 | 契約 |
 |---|---|
-| 狀態 | **CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；PR [#32](https://github.com/poyu88/trading_report/pull/32) Merge **`ba30456`**；TDD_STATUS §1.119）；**FR-15 母功能尚未完成** |
+| 狀態 | **CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；PR [#32](https://github.com/poyu88/trading_report/pull/32) Merge **`ba30456`**；TDD_STATUS §1.119） |
 | Stage ID | `fr15_stage3_margin_excel_reports` |
 | 報表範圍 | Detail／Annual／Stock（含個股分檔與合併）；CASH／DAY_TRADE／MARGIN **共用**既有 A～W；**不**建融資專屬報表；**不**改標準 CSV／空白模板 |
 | 財務來源 | 重用 Stage 2 `project_margin_finance`／`project_margin_finance_for_account`；**Writer 禁止**重算本金／費用分配／逐片段損益 |
@@ -1019,10 +1019,11 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | as-of／個股 | Annual 對過濾後 Allocation＋unsold 呼叫純投影（先過 Run 閘）；Stock 依代號過濾片段／剩餘 |
 | 非範圍 | Stage 4、正式 Migration、全面 CLI 重構、融資專屬工作表、新增使用者欄位 |
 
-#### 9.4.4 Stage 4 — CLI Integration／End-to-End Validation
+#### 9.4.4 Stage 4 — CLI Integration／End-to-End Validation（CLOSED WITH NOTES）
 
 | 項目 | 契約 |
 |---|---|
+| 狀態 | **CLOSED WITH NOTES**（Accepted＠`02f5dfe`；Freeze `7e1b658`；PR [#33](https://github.com/poyu88/trading_report/pull/33) Merge **`99ab467`**；TDD_STATUS §1.122）；母功能見 §1.123 |
 | Stage ID | `fr15_stage4_cli_e2e` |
 | 目標 | 以一般使用者 CLI（互動／非互動）完成匯入→FIFO→Finance Projection→Detail／Annual／Stock 端到端；重啟後交易、設定與有效 Run 保留 |
 | 重用 | 完整重用既有 FIFO、Stage 2 Finance Projection、Stage 3 報表服務；**不**新建平行計算模組；**不**新增主選單功能；**不**全面重構 CLI |
@@ -1031,9 +1032,9 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | Schema 閘 | 既有開發／隔離 DB 若 trades CHECK 不含 `MARGIN` → 明確 `TW_SCHEMA_INCOMPATIBLE` 提示；**禁止**擅自 Migration／刪除／重建；正式 Migration 另授權 |
 | 報表／閘門 | 延用 §9.4.3；無效融資投影 **不得** Allow Partial 繞過 |
 | 標準 CSV／空白表單／CB | **不變** |
-| 非範圍 | VP-TR-009、永豐未知縮寫、融券、正式 Migration、Merge／母功能結案宣告 |
+| 非範圍（結案時） | VP-TR-009、永豐未知縮寫、融券、正式 Migration（另案） |
 
-**後續**：正式 Migration／母功能 Final Closeout 另案；成數僅輔助分析。
+**後續另案**：正式 Migration、VP-TR-009、永豐 `資買`／`資賣` GAP、融券；成數僅輔助分析。
 
 ## 10. CLI 介面約定
 
