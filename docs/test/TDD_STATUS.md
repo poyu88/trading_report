@@ -1848,8 +1848,9 @@
 | Evidence（保留；不入 Git） | `data/uat/fr15_stage4_cli_e2e/`；`output/uat_fr15_stage4/private_e2e/`（含 verify／Excel）；`OWNER_UAT_READY.md` |
 | 正式 DB | 寫入閘仍拒；**未** Migration |
 | Temporary Artifact | 保留 UAT DB／報表／READY；pytest temp 可重建；未清正式／Downloads／歷史私人備份 |
-| Product Candidate | （送審時填） |
-| Freeze／PR／CI | （送審時填） |
+| Product Candidate | **`cc910f1`**（`cc910f14d52ddd371d9f73b69288f6ae1ecf797e`）— `add：完成 FR-15 Stage4 CLI 整合與 Schema 相容閘` |
+| Freeze | **LOCKED** @ `cc910f1`；Freeze tip＝（下一 commit） |
+| PR／CI | （Push 後補登） |
 | 禁止 | Merge；正式 Migration；宣告 FR-15 母功能結案；VP-TR-009／永豐未知縮寫／融券 |
 | Gate | **STOP — AWAITING CHATGPT CODE REVIEW** |
 
