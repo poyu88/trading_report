@@ -1828,6 +1828,27 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.126 Production Readiness — Final Acceptance／Merge／Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | Owner UAT **PASS**；Final Acceptance **ACCEPTED**；ChatGPT Advisory **PASS WITH NOTES**；ADV-B01 **CLEARED**；Blocking **0**；剩餘 Non-blocking Notes 已接受；正式授權 Merge 與列明檔案移置 |
+| Accepted Candidate | **`7928fed`** |
+| Freeze tip | **`1107073`** |
+| PR HEAD（Merge 前） | **`045a781`**；CI [run 48542543905](https://github.com/poyu88/trading_report/actions/runs/48542543905) SUCCESS |
+| 產品碼漂移 | `7928fed` 對 Merge tip 之 `backend`／`tests`／`alembic`／`configs`／`pyproject.toml`／`uv.lock`／`README.md` **零 diff** |
+| 目錄移置 | 2 個 input 根目錄樣本 → `input/TEST_ONLY/`；36 個 output 根目錄歷史報表及附屬檔 → `output/uat_historical_preimport/`。移置前後 SHA256／大小／數量一致（38／38）。非 Git tracked；無名稱衝突；未覆蓋、未刪除 |
+| 維持原位 | 歷史測試 DB、`tw_dev.db`、`source_archive`（423）、`imported`（5）、唯一來源、備份及既有 Evidence |
+| 隔離確認 | `input/` 根目錄可掃描檔 0；`output/` 根目錄歷史報表 0。`TEST_ONLY` 預設掃描排除 |
+| 正式空庫 | 唯讀：integrity `ok`；Schema `d4e5f6a7b8c9`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`。未重新初始化；未單獨刪除 WAL／SHM。`data/complex_brokerage.db` 不存在 |
+| Merge | GitHub **merge commit** `3135b91`（`3135b91190ca776f2761b54698bfeb692e0b1520`）；PR [#34](https://github.com/poyu88/trading_report/pull/34) **MERGED** |
+| GitHub CI（master／Merge） | **PASS** — [run 48543811643](https://github.com/poyu88/trading_report/actions/runs/48543811643)（ruff／pytest SUCCESS；**716 passed／9 skipped**／62.52s；head `3135b91`） |
+| 本機全量 Regression | 本輪結案未重跑；完整套件以 PR／master CI 為準 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行 |
+| PENDING 保留 | VP-TR-009 及既有私人資料驗收維持 PENDING，不納入本輪結案條件 |
+| Closeout 文件 | 本節；產品碼仍＝Accepted Candidate `7928fed` |
+| 禁止 | 新增功能；重審已結案功能；要求 Owner 回傳交易資料或結果 |
+
 ### 1.125 Production Readiness — Advisory Final Delta（ADV-B01）
 
 | 項目 | 結果 |
