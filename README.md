@@ -40,6 +40,10 @@ Copy-Item ".\來源檔.xls" ".\input\statement.xls"
 
 ```powershell
 # 互動選單（正式台股選 1；正式複委託選 2）
+# 產品選單依所選產品檢查各自正式庫；台股庫缺失不阻止進入複委託。
+# 台股選單的 0 會離開程式；複委託選單的 0 返回產品選擇。
+# 正式複委託報表預設輸出至 output/，不自動導向歷史 UAT 目錄。
+# 正式模式不提供私人測試 Sample 快捷匯入。
 uv run python -m backend.cli --production workflow menu
 
 # 僅在正式庫缺失或需升級 schema 時使用；既有空庫不必重跑
@@ -72,7 +76,8 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 正式庫：`data/complex_brokerage.db`。與台股 `data/trading.db` 分開。  
 必須在子命令**之前**加上 `--production`。未加此旗標時，正式複委託庫寫入會被拒絕。  
 正式複委託空庫若已存在，日常使用不必再執行 `cb db init`。  
-帳戶未另行指定時，使用字面帳戶標籤 `default`。
+帳戶未另行指定時，使用字面帳戶標籤 `default`。  
+正式複委託選單預設輸出至 `output/`。正式模式請手動指定來源檔，不提供私人測試 Sample 快捷匯入。開發模式仍保留原快捷選項與既有 UAT 預設輸出。
 
 ```powershell
 # 初始化正式複委託 schema（已存在則升級至最新 migration；不會匯入交易）

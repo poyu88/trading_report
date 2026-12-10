@@ -1045,7 +1045,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 > **狀態（2026-12-08）**：開發預設 DB 政策／CLI UX＝**CLOSED WITH NOTES**（Accepted **`8e10129`**；PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**；TDD_STATUS §1.103～1.106）。Incident **CLOSED WITH NOTES**；VP-TR-008＝**PASS**。正式 DB 新建 **另案**。
 
-開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式路徑：台股 `data/trading.db`（僅 `--production` 允許寫入）；複委託 `data/complex_brokerage.db`（僅 `--production` 允許寫入；開發模式閘門拒絕）。
+開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式路徑：台股 `data/trading.db`（僅 `--production` 允許寫入）；複委託 `data/complex_brokerage.db`（僅 `--production` 允許寫入；開發模式閘門拒絕）。正式產品選單依所選產品檢查各自正式庫；台股正式庫缺失不阻止進入複委託。正式複委託選單預設輸出至 `output/`，且不提供私人測試 Sample 快捷匯入。台股選單的 `0` 離開程式；複委託選單的 `0` 返回產品選擇。
 
 ```powershell
 # 互動選單（無 --db 即用開發預設）

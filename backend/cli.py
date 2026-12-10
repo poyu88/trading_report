@@ -363,8 +363,13 @@ def main(argv: list[str] | None = None) -> int:
             db_path = resolve_db_path(args.db, production=production)
             if _command_needs_db_gate(args):
                 assert_cli_db_access(db_path, production=production)
+            product_menu = (
+                args.command == "workflow"
+                and getattr(args, "workflow_command", None) == "menu"
+            )
             if (
                 production
+                and not product_menu
                 and not (
                     args.command == "db" and getattr(args, "db_command", None) == "init"
                 )
@@ -2724,8 +2729,13 @@ def _resolve_cb_user_file_path(raw: str) -> Path:
 
 
 def _cb_default_output_dir(settings) -> Path:
-    """預設輸出：settings.output_dir；若仍為專案根 ``output/`` 且 UAT 目錄存在則改用專屬 UAT。"""
+    """預設輸出：settings.output_dir；開發模式若仍為專案根 ``output/`` 且 UAT 目錄存在則改用專屬 UAT。
+
+    正式模式固定使用設定的正式輸出目錄，不自動導向歷史 UAT 目錄。
+    """
     configured = Path(settings.output_dir).expanduser().resolve()
+    if production_cli_mode():
+        return configured
     generic = (PROJECT_ROOT / "output").resolve()
     preferred = (
         PROJECT_ROOT / "output" / "uat_complex_brokerage" / "fr14_s6_owner_uat_20261208"
@@ -2901,7 +2911,8 @@ def _menu_cb_import(cb_db: Path, settings) -> None:
     print("必要：券商名稱、帳戶標籤；預覽不入庫，確認後才寫入隔離 CB DB。")
     print()
     print("1. 手動輸入檔案路徑（建議完整路徑；可用引號）")
-    if sample.is_file():
+    allow_private_sample = (not production_cli_mode()) and sample.is_file()
+    if allow_private_sample:
         print("2. 使用私人 Sample 預設路徑（本機 Gate 有檔）")
     print("0. 返回")
     print()
@@ -2910,7 +2921,7 @@ def _menu_cb_import(cb_db: Path, settings) -> None:
         print("已取消。")
         _cb_wait_return()
         return
-    if pick == "2" and sample.is_file():
+    if pick == "2" and allow_private_sample:
         path = sample.resolve()
         print(f"已選私人 Sample：{path}")
     elif pick == "1":
