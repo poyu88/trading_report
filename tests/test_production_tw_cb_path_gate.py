@@ -1,4 +1,4 @@
-"""ADV-B01：台股 CLI 拒絕 CB 正式 reserved 路徑；正式選單不進入 CB 管理。
+"""ADV-B01：台股 CLI 拒絕 CB 正式 reserved 路徑；正式選單選項 2 進入 CB 管理。
 
 SOURCE: SYNTHETIC_CONTRACT
 """
@@ -65,9 +65,10 @@ def test_dev_cb_init_isolated_path_still_allowed(tmp_path: Path) -> None:
     assert iso.exists()
 
 
-def test_production_menu_does_not_enter_cb_management(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_production_menu_enters_cb_management(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """正式選單選項 2 進入複委託管理；不再以未啟用訊息擋住。"""
     calls: list[str] = []
     monkeypatch.setattr(
         "backend.cli._run_cb_workflow_menu", lambda: calls.append("cb")
@@ -81,11 +82,8 @@ def test_production_menu_does_not_enter_cb_management(
         code = _run_workflow_menu(Path("unused-formal-menu.db"))
     finally:
         set_production_cli_mode(False)
-    captured = capsys.readouterr()
     assert code == 0
-    assert calls == []
-    text = captured.out + captured.err
-    assert "尚未啟用" in text or "未啟用" in text
+    assert calls == ["cb"]
 
 
 def test_dev_menu_still_enters_cb_management(

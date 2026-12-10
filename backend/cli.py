@@ -134,7 +134,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--production",
         action="store_true",
-        help="正式台股模式：僅允許 data/trading.db（須置於子命令之前）",
+        help="正式模式：台股僅允許 data/trading.db；複委託僅允許 data/complex_brokerage.db（須置於子命令之前）",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -353,17 +353,23 @@ def main(argv: list[str] | None = None) -> int:
     try:
         production = bool(getattr(args, "production", False))
         if args.command == "cb":
-            if production:
-                print("錯誤：複委託本輪不啟用正式模式", file=sys.stderr)
-                return 1
-            return _cmd_cb(args)
+            set_production_cli_mode(production)
+            try:
+                return _cmd_cb(args)
+            finally:
+                set_production_cli_mode(False)
         set_production_cli_mode(production)
         try:
             db_path = resolve_db_path(args.db, production=production)
             if _command_needs_db_gate(args):
                 assert_cli_db_access(db_path, production=production)
+            product_menu = (
+                args.command == "workflow"
+                and getattr(args, "workflow_command", None) == "menu"
+            )
             if (
                 production
+                and not product_menu
                 and not (
                     args.command == "db" and getattr(args, "db_command", None) == "init"
                 )
@@ -1965,10 +1971,6 @@ def _run_workflow_menu(db_path: Path) -> int:
                 return 0
             continue
         if choice == "2":
-            if production_cli_mode():
-                print("複委託正式模式尚未啟用。正式台股選單不進入複委託管理流程。")
-                _tw_wait_return("按 Enter 繼續…")
-                continue
             _run_cb_workflow_menu()
             continue
         print("輸入無效。請輸入 0～2 的選項編號。")
@@ -2542,6 +2544,19 @@ def _cmd_cb(args: argparse.Namespace) -> int:
     )
 
     cb_db = resolve_cb_cli_db_path(getattr(args, "cb_db", None))
+    if (
+        production_cli_mode()
+        and args.cb_command != "db"
+        and not (
+            args.cb_command == "import"
+            and getattr(args, "cb_import_command", None) == "preview"
+        )
+        and not cb_db.exists()
+    ):
+        raise TradingReportError(
+            "正式複委託資料庫不存在，請先執行："
+            "uv run python -m backend.cli --production cb db init"
+        )
 
     if args.cb_command == "db":
         if args.cb_db_command == "init":
@@ -2714,8 +2729,13 @@ def _resolve_cb_user_file_path(raw: str) -> Path:
 
 
 def _cb_default_output_dir(settings) -> Path:
-    """預設輸出：settings.output_dir；若仍為專案根 ``output/`` 且 UAT 目錄存在則改用專屬 UAT。"""
+    """預設輸出：settings.output_dir；開發模式若仍為專案根 ``output/`` 且 UAT 目錄存在則改用專屬 UAT。
+
+    正式模式固定使用設定的正式輸出目錄，不自動導向歷史 UAT 目錄。
+    """
     configured = Path(settings.output_dir).expanduser().resolve()
+    if production_cli_mode():
+        return configured
     generic = (PROJECT_ROOT / "output").resolve()
     preferred = (
         PROJECT_ROOT / "output" / "uat_complex_brokerage" / "fr14_s6_owner_uat_20261208"
@@ -2777,12 +2797,24 @@ def _print_cb_export_paths(paths: list[Path]) -> None:
 
 
 def _resolve_cb_db_for_menu() -> Path | None:
-    """選單用：預設開發 CB DB；可用環境變數覆寫；不刪改既有檔。"""
-    from backend.complex_brokerage.config import ensure_dev_cb_db
+    """選單用：正式模式使用正式 CB DB；開發模式維持隔離庫。"""
+    from backend.complex_brokerage.config import (
+        DEFAULT_CB_DB_PATH,
+        assert_cb_isolated_db_path,
+        ensure_dev_cb_db,
+    )
     from backend.complex_brokerage.services.cli_orchestration import resolve_cb_cli_db_path
 
-    env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
     try:
+        if production_cli_mode():
+            path = assert_cb_isolated_db_path(DEFAULT_CB_DB_PATH)
+            if not path.exists():
+                raise TradingReportError(
+                    "正式複委託資料庫不存在，請先執行："
+                    "uv run python -m backend.cli --production cb db init"
+                )
+            return path
+        env = os.environ.get("COMPLEX_BROKERAGE_DB_PATH")
         if env:
             path = resolve_cb_cli_db_path(env)
             return ensure_dev_cb_db(path)
@@ -2824,6 +2856,10 @@ def _run_cb_workflow_menu() -> None:
         clear_terminal_if_tty()
         print("=== 複委託交易管理 ===")
         print()
+        if production_cli_mode():
+            print("模式：正式複委託 DB（data/complex_brokerage.db）")
+        else:
+            print("模式：開發測試 DB（禁止正式 reserved 路徑）")
         print(f"CB DB：{cb_db.resolve()}")
         print(f"預設輸出：{_cb_default_output_dir(settings)}")
         print()
@@ -2875,7 +2911,8 @@ def _menu_cb_import(cb_db: Path, settings) -> None:
     print("必要：券商名稱、帳戶標籤；預覽不入庫，確認後才寫入隔離 CB DB。")
     print()
     print("1. 手動輸入檔案路徑（建議完整路徑；可用引號）")
-    if sample.is_file():
+    allow_private_sample = (not production_cli_mode()) and sample.is_file()
+    if allow_private_sample:
         print("2. 使用私人 Sample 預設路徑（本機 Gate 有檔）")
     print("0. 返回")
     print()
@@ -2884,7 +2921,7 @@ def _menu_cb_import(cb_db: Path, settings) -> None:
         print("已取消。")
         _cb_wait_return()
         return
-    if pick == "2" and sample.is_file():
+    if pick == "2" and allow_private_sample:
         path = sample.resolve()
         print(f"已選私人 Sample：{path}")
     elif pick == "1":

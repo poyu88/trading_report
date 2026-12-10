@@ -106,7 +106,7 @@
 ### FR-03：SQLite 交易儲存（P0）
 - 資料庫位於使用者本機；可由 CLI／環境變數指定路徑。
 - **開發期預設**：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`（可持續重用；缺檔時才建立 schema，不覆寫／刪除既有 DB）。
-- **正式 reserved 路徑**：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`。一般開發／測試寫入閘門仍拒絕正式台股路徑；Owner 日常正式操作須明示 `--production`，且僅允許寫入 `data/trading.db`。正式庫須全新建立，不沿用舊測試庫。複委託正式庫本輪不啟用。
+- **正式 reserved 路徑**：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`。一般開發／測試寫入閘門仍拒絕正式路徑。Owner 日常正式操作須明示 `--production`：台股僅允許寫入 `data/trading.db`，複委託僅允許寫入 `data/complex_brokerage.db`。兩產品不得跨庫讀寫。正式庫須全新建立，不沿用舊測試庫。
 - **開發 DB 政策／CLI UX（2026-12-08）**：**CLOSED WITH NOTES**。Accepted Candidate＠`8e10129`；PR [#29](https://github.com/poyu88/trading_report/pull/29) **MERGED**（Merge `d5797d4`）。Owner UAT **PASS WITH NOTES**；Final Acceptance **ACCEPTED**。Incident＝**CLOSED WITH NOTES**；VP-TR-008＝**PASS**。詳見 TDD_STATUS §1.103～1.106。正式 DB 新建 **另案**。
 - 保存交易原值（raw）、標準化交易（canonical）、帳戶、匯入批次、例外及配對、報表執行紀錄。
 - 匯入交易要採資料庫交易（transaction）：成功提交、失敗回滾；同一批重跑不重複新增。

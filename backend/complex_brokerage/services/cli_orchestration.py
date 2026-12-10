@@ -53,7 +53,12 @@ def cb_account_id_for(broker_name: str, account_label: str) -> str:
 
 
 def resolve_cb_cli_db_path(cli_path: str | None = None) -> Path:
-    """解析並強制隔離複委託 DB 路徑。"""
+    """解析並強制隔離複委託 DB 路徑。正式模式僅允許正式複委託庫。"""
+    from backend.complex_brokerage.config import resolve_cb_production_db_path
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    if production_cli_mode():
+        return assert_cb_isolated_db_path(resolve_cb_production_db_path(cli_path))
     return assert_cb_isolated_db_path(resolve_cb_db_path(cli_path))
 
 

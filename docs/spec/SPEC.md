@@ -86,7 +86,7 @@ uv run ruff check .
 - 一般開發請用預設隔離庫（台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`）或明示其他 UAT 路徑；`workflow menu` 無 `--db` 時即走開發預設。
 - 僅在使用者明確授權、且已備份／知情時，才對正式 reserved 路徑執行 migration 或業務寫入；日後正式庫應為全新建立，不沿用舊庫。
 - Agent／文件示例**不**預設對正式 reserved 路徑執行 migration。
-- Owner 正式日常操作使用根參數 `--production`（置於子命令之前）。此模式僅允許 `data/trading.db`；未加 `--production` 時，正式路徑寫入仍拒絕。複委託正式庫不因 `--production` 啟用。
+- Owner 正式日常操作使用根參數 `--production`（置於子命令之前）。台股正式模式僅允許 `data/trading.db`；複委託正式模式僅允許 `data/complex_brokerage.db`。未加 `--production` 時，正式路徑寫入仍拒絕。台股與複委託不得跨產品讀寫。
 
 **C. 隔離 UAT**
 
@@ -782,7 +782,7 @@ Stage 3 報表核心（§9.2.5；Candidate LOCKED）→ Stage 4 Excel（§9.2.6�
 
 ### 9.3 複委託交易管理（FR-14；Stage 1 Product Contract LOCKED）
 
-> **狀態（2026-12-08）**：FR-14 母功能＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；PR [#28](https://github.com/poyu88/trading_report/pull/28) Merge **`c844a13`**；master CI **`47964396375` SUCCESS**；TDD_STATUS §1.102）。Stage 1＝**LOCKED**（§1.74）。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 **`d5c036d`**／**`692e876`** 史保留）。正式 Migration／正式 CB DB 啟用 **仍未**授權。台股 DB Incident **CLOSED WITH NOTES**（Owner 裁示；見 `INCIDENT_20261129…`；VP-TR-008＝PASS）。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
+> **狀態（2026-12-08）**：FR-14 母功能＝**CLOSED WITH NOTES**（Accepted **`6e41b15`**；PR [#28](https://github.com/poyu88/trading_report/pull/28) Merge **`c844a13`**；master CI **`47964396375` SUCCESS**；TDD_STATUS §1.102）。Stage 1＝**LOCKED**（§1.74）。Stage 2～6＝**CLOSED WITH NOTES**（Accepted **`763f8c6`**／**`55a15bc`**／**`bb79782`**／**`3298041`**／**`6e41b15`**；Failed／原 Stage 6 **`d5c036d`**／**`692e876`** 史保留）。FR-14 結案時正式 Migration／正式 CB DB 啟用 **仍未**授權。其後 Owner 以 Production Readiness CB Extension 授權：正式空庫 `data/complex_brokerage.db` 僅在明示 `--production` 時允許寫入；開發模式仍拒絕該路徑。台股 DB Incident **CLOSED WITH NOTES**（Owner 裁示；見 `INCIDENT_20261129…`；VP-TR-008＝PASS）。**禁止**修改台股 §6～§8／§9.1／§9.2 財務、整數 TRUNC、fingerprint 或 FIFO 演算法契約。
 
 產品線與台股（FR-01～FR-13）**隔離**：獨立產品 DB（提案路徑 `data/complex_brokerage.db`；UAT 依 Workflow §2.8：`data/uat/complex_brokerage/`、`output/uat_complex_brokerage/`）。**共用** `run_fifo`／CASH Two-Pass／`input_fingerprint` 實作；海外一律 `trade_type=CASH`；**不**另建海外 FIFO；**不**套用 `tw_sec_tax_v3`／DAY_TRADE 池。
 
@@ -899,7 +899,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 |---|---|
 | Profile | `sinopac_complex_brokerage_xlsx_v1`（19 欄） |
 | Schema | 獨立 `CbBase`：`brokers`／`accounts`／`import_batches`／`raw_rows`／`cb_trades`（八費＋交割欄） |
-| Migration | `alembic_cb` revision `c1b2d3e4f5a6`；**僅** disposable／UAT；拒絕檔名 `trading.db`、正式 `complex_brokerage.db`；合法隔離＝路徑分段精確 `uat` 或檔名 `uat_*.db`（**禁止**裸 `uat` 子字串） |
+| Migration | `alembic_cb` 自 revision `c1b2d3e4f5a6` 起；`upgrade head` 最新為 `d2e3f4a5b6c7`。拒絕檔名 `trading.db`；開發模式拒絕正式 `complex_brokerage.db` 並維持 disposable／UAT；正式 `--production` 僅允許該正式路徑。合法隔離＝路徑分段精確 `uat` 或檔名 `uat_*.db`（**禁止**裸 `uat` 子字串） |
 | 產品識別 | Migration／DDL／匯入／歸檔**前**識別 empty／cb／tw／mixed／unknown；拒絕台股、混合、未知；空庫僅允許授權之複委託隔離初始化 |
 | 入口閘 | `upgrade_cb_db`／`create_cb_engine`／`apply_cb_import` Session bind／`alembic_cb/env.py` 共用 `db_guard`（不平行另建） |
 | Migration URL | 明確指定目標優先，**不得**被 `COMPLEX_BROKERAGE_DB_PATH` 覆寫；與 env 解析目標不一致 → 任何連線／DDL／檔案建立前拒絕；最終 URL＝已驗證目標；裸 Alembic 仍走同一閘 |
@@ -957,7 +957,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 狀態 | **CLOSED WITH NOTES**（TDD_STATUS §1.101）；Owner Final Acceptance **ACCEPTED**；原 Candidate **`d5c036d`**／首次 UAT BLOCKED／Independent CR／Delta CR 史保留 |
 | 產品隔離 | 台股與複委託產品、DB、財務政策隔離；CLI／選單不得把 CB 寫入台股 `--db`／`trading.db`，亦不得把台股寫入 CB DB |
 | 產品選擇 | `workflow menu` 進入後先選產品線：`1` 台股、`2` 複委託、`0` 離開；台股子選單保留既有 0～10 行為與文案（不弱化） |
-| 複委託 DB | 一律 `--cb-db` 或 `COMPLEX_BROKERAGE_DB_PATH`；經 `assert_cb_isolated_db_path`；**拒絕**正式 TW／CB DB；本 Stage **不**授權正式 Migration |
+| 複委託 DB | 開發模式一律 `--cb-db` 或 `COMPLEX_BROKERAGE_DB_PATH`；經 `assert_cb_isolated_db_path`；**拒絕**正式 TW／CB DB。正式模式僅允許 `data/complex_brokerage.db`，並拒絕台股正式路徑。Stage 6 當時不授權正式 Migration；其後正式空庫啟用見 §9.3 現行說明 |
 | 非互動 CLI | 頂層 `cb`：`db init`、`import preview`／`apply`、`match fifo`、`report finance`／`annual`／`stock`；券商／帳戶以 `--broker`＋`--account`（或既有帳戶列表）正確傳至服務層 |
 | 匯入 | 預覽＝`preview_cb_import`（零 DB 寫入）；套用＝確認後 `apply_cb_import`；取消／拒絕確認不入庫；選單須提示格式／Profile，並支援手動路徑或本機私人 Sample Gate 選項 |
 | FIFO／財務 | 重用 `match_cb_fifo_for_account`／`project_cb_finance_for_account`；CLI **不**重算 FIFO／成本／損益／尾差 |
@@ -1045,7 +1045,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 > **狀態（2026-12-08）**：開發預設 DB 政策／CLI UX＝**CLOSED WITH NOTES**（Accepted **`8e10129`**；PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**；TDD_STATUS §1.103～1.106）。Incident **CLOSED WITH NOTES**；VP-TR-008＝**PASS**。正式 DB 新建 **另案**。
 
-開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式路徑：台股 `data/trading.db`（僅 `--production` 允許寫入）；複委託 `data/complex_brokerage.db`（寫入閘門拒絕）。
+開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式路徑：台股 `data/trading.db`（僅 `--production` 允許寫入）；複委託 `data/complex_brokerage.db`（僅 `--production` 允許寫入；開發模式閘門拒絕）。正式產品選單依所選產品檢查各自正式庫；台股正式庫缺失不阻止進入複委託。正式複委託選單預設輸出至 `output/`，且不提供私人測試 Sample 快捷匯入。台股選單的 `0` 離開程式；複委託選單的 `0` 返回產品選擇。
 
 ```powershell
 # 互動選單（無 --db 即用開發預設）

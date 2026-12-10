@@ -8,7 +8,7 @@ from pathlib import Path
 from backend.config import DEFAULT_DB_PATH, PROJECT_ROOT
 from backend.domain.exceptions import TradingReportError
 
-# 正式 reserved 路徑（寫入閘門拒絕）
+# 正式 reserved 路徑；開發模式寫入閘門拒絕，``--production`` 時僅允許此路徑。
 DEFAULT_CB_DB_PATH = PROJECT_ROOT / "data" / "complex_brokerage.db"
 # 開發／測試期 CLI／選單預設（隔離 uat；可持續重用）
 DEFAULT_DEV_CB_DB_PATH = (
@@ -30,6 +30,20 @@ def resolve_cb_db_path(cli_path: str | None = None) -> Path:
     if env:
         return Path(env).expanduser().resolve()
     return DEFAULT_DEV_CB_DB_PATH.resolve()
+
+
+def resolve_cb_production_db_path(cli_path: str | None = None) -> Path:
+    """正式複委託模式僅允許 ``data/complex_brokerage.db``。"""
+    formal = DEFAULT_CB_DB_PATH.resolve()
+    if cli_path:
+        resolved = Path(cli_path).expanduser().resolve()
+        if resolved != formal:
+            raise TradingReportError(
+                "正式複委託模式僅允許 data/complex_brokerage.db；"
+                "請勿以 --production 指向開發／測試庫或其他產品庫"
+            )
+        return resolved
+    return formal
 
 
 def ensure_dev_cb_db(db_path: Path | None = None) -> Path:
@@ -82,15 +96,22 @@ def is_cb_allowed_isolation_location(resolved: Path) -> bool:
 
 
 def assert_cb_isolated_db_path(db_path: Path) -> Path:
-    """拒絕正式庫與非合法隔離路徑；不以裸 ``uat`` 子字串判定。"""
+    """拒絕正式庫與非合法隔離路徑；不以裸 ``uat`` 子字串判定。
+
+    明示正式 CLI 模式時，僅放行複委託正式路徑 ``data/complex_brokerage.db``。
+    """
+    from backend.services.batch_workflow_service import production_cli_mode
+
     resolved = db_path.expanduser().resolve()
     if resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用台股正式 data/trading.db；複委託請使用隔離產品 DB"
         )
+    if production_cli_mode() and resolved == DEFAULT_CB_DB_PATH.resolve():
+        return resolved
     if resolved == DEFAULT_CB_DB_PATH.resolve():
         raise TradingReportError(
-            "拒絕使用正式 data/complex_brokerage.db；Stage 2 僅允許 disposable／UAT DB"
+            "拒絕使用正式 data/complex_brokerage.db；開發模式僅允許 disposable／UAT DB"
         )
     # 複委託產品永不寫入檔名 trading.db（即使位於 uat 分段下）
     if resolved.name.lower() == "trading.db":

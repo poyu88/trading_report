@@ -327,9 +327,21 @@ def test_production_missing_formal_match_does_not_create_stub(
     assert not formal.exists()
 
 
-def test_production_cb_mode_rejected() -> None:
-    code = main(["--production", "cb", "db", "init"])
+def test_production_cb_rejects_isolated_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """正式複委託不得指向隔離庫；未明示正式模式時正式路徑仍拒絕。"""
+    formal = tmp_path / "data" / "complex_brokerage.db"
+    formal.parent.mkdir(parents=True)
+    iso = tmp_path / "uat" / "complex_brokerage" / "cb_iso.db"
+    iso.parent.mkdir(parents=True)
+    monkeypatch.setattr("backend.complex_brokerage.config.DEFAULT_CB_DB_PATH", formal)
+    code = main(["--production", "cb", "--cb-db", str(iso), "db", "init"])
     assert code != 0
+    assert not iso.exists()
+    denied = main(["cb", "--cb-db", str(formal), "db", "init"])
+    assert denied != 0
+    assert not formal.exists()
 
 
 def test_dev_backup_rejects_formal_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
