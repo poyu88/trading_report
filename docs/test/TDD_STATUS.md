@@ -1828,6 +1828,24 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.128 PR #35 — Final Advisory Delta
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | Candidate `39138b3`；Freeze `6834cdd`；HEAD `e7d659b`；PR #35 OPEN |
+| RED | `tests/test_production_cb_menu_delta.py`：**4 failed／3 passed**／1.67s；Exit **1**。失敗原因：正式 CB 預設輸出導向歷史 UAT 目錄；正式匯入選單仍顯示私人 Sample；台股正式庫缺失時正式選單回傳 1，未進入複委託，亦未改為依所選產品檢查台股庫 |
+| GREEN | 正式 CB 預設輸出維持設定之正式 `output/`；正式模式不提供私人 Sample 快捷；正式產品選單不因台股庫缺失而先拒絕，改由所選產品檢查各自正式庫。`tests/test_production_cb_menu_delta.py`＋既有 production／CB CLI／UAT UX → **50 passed**／8.62s；Exit **0** |
+| Related | CB isolation／dev policy／CLI path isolation → **29 passed**／4.63s；Exit **0** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| 本機全量 Regression | 本輪未重跑（任務指示不重跑）；完整套件交由 PR CI |
+| Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）。Notes：正式模式仍可手動指定既有 UAT 輸出路徑；正式隱藏快捷後輸入 `2` 的路徑未另寫測試 |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **0**。受審為未提交 delta |
+| 正式庫 | 未重新初始化。`trading.db` SHA256 `0B55FE7E812B41DC8D0B90AA539A58DD085E99F3ECE5BFB50F4EC46F0DBB373A`；`complex_brokerage.db` SHA256 `F74A3305A931306B15B871250A640DC917BDE3173E92884FE1F5D61DCA35748C`。主檔 mtime 維持 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行 |
+| Delta Candidate | **`8311680`**（`83116804d3056e0c7f2f687a06577ab7e905cca3`）— `fix：修正正式複委託選單輸出與產品庫檢查` |
+| Freeze | **LOCKED** @ `8311680`；Freeze tip 以本節文件 Commit 為準 |
+| 禁止 | 讀取私人交易；匯入正式交易；執行正式 FIFO；產出正式報表；未授權 Merge |
+
 ### 1.127 Production Readiness — CB Extension
 
 | 項目 | 結果 |
