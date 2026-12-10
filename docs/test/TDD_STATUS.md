@@ -1828,6 +1828,28 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.127 Production Readiness — CB Extension
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | master＠`9bae5a6`；分支 `feature/production-readiness-cb-extension`；PR #34 MERGED |
+| RED | `tests/test_production_cb_cli_entry.py`：**3 failed／4 passed**。失敗原因：正式 CB init 回傳 1 並提示「複委託本輪不啟用正式模式」；正式 CB 匯入／FIFO／報表同樣因未啟用而失敗；正式選單呼叫為 `['tw']`，選項 2 未進入 CB 管理。隔離拒絕案例在舊拒絕行為下已通過 |
+| GREEN | 正式 CB 僅允許 `data/complex_brokerage.db`；開發模式仍拒絕正式路徑；正式選單選項 2 進入 CB 管理。`tests/test_production_cb_cli_entry.py`＋`test_production_cli_entry.py`＋`test_production_tw_cb_path_gate.py`＋`test_fr14_stage2_db_isolation.py`＋`test_fr14_stage6_cb_cli.py` → **50 passed**／8.22s；Exit **0** |
+| Related | FIFO／finance／excel／dev policy／CLI isolation → **54 passed**；Exit **0** |
+| Targeted（審查註記修正後） | production CB／CLI entry／path gate／CB isolation／CB CLI／dev policy／CLI path isolation → **66 passed**／6.98s；Exit **0** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| 本機全量 Regression | 本輪未重跑（任務指示不無故重跑）；完整套件交由 PR CI |
+| Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）。Notes：正式初始化前勿讓 `COMPLEX_BROKERAGE_DB_PATH` 指向非正式庫；正式選單仍先解析台股正式庫；正式 CB 選單預設輸出可能落到既有 UAT 目錄 |
+| Independent CR | **PASS WITH NOTES**；Blocking **0**。受審為未提交實作。Notes 中 SPEC／PRD 過時敘述與測試名稱已於 Candidate 前修正；其餘操作註記保留 |
+| 正式 CB 空庫 | 以 `--production cb db init` 新建。integrity `ok`；Schema `d2e3f4a5b6c7`；業務表 `accounts`／`allocation_runs`／`brokers`／`cb_trades`／`fifo_allocations`／`import_batches`／`raw_rows`／`reconciliation_issues` 皆為 0。size 106496；SHA256 `F74A3305A931306B15B871250A640DC917BDE3173E92884FE1F5D61DCA35748C` |
+| 正式台股庫 | 未重新初始化、未修改。SHA256 `0B55FE7E812B41DC8D0B90AA539A58DD085E99F3ECE5BFB50F4EC46F0DBB373A`；size 143360；mtime 維持 `2026-12-10T10:50:46.8393270Z`。integrity `ok`；Schema `d4e5f6a7b8c9`；`trades=0` |
+| 跨產品閘門 | 開發模式 CB 指向正式 CB、台股開發／正式模式指向正式 CB、正式 CB 指向正式 TW，皆 exit 1；其後兩庫雜湊不變 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行。合成驗證僅在 `tmp_path` monkeypatch 正式路徑 |
+| Product Candidate | **`39138b3`**（`39138b3700b57be20f0e8ff6929e1dbe38e57864`）— `add：啟用複委託正式 CLI 與正式選單入口` |
+| Freeze | **LOCKED** @ `39138b3`；Freeze tip 以本節文件 Commit 為準 |
+| PENDING 保留 | VP-TR-009 及既有私人資料驗收維持 PENDING |
+| 禁止 | 讀取私人交易；匯入正式交易；執行正式 FIFO；產出正式報表；未授權 Merge |
+
 ### 1.126 Production Readiness — Final Acceptance／Merge／Closeout
 
 | 項目 | 結果 |
