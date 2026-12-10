@@ -1843,7 +1843,8 @@
 | REGRESSION | `pytest -q` → **708 passed／1 skipped**／141.62s；Exit **0** |
 | Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review）；Notes：stderr 中文僅在有 MARGIN／歷史排除時；Baseline 私人 E2E 不重跑 |
 | Delta Candidate | **`02f5dfe`**（`02f5dfee377fe9676338d7f7d10f051b76431b27`）— `fix：修正 FR-15 Stage4 ChatGPT CR-B01 JSON stdout` |
-| Freeze | **LOCKED** @ `02f5dfe`；Freeze tip＝（下一 commit） |
+| Freeze | **LOCKED** @ `02f5dfe`；Freeze tip＝`7e1b658` |
+| GitHub CI | **PASS** — [run 48467230356](https://github.com/poyu88/trading_report/actions/runs/48467230356)（ruff／pytest SUCCESS；head `7e1b658`） |
 | 原 Candidate／FAIL | **`cc910f1`／`ef0d9dc`／`761ec8f`／CI 48459407457 保留** |
 | 禁止 | Merge；正式 Migration；宣告母功能結案；改寫歷史 |
 | Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
@@ -1873,7 +1874,7 @@
 | PR | [#33](https://github.com/poyu88/trading_report/pull/33) OPEN |
 | GitHub CI | **PASS** — [run 48459407457](https://github.com/poyu88/trading_report/actions/runs/48459407457)（ruff／pytest SUCCESS；head `ef0d9dc`） |
 | 禁止 | Merge；正式 Migration；宣告 FR-15 母功能結案；VP-TR-009／永豐未知縮寫／融券 |
-| Gate | **STOP — AWAITING CHATGPT CODE REVIEW** |
+| Gate | 原輪 **STOP — AWAITING CHATGPT CODE REVIEW** → Delta §1.121 |
 
 ### 1.119 FR-15 Stage 3 — Merge & Final Closeout
 
