@@ -1857,7 +1857,8 @@
 | Non-blocking Notes（接受） | 測資曾含私人樣貌（Follow-up `71484e8` 已改合成）；舊財務語意／歷史 FAIL Evidence 保留不混稱；報酬率顯示格式；Writer 零重算／無新欄；測試環境差異（Development／Independent skipped 數分列）；正式 Migration 未授權；個股／混合摘要部分依 Development／Independent Evidence；永豐 `資買` GAP（既有）；Stage 4 未授權 |
 | Evidence（保留） | `data/uat/fr15_stage3_owner_uat/`（含 `owner_uat.db`／READY／anomaly／archive）；`data/uat/fr15_stage3_offline/`；`output/uat_fr15_stage3_owner/`（含 `final_retest/`）；`output/uat_fr15_stage3/`（歷史／舊語意）；Stage2 來源 UAT **保留**；私人樣本不入 Git |
 | Temporary Artifact Cleanup | **保留**：Owner UAT／Retest 報表／DB／READY／anomaly／歷史 Excel Evidence。**清理**：本輪可重建 `%TEMP%\pytest-of-billh`（2026-12-10）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／Stage1～2 Owner UAT |
-| Closeout 文件 Commit | （本輪）— `doc：完成 FR-15 Stage3 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`71484e8`／`8f4bc6f`） |
+| Closeout 文件 Commit | **`0e96e9c`** — `doc：完成 FR-15 Stage3 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`71484e8`／`8f4bc6f`） |
+| master tip（Closeout 後） | **≥ `0e96e9c`**（Closeout `0e96e9c`；≠ Merge `ba30456`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 4** |
 
 ### 1.118 FR-15 Stage 3 — UAT Delta Review Follow-up（測資去私人化）
