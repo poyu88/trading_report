@@ -390,7 +390,7 @@ ON trades(account_id, symbol, currency, trade_date, trade_time);
 ### 6.1 Scope 與排序
 
 分組鍵：`account_id, symbol, currency, trade_type`；CASH、DAY_TRADE、MARGIN 為獨立 pool。
-- **MARGIN（FR-15 Stage 1）**：僅入庫與隔離；`run_fifo` **略過** MARGIN 組（**禁止**落入 `_run_cash_group`）。每筆略過之 MARGIN 須寫入非阻擋 `reconciliation_issues`（`issue_code=MARGIN_EXCLUDED_FROM_FIFO`，`severity=warning`）；AllocationRun 為 `completed_with_warnings`（無其他 blocking 時）；Audit／CLI 須揭露 `margin_excluded_count`。MARGIN FIFO Adapter／本金片段投影＝後續 Stage；未完成前財務報表須拒絕誤稱完整輸出（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 `--allow-partial` 繞過）。
+- **MARGIN（FR-15）**：獨立 pool（不與 CASH／DAY_TRADE 混合）。Stage 2 起：`run_fifo` 重用 `_run_cash_group` Two-Pass 配對（本金不介入股數決策；`ALGORITHM_VERSION` 不變）。本金／交割投影見 §9.4.2／`margin_finance`。財務報表於 Stage 3 前仍拒絕誤稱完整輸出（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 `--allow-partial` 繞過）。Stage 1 略過＋`MARGIN_EXCLUDED_FROM_FIFO` 史保留於 TDD_STATUS。
 
 - **CASH（Two-Pass）**：按交易日處理。
   - **Pass 1（不變）**：每日先以**開盤前可用庫存**（含期初 lot 與先前日期買進剩餘）沖減當日全部 SELL，再將當日 BUY 入庫；Pass 1 **不**用當日 BUY 解套當日 SELL。即使來源有 `trade_time`／`trade_sequence`，亦不依真實成交時間穿插買賣。同側決定性會計穩定鍵 `_cash_day_sort_key`＝`(trade_time or "", trade_sequence or INF, source_order, trade_id)`：有 time／seq 時僅用於**同側**排序；`source_order`／CSV 列號**不得**宣稱＝真實成交時間。同日缺序**不再**標 `ORDER_AMBIGUITY`。Pass 1 配對之 `match_type=STANDARD_FIFO`。
@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-09）**：Stage 1＝**CLOSED WITH NOTES**（Accepted Candidate＠`12b350b`；Freeze tip `d0f0b0c`；PR [#30](https://github.com/poyu88/trading_report/pull/30) Merge **`332803c`**；TDD_STATUS §1.107～§1.110）。原 Candidate `3404ef9`／CR-B01 Delta `74fae2d`／FAIL Evidence **保留**。CR-B01＝**CLEARED**。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。
+> **狀態（2026-12-09）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝本輪 Development／ChatGPT CR Delta／**Final Delta**（Owner 負交割裁示；FIFO Adapter＋本金投影；報表閘仍保留至 Stage 3）。正式 DB Migration **未授權**。**FR-15 母功能尚未完成**。原 Candidate `1816707`／Freeze `efa8274`／Delta `0c0c8cf`／ChatGPT FAIL／Delta Evidence **保留**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
@@ -977,11 +977,30 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | Schema | `trade_type IN ('CASH','DAY_TRADE','MARGIN')`；Alembic `d4e5f6a7b8c9`（開發／UAT／Disposable） |
 | 標準 CSV | `standard_trade_csv_v1` v2；ADD 可含 `MARGIN`；18 欄原值保留；空白帳戶→既有 default |
 | 券商 Profile | 明確映射 `融資買進`／`融資賣出`→BUY／SELL＋MARGIN：`esun_xlsx_v1`／`fubon_csv_v1`／`capital_csv_v1`／`statement_html_v1`／`sinopac_xlsx_v1`（v2）。**不**猜測 `資買`／`資賣`／融券標籤 |
-| FIFO | 重用既有核心；MARGIN 組略過並寫入非阻擋 `MARGIN_EXCLUDED_FROM_FIFO`；Audit／CLI／`workflow menu` 揭露 `margin_excluded_count`；不建第二套 FIFO |
-| 報表閘 | 帳戶／代號範圍含 MARGIN 時，detail／annual／stock 財務報表拒絕（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 Allow Partial 繞過） |
-| 非範圍 | MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 Migration、UPDATE／DELETE、VP-TR-009 |
+| FIFO（Stage 1 當時） | MARGIN 略過＋`MARGIN_EXCLUDED_FROM_FIFO` Warning（史保留；Stage 2 起改為實際配對） |
+| 報表閘 | 帳戶／代號範圍含 MARGIN 時，detail／annual／stock 財務報表拒絕（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 Allow Partial 繞過；Stage 2 **仍保留**） |
+| 非範圍（Stage 1） | MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 Migration、UPDATE／DELETE、VP-TR-009 |
 
-**後續 Stage（未授權）**：依 PRD FR-15 產品契約實作本金反推、Allocation 片段扣除、報表投影；成數僅輔助分析。
+#### 9.4.2 Stage 2 — FIFO Adapter／MARGIN Finance Projection
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr15_stage2_margin_fifo_finance` |
+| FIFO Adapter | `run_fifo` 對 MARGIN 組呼叫同一 `_run_cash_group` Two-Pass；**不**建第二套演算法；不與 CASH／DAY_TRADE 混合；本金不介入股數配對；`ALGORITHM_VERSION` 不變 |
+| 排除 Warning | 正常配對路徑**不再**寫入 `MARGIN_EXCLUDED_FROM_FIFO` |
+| 本金公式 | 買入交割本金＝交割投入－買入費用；融資本金＝成交價金－交割本金；賣出償還本金＝成交價金－費稅利息－**實際交割淨收入**；**不**對負號交割取絕對值掩蓋（不以 `abs` 平帳） |
+| 賣出負交割（Owner 裁示 2026-12-09） | 合法負數賣出交割＝實際額外支付，**保留正負號、不直接視為異常**；已實現損益＝實際交割淨收入－實際買入投入；負交割 **≠** 負融資本金；本金異常／來源不明／不守恆仍拒絕；禁止固定成數／本金比例 |
+| 本金分配 | 依 Allocation 順序；完整消耗買入批次承接剩餘本金；同一賣出最後片段以償還本金反推；片段交割本金＝片段買入成交價金－片段融資本金；禁止比例／固定成數／本金 ROUND_HALF_UP；成交價金分割重用既有 TRUNC／`split_sell_gross_with_residual`（**必須納入剩餘庫存／未配對殘量股數**；禁止本金比例分配） |
+| 逐片段交割損益 | 對可唯一確定本金之有效片段：買入投入＝片段交割本金＋第一片段買入費用；賣出回收＝片段賣出成交價金－片段償還本金－第一片段賣出費稅利息；損益＝回收－投入；自有資金報酬率分母不合法時不虛構；**不**將整筆賣出淨收付誤作第一片段淨收付；財務計算於 Finance Projection 完成（不留給 Stage 3 Writer） |
+| 驗證／異常 | 兩類本金餘額、完全／部分未配對賣出、來源不一致、股數及 unsold 交叉驗證（`unsold=None` 略過；明確 `[]`／清單須核對 0 股與缺 lot）；無法唯一確定本金 → 明確 Issue，不猜測／不比例／不強制平帳；Blocking 診斷**不得**冒充有效財務成果（清空 fragments；remaining 標 `diagnostic_only`） |
+| Run 狀態閘 | 僅 `completed`／`completed_with_warnings` 可供投影；`completed_with_issues`／`running` 等 → `MARGIN_RUN_STATUS_NOT_USABLE` |
+| Stage 1 舊 Run | 含 `MARGIN_EXCLUDED_FROM_FIFO` 之歷史 Run **不得**視為 Stage 2 有效完整配對 → `MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH`；要求重配；**不**刪除歷史 Evidence |
+| 服務整合 | `margin_finance_service.project_margin_finance_for_account`：共用、唯讀、可由實際 DB＋有效 Allocation 產生 Projection（供後續報表重用）；指紋／版本閘與 annual／allocation 一致（`source_order`＝`RawRow.row_index`） |
+| Preview UX | `format_preview_summary_block`／`label_trade_type` 顯示融資筆數 |
+| 報表閘 | Stage 2 **仍**拒絕完整財務報表輸出（解鎖屬 Stage 3） |
+| 非範圍 | Excel 報表整合、特殊融資交易、永豐未知縮寫、正式 Migration |
+
+**後續 Stage（未授權）**：Stage 3 報表整合等；成數僅輔助分析。
 
 ## 10. CLI 介面約定
 

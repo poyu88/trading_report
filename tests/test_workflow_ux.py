@@ -170,6 +170,7 @@ def test_format_display_number_thousands_keeps_sign_and_scale() -> None:
 def test_label_trade_type_and_reason_zh() -> None:
     assert label_trade_type("CASH") == "現股"
     assert label_trade_type("DAY_TRADE") == "現沖"
+    assert label_trade_type("MARGIN") == "融資"
     assert label_detect_reason("single_match") == "已辨識"
     assert label_detect_reason("REFERENCE") == "參考資料"
 
@@ -195,7 +196,7 @@ def test_preview_block_is_multiline_not_single_pipe_row() -> None:
                 "interest": "0",
                 "net_settlement": "6318",
             },
-            "trade_type_counts": {"CASH": 2, "DAY_TRADE": 2},
+            "trade_type_counts": {"CASH": 2, "DAY_TRADE": 2, "MARGIN": 1},
             "guard_broker_mismatch": 0,
             "guard_account_mismatch": 0,
         }
@@ -203,7 +204,7 @@ def test_preview_block_is_multiline_not_single_pipe_row() -> None:
     assert "\n" in block
     assert "a.csv" in block
     assert "｜券商" not in block.replace("\n", "")
-    assert "現股" in block and "現沖" in block
+    assert "現股" in block and "現沖" in block and "融資" in block
     assert "2,200" in block
     assert "327,000" in block
     assert "初步解析" in block

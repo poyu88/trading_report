@@ -193,19 +193,16 @@ def test_execute_fifo_exposes_margin_excluded_not_as_failure() -> None:
     row = results[0]
     assert row.outcome == "success"
     assert row.blocking is False
-    assert row.run_status == "completed_with_warnings"
-    assert row.margin_excluded_count == 2
-    assert row.issue_count >= 2
+    assert row.margin_excluded_count == 0
     counts = summarize_fifo_batch(results)
     assert counts["success"] == 1
     assert counts["failed"] == 0
     assert counts["completed_with_issues"] == 0
 
     line = format_fifo_match_account_line(row)
-    assert "融資排除=2" in line
-    assert "尚未參與 FIFO 配對" in line
-    assert "非配對失敗" in line
+    assert "融資排除=" not in line
     assert "結果=success" in line
+    assert row.run_status in {"completed", "completed_with_warnings"}
 
 
 def test_menu_fifo_prints_margin_exclusion_zh(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -257,10 +254,8 @@ def test_menu_fifo_prints_margin_exclusion_zh(tmp_path: Path, monkeypatch, capsy
     settings = WorkflowUserSettings(input_dir=str(tmp_path), output_dir=str(out_dir))
     cli_mod._menu_fifo_match_update(db, settings)
     out = capsys.readouterr().out
-    assert "融資排除=1" in out
-    assert "尚未參與 FIFO 配對" in out
-    assert "融資排除合計" in out
-    assert "非配對失敗" in out
+    # Stage 2：MARGIN 參與配對；無賣出則入 unsold，不再顯示融資排除
+    assert "融資排除=" not in out
     assert "結果=success" in out or "成功" in out
 
     session2 = make_session_factory(create_db_engine(db))()

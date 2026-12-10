@@ -295,14 +295,26 @@
 - 新增 `trade_type=MARGIN`（Domain／CHECK／Alembic `d4e5f6a7b8c9`；僅開發／UAT／Disposable；**未**對正式 DB Migration）。
 - 標準 CSV 與具明確映射之台股 Profile 支援融資買進／賣出入庫；保留成交價金、交割（淨收付）、費稅、利息原值。
 - 下游安全閘：FIFO 略過 MARGIN 並揭露非阻擋 Warning／`margin_excluded_count`；財務報表於未完成融資投影前拒絕誤稱完整輸出（Allow Partial 不可繞過）。
-- **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009。
-- **FR-15 母功能尚未完成**；後續 Stage **未授權**。
+- **不**含 MARGIN FIFO Adapter、Finance Projection、融資財務報表、正式 DB Migration、UPDATE／DELETE、VP-TR-009（Stage 1 當下）。
+- Stage 1＝**CLOSED WITH NOTES**；後續見 Stage 2。
 
-**產品契約（全 Stage 共用；財務投影於後續 Stage 實作）**
+**Stage 2（本輪）— FIFO Adapter／MARGIN Finance Projection**
+
+- Stage ID＝`fr15_stage2_margin_fifo_finance`；見 SPEC §9.4.2；證據見 TDD_STATUS §1.111～§1.112。
+- 完整重用既有 FIFO Two-Pass 核心；MARGIN 獨立 pool；`ALGORITHM_VERSION` 不變。
+- 本金／交割／**逐片段交割損益**投影：`backend/services/margin_finance.py`（禁止比例／固定成數／float；費稅利息第一片段；TRUNC 納入剩餘／未配對殘量）。
+- 唯讀服務：`margin_finance_service.project_margin_finance_for_account`（DB＋有效 Allocation → Projection）；Stage 1 排除 Run 須重配、不刪 Evidence。
+- 調整 Stage 1 排除 Warning；Preview 交易分類顯示融資筆數。
+- **保留**財務報表安全閘至 Stage 3；**不**含 Excel 報表整合、永豐未知縮寫、正式 Migration。
+- ChatGPT CR FAIL＠原 Candidate `1816707`／Freeze `efa8274` Evidence **保留**；Delta Remediation 見 §1.112。
+
+**產品契約（全 Stage 共用；財務投影於 Stage 2+ 實作）**
 
 - 原始資料優先，不得以理論計算覆寫來源金額。
 - 庫存成本以原始成交價金為基礎；已實現損益以實際交割價金為基礎；自有資金報酬率以實際投入資金為基礎。
 - 融資本金／交割本金由買賣雙方原始成交價金、交割價金及費稅利息加減反推；依既有 FIFO Allocation 順序逐片段扣除；不採比例、不使用固定融資成數、不引入本金 ROUND_HALF_UP。
+- 可唯一確定本金之有效片段須計算交割投入／回收／損益；分母不合法時不虛構報酬率；Blocking 診斷不得冒充有效財務成果。
+- **Owner 裁示（2026-12-09）**：允許合法負數賣出交割金額（實際額外支付）；保留正負號、不以 abs 掩蓋；賣出償還本金＝成交價金－費稅利息－實際交割淨收入；已實現損益＝實際交割淨收入－實際買入投入；負交割不代表負融資本金；本金異常／來源不明／不守恆仍拒絕。
 - 費稅及利息沿用第一片段承接；缺資料／未配對／超額／不一致時不自行假設。
 - 財務金額遵守既有精確數值契約（Decimal；禁止 float）。
 

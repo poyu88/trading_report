@@ -144,7 +144,8 @@ def test_template_roundtrip_supports_margin(tmp_path: Path, monkeypatch) -> None
     assert list(exported[0].keys()) == list(STANDARD_TRADE_HEADERS)
 
 
-def test_fifo_skips_margin_does_not_treat_as_cash() -> None:
+def test_fifo_matches_margin_isolated_from_cash() -> None:
+    """Stage 2：MARGIN 參與 FIFO；不得與 CASH 交叉；不再略過 Warning。"""
     from datetime import date
 
     trades = [
@@ -191,17 +192,15 @@ def test_fifo_skips_margin_does_not_treat_as_cash() -> None:
             source_order=3,
         ),
     ]
-    result = run_fifo("run-margin-safe", trades)
-    assert result.allocations == []
-    assert all(a.buy_trade_id != "m1" for a in result.allocations)
+    result = run_fifo("run-margin-adapter", trades)
+    assert result.blocking is False
+    assert not any(i.issue_code == "MARGIN_EXCLUDED_FROM_FIFO" for i in result.issues)
+    margin_allocs = [a for a in result.allocations if a.buy_trade_id == "m1"]
+    assert len(margin_allocs) == 1
+    assert margin_allocs[0].sell_trade_id == "m2"
     unsold_ids = {u.buy_trade_id for u in result.unsold}
     assert "c1" in unsold_ids
     assert "m1" not in unsold_ids
-    margin_issues = [
-        i for i in result.issues if i.issue_code == "MARGIN_EXCLUDED_FROM_FIFO"
-    ]
-    assert len(margin_issues) == 2
-    assert result.blocking is False
 
 
 def test_report_guard_blocks_complete_report_when_margin_present(tmp_path: Path) -> None:
