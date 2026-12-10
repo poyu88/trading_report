@@ -1828,6 +1828,26 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.129 PR #35 — Final Acceptance／Merge／Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | Owner UAT **PASS**；Final Acceptance **ACCEPTED**；ChatGPT Advisory／Independent Delta Review **PASS WITH NOTES**；Blocking **0**；剩餘 Notes 已接受；正式授權 Merge PR #35 |
+| Accepted Candidate | **`8311680`** |
+| Freeze／PR HEAD（Merge 前） | **`0710fa3`**；CI [run 48569163706](https://github.com/poyu88/trading_report/actions/runs/48569163706) SUCCESS；**730 passed／9 skipped** |
+| 產品碼漂移 | `8311680` 對 Merge 前 HEAD 之 `backend`／`tests`／`alembic`／`alembic_cb`／`configs`／`pyproject.toml`／`uv.lock`／`README.md`／`docs/prd`／`docs/spec` **零 diff**；其後僅 `docs/test/TDD_STATUS.md` |
+| 正式台股庫 | 唯讀：integrity `ok`；Schema `d4e5f6a7b8c9`；業務表皆為 0。SHA256 `0B55FE7E812B41DC8D0B90AA539A58DD085E99F3ECE5BFB50F4EC46F0DBB373A`。未重新初始化；未單獨刪除 WAL／SHM |
+| 正式複委託庫 | 唯讀：integrity `ok`；Schema `d2e3f4a5b6c7`；業務表皆為 0。SHA256 `F74A3305A931306B15B871250A640DC917BDE3173E92884FE1F5D61DCA35748C`。未重新初始化；未單獨刪除 WAL／SHM |
+| Merge | GitHub **merge commit** `e14646a`（`e14646abbc8e15ee7e95b9250875924b0f007c5b`）；PR [#35](https://github.com/poyu88/trading_report/pull/35) **MERGED** |
+| GitHub CI（master／Merge） | **PASS** — [run 48569904745](https://github.com/poyu88/trading_report/actions/runs/48569904745)（ruff／pytest SUCCESS；**730 passed／9 skipped**／63.11s；head `e14646a`） |
+| 本機全量 Regression | 本輪結案未重跑；完整套件以 PR／master CI 為準 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行 |
+| PENDING 保留 | VP-TR-009 及既有私人資料驗收維持 PENDING |
+| Closeout 文件 | 本節；產品碼仍＝Accepted Candidate `8311680` |
+| 正式 CLI | `uv run python -m backend.cli --production workflow menu`；台股選 `1`，複委託選 `2`。台股亦可 `--production` 子命令操作 `data/trading.db`；複委託以 `--production cb` 操作 `data/complex_brokerage.db` |
+| 狀態 | TW PRODUCTION READY；CB PRODUCTION READY；FORMAL DATABASES EMPTY；OWNER SELF-SERVICE ENABLED；NO PRIVATE TRANSACTION REVIEW；PRE-IMPORT TASK CLOSED |
+| 禁止 | 新增功能；重複 Review；要求 Owner 回傳交易資料或結果 |
+
 ### 1.128 PR #35 — Final Advisory Delta
 
 | 項目 | 結果 |
