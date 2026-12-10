@@ -1846,7 +1846,9 @@
 | 本機全量 Regression | 本輪結案未重跑；完整套件以 PR／master CI 為準 |
 | 正式匯入／正式 FIFO／正式報表 | **未**執行 |
 | PENDING 保留 | VP-TR-009 及既有私人資料驗收維持 PENDING，不納入本輪結案條件 |
-| Closeout 文件 | 本節；產品碼仍＝Accepted Candidate `7928fed` |
+| Closeout 文件 | **`c613684`** — `doc：完成 Production Readiness Merge 後 Final Closeout 紀錄`；產品碼仍＝Accepted Candidate `7928fed` |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 48544195168](https://github.com/poyu88/trading_report/actions/runs/48544195168)（ruff／pytest SUCCESS；**716 passed／9 skipped**／53.12s；head `c613684`） |
+| Temporary Artifact Cleanup | 已清理本輪 `20261210_preimport_regression`、`20261210_preimport_ops` 及 pytest 暫存。Backup Root 封存、錯置 Evidence 與歷史資料保留 |
 | 禁止 | 新增功能；重審已結案功能；要求 Owner 回傳交易資料或結果 |
 
 ### 1.125 Production Readiness — Advisory Final Delta（ADV-B01）
