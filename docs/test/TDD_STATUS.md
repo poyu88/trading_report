@@ -1862,7 +1862,7 @@
 | Accepted Product Candidate | **`02f5dfe`**（`backend`／`tests`／`pyproject.toml`／`uv.lock`／`alembic`／`configs` vs Merge tip **零 diff**） |
 | 本機／遠端 master（Merge 後） | tip＝**`99ab467`**（`git pull --ff-only` 同步） |
 | GitHub CI（master／Merge） | **PASS** — [run 48473531231](https://github.com/poyu88/trading_report/actions/runs/48473531231)（ruff／pytest SUCCESS；head `99ab467`） |
-| GitHub CI（master／Closeout docs） | （Closeout Commit 後補登） |
+| GitHub CI（master／Closeout docs） | **PASS** — [run 48473861741](https://github.com/poyu88/trading_report/actions/runs/48473861741)（tip 含 `a306741`／補登；ruff／pytest SUCCESS） |
 | Stage 4 結案 | **CLOSED WITH NOTES** |
 | FR-15 母功能 | 見 §1.123＝**CLOSED WITH NOTES** |
 | 正式 DB／Migration | 寫入閘仍拒絕 `data/trading.db`；唯讀：`alembic_version` 空；**未** Migration／刪除／重建任何現有 DB；**未**重建 `tw_dev.db` |
@@ -1870,7 +1870,7 @@
 | Evidence（保留） | `data/uat/fr15_stage4_cli_e2e/owner_final_uat/`（含 `owner_uat.db`／READY／settings）；`output/uat_fr15_stage4_owner_final/`（含最終 Detail `交易明細_2026-12-10_12-32-34.xlsx`／年度／個股／CSV）；Agent `stage4_e2e.db`／`private_e2e` **保留**；Stage1～3 Owner UAT **保留**；私人樣本不入 Git |
 | Temporary Artifact Cleanup | **保留**：Owner UAT DB／報表／READY／Agent Evidence。**清理**：本輪 `%TEMP%\pytest-of-billh`。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／`tw_dev.db` |
 | Closeout 文件 Commit | **`19b9f80`** — `doc：完成 FR-15 Stage4／母功能 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`02f5dfe`） |
-| master tip（Closeout 後） | **≥ `19b9f80`**（Closeout `19b9f80`；≠ Merge `99ab467`；後續純文件 tip 前進不改寫上列不可變 SHA） |
+| master tip（Closeout 後） | **≥ `a306741`**（Closeout `19b9f80`；補登 tip `a306741`；≠ Merge `99ab467`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；正式 Migration；重建 `tw_dev.db`；啟動 VP-TR-009／其他新功能 |
 
 ### 1.121 FR-15 Stage 4 — ChatGPT CR Delta（CR-B01 JSON stdout）
