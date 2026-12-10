@@ -1965,6 +1965,10 @@ def _run_workflow_menu(db_path: Path) -> int:
                 return 0
             continue
         if choice == "2":
+            if production_cli_mode():
+                print("複委託正式模式尚未啟用。正式台股選單不進入複委託管理流程。")
+                _tw_wait_return("按 Enter 繼續…")
+                continue
             _run_cb_workflow_menu()
             continue
         print("輸入無效。請輸入 0～2 的選項編號。")

@@ -29,30 +29,39 @@ Copy-Item ".\來源檔.xls" ".\input\statement.xls"
 正式庫：`data/trading.db`。來源目錄：`input/`。輸出目錄：`output/`。  
 必須在子命令**之前**加上 `--production`。未加此旗標時，正式庫寫入會被拒絕。
 
+正式空庫已存在，日常使用不必再執行 `db init`。`db init` 僅在庫檔缺失或需升級 schema 時使用。  
+匯入前先確認 `input/` 根目錄沒有測試樣本；`TEST_ONLY` 僅供隔離測試。  
+同一帳戶不要重複匯入重疊的年度／月份／全歷史帳單。  
+若有期初部位，須先準備有成本、日期、帳戶、股票與數量的經核准期初資料。  
+日後不要直接使用 Alembic 操作正式庫。  
+正式使用前須完成本輪 Closeout（審查、Owner 驗收與 Merge 授權）。
+
+帳戶：批次未設定各券商 `default_accounts` 時，使用字面帳戶標籤 `default`。已明確設定或指令指定的帳戶不會被改寫。
+
 ```powershell
-# 互動選單（正式台股）
+# 互動選單（正式台股；複委託正式模式尚未啟用）
 uv run python -m backend.cli --production workflow menu
 
-# 初始化正式 schema（已存在則升級至最新 migration；不會匯入交易）
+# 僅在正式庫缺失或需升級 schema 時使用；既有空庫不必重跑
 uv run python -m backend.cli --production db init
 
 # Preview（不入庫）／Apply
 uv run python -m backend.cli import preview --file "input\statement.xls" --profile statement_html_v1
-uv run python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "main" --profile statement_html_v1
+uv run python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "default" --profile statement_html_v1
 
 # 批次 Preview → 確認 → Apply
 uv run python -m backend.cli --production workflow apply-batch --input-dir input
 
 # FIFO 配對
-uv run python -m backend.cli --production match fifo --account "main"
+uv run python -m backend.cli --production match fifo --account "default"
 
 # 標準 CSV 匯出
-uv run python -m backend.cli --production export trades --account "main" --output "output\trades.csv"
+uv run python -m backend.cli --production export trades --account "default" --output "output\trades.csv"
 
 # 年度／個股／明細報表
 uv run python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir output
 uv run python -m backend.cli --production report stock --all-symbols --output-dir output
-uv run python -m backend.cli --production report detail --account "main" --output-dir output
+uv run python -m backend.cli --production report detail --account "default" --output-dir output
 
 # 備份正式庫
 uv run python -m backend.cli --production db backup --output-dir data/backups
@@ -118,7 +127,7 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 
 ```powershell
 # 看稽核／例外摘要
-uv run python -m backend.cli --production audit --account "main"
+uv run python -m backend.cli --production audit --account "default"
 
 # 備份正式資料庫
 uv run python -m backend.cli --production db backup --output-dir data/backups

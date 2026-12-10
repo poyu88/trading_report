@@ -181,6 +181,13 @@ def assert_cli_db_access(db_path: Path, *, production: bool) -> None:
     """
     resolved = db_path.expanduser().resolve()
     formal = DEFAULT_DB_PATH.resolve()
+    from backend.complex_brokerage.config import DEFAULT_CB_DB_PATH
+
+    if resolved == DEFAULT_CB_DB_PATH.resolve():
+        raise TradingReportError(
+            "拒絕使用複委託正式 reserved 路徑 data/complex_brokerage.db；"
+            "台股 CLI 不得指向複委託正式庫"
+        )
     if production:
         if resolved != formal:
             raise TradingReportError(

@@ -1828,6 +1828,23 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.125 Production Readiness — Advisory Final Delta（ADV-B01）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | PR #34；前 Candidate `830d106`；前 HEAD `3321638`；CI 48540349087 SUCCESS |
+| RED | `tests/test_production_tw_cb_path_gate.py`：**3 failed／3 passed**。失敗原因：開發模式未拒絕 CB reserved 路徑；TW `db init` 對 monkeypatch reserved 路徑回傳 0 並建檔；正式選單選項 2 進入 CB 管理 |
+| GREEN | `assert_cli_db_access` 拒絕 `DEFAULT_CB_DB_PATH`；正式選單選項 2 提示複委託正式模式尚未啟用且不進入 CB 管理；開發模式 CB 隔離操作維持 |
+| Targeted | `tests/test_production_tw_cb_path_gate.py`＋`test_production_cli_entry.py`＋`test_fr14_stage6_cb_cli.py`＋`test_dev_db_policy.py` → **36 passed**／5.01s；Exit **0** |
+| Related | path isolation／apply-batch／CB CLI → **28 passed**／33.15s；Exit **0**。CB isolation／dev policy → **19 passed**／2.36s；Exit **0** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| 本機全量 Regression | 本 Delta 未重跑（任務指示不無故重跑）；完整套件交由 PR CI |
+| Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）；Notes：歷史樣本仍在 `input/` 根目錄，待 Owner 授權後移入 `TEST_ONLY` |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **0** |
+| 正式空庫 | integrity `ok`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`；CB 正式庫不存在 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行 |
+| 目錄處置 | 僅盤點與建議；未搬移或刪除歷史檔 |
+
 ### 1.124 Production Readiness — Pre-Import Closeout（本任務）
 
 | 項目 | 結果 |
