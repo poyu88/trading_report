@@ -1836,7 +1836,8 @@
 | 基準 | Candidate **`8f4bc6f`**／Freeze **`7abc7df`**／tip **`b50c5f6`**／CI `48453647463`（**保留**） |
 | 變更 | **僅** `tests/test_fr15_stage3_uat_column_delta.py`：獨立合成預期；補 CASH／DAY_TRADE／MARGIN Excel 讀回；Detail／Annual／Stock 共用語意；**不改產品碼** |
 | Targeted | `pytest tests/test_fr15_stage3_uat_column_delta.py -q` → **11 passed** |
-| Candidate／Freeze／CI | （本輪 Commit 後補登） |
+| Follow-up Candidate | **`71484e8`** — `test：Stage3 UAT Delta 測資去私人化並補三類讀回`（僅 tests／TDD_STATUS；產品碼零 diff vs `8f4bc6f`） |
+| Freeze | **LOCKED** @ `71484e8`（Tip 僅允許純文件 Freeze／PR／CI） |
 | 禁止 | Merge；Stage 4；改寫歷史；改產品碼 |
 | Gate | **STOP — AWAITING CHATGPT DELTA CONFIRMATION** |
 
