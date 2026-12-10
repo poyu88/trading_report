@@ -502,6 +502,7 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
         margin_excluded = sum(
             1 for i in result.issues if i.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
         )
+        # 非互動契約：stdout 僅完整 JSON（可直接 json.loads）；中文說明僅 stderr。
         print(
             json.dumps(
                 {
@@ -517,12 +518,19 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
                 indent=2,
             )
         )
-        if margin_excluded == 0:
-            print("說明：融資（MARGIN）已納入 FIFO 配對，未再排除。")
-        else:
+        from backend.services.margin_safety import count_margin_trades
+
+        margin_trade_count = count_margin_trades(session, account_id)
+        if margin_excluded > 0:
             print(
                 "說明：偵測到歷史 Stage1 融資排除 Warning；"
-                "現行融資應重配後參與 FIFO（非配對失敗）。"
+                "現行融資應重配後參與 FIFO（非配對失敗）。",
+                file=sys.stderr,
+            )
+        elif margin_trade_count > 0:
+            print(
+                "說明：本帳戶融資交易已納入本次 FIFO 配對（未排除）。",
+                file=sys.stderr,
             )
         return 0
     except Exception:
@@ -1426,16 +1434,14 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
             f"失敗 {format_display_number(counts['failed'])}｜"
             f"未執行 {format_display_number(counts['skipped'])}"
         )
+        print("（completed_with_issues 不等同配對失敗）")
         if margin_total > 0:
             print(
                 f"歷史 Stage1 融資排除合計 {format_display_number(margin_total)} 筆："
                 "為歷史略過紀錄；現行 MARGIN 應重配後參與 FIFO"
                 "（非配對失敗；財務報表重用有效投影）。"
             )
-        print(
-            "（completed_with_issues 不等同配對失敗；"
-            "歷史 Stage1 融資排除 Warning 亦不視為失敗）"
-        )
+            print("（歷史 Stage1 融資排除 Warning 亦不視為失敗）")
         print()
     finally:
         session.close()

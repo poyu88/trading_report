@@ -1027,7 +1027,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 目標 | 以一般使用者 CLI（互動／非互動）完成匯入→FIFO→Finance Projection→Detail／Annual／Stock 端到端；重啟後交易、設定與有效 Run 保留 |
 | 重用 | 完整重用既有 FIFO、Stage 2 Finance Projection、Stage 3 報表服務；**不**新建平行計算模組；**不**新增主選單功能；**不**全面重構 CLI |
 | Preview | 須完整顯示現股／現沖／融資分類（繁中標籤）；互動與非互動語意一致 |
-| FIFO 提示 | 現行 MARGIN **納入**配對；僅在出現歷史 Stage1 `MARGIN_EXCLUDED_FROM_FIFO` 時揭露舊排除 Warning；過時「財務未實作」閘文案不得再誤導 |
+| FIFO 提示 | 非互動 `match fifo`：**stdout 僅完整 JSON**（可直接 `json.loads`）；中文說明僅 stderr／互動選單。有 MARGIN 且未排除時可於 stderr 說明「本帳戶融資已納入」；**無** MARGIN 交易時不得誤稱已完成融資配對。互動摘要僅在實際存在歷史 `MARGIN_EXCLUDED_FROM_FIFO` 時顯示排除說明 |
 | Schema 閘 | 既有開發／隔離 DB 若 trades CHECK 不含 `MARGIN` → 明確 `TW_SCHEMA_INCOMPATIBLE` 提示；**禁止**擅自 Migration／刪除／重建；正式 Migration 另授權 |
 | 報表／閘門 | 延用 §9.4.3；無效融資投影 **不得** Allow Partial 繞過 |
 | 標準 CSV／空白表單／CB | **不變** |

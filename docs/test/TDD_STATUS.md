@@ -1828,6 +1828,42 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.121 FR-15 Stage 4 — ChatGPT CR Delta（CR-B01 JSON stdout）
+
+| 項目 | 結果 |
+|---|---|
+| Owner／ChatGPT | CR **DELTA REQUIRED**；Blocking **1**＝CR-B01；原 Candidate／Evidence **保留** |
+| 基準 | PR [#33](https://github.com/poyu88/trading_report/pull/33)；Candidate `cc910f1`／Freeze `ef0d9dc`／tip `761ec8f`／CI `48459407457` SUCCESS |
+| CR-B01 | `_cmd_match` stdout **僅**完整 JSON（`json.loads(stdout)`）；中文說明改 stderr；有 MARGIN 且未排除才說「本帳戶融資已納入」；無 MARGIN 不誤稱 |
+| 附帶 | 互動 FIFO 摘要僅在 `margin_excluded_count>0` 時顯示歷史排除說明；舊 Schema CLI import／match 拒絕且 DB SHA 不變 |
+| RED | `tests/test_fr15_stage4_cr_delta.py`：`JSONDecodeError Extra data`（stdout 夾中文） |
+| GREEN | Delta **4 passed**；Stage4 E2E／Stage1 menu 相關 **11 passed** 焦點 |
+| Targeted | `pytest tests/test_fr15_stage4_cr_delta.py tests/test_fr15_stage4_cli_e2e.py -q` |
+| Lint／REGRESSION | （送審時填） |
+| Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review） |
+| Delta Candidate | （送審時填） |
+| 原 Candidate／FAIL | **`cc910f1`／`ef0d9dc`／`761ec8f`／CI 48459407457 保留** |
+| 禁止 | Merge；正式 Migration；宣告母功能結案；改寫歷史 |
+| Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
+
+### 1.121 FR-15 Stage 4 — ChatGPT CR Delta（CR-B01 JSON stdout）
+
+| 項目 | 結果 |
+|---|---|
+| Owner／ChatGPT | CR **DELTA REQUIRED**；Blocking **1**＝CR-B01；原 Candidate／Evidence **保留** |
+| 基準 | PR [#33](https://github.com/poyu88/trading_report/pull/33)；Candidate `cc910f1`／Freeze `ef0d9dc`／tip `761ec8f`／CI `48459407457` SUCCESS |
+| CR-B01 | `_cmd_match` stdout **僅**完整 JSON（`json.loads(stdout)`）；中文說明改 stderr；有 MARGIN 且未排除才說「本帳戶融資已納入」；無 MARGIN 不誤稱 |
+| 附帶 | 互動 FIFO 摘要僅在 `margin_excluded_count>0` 時顯示歷史排除說明；舊 Schema CLI import／match 拒絕且 DB SHA 不變 |
+| RED | `tests/test_fr15_stage4_cr_delta.py`：`JSONDecodeError Extra data`（stdout 夾中文） |
+| GREEN | Delta **4 passed**；Stage4 E2E／Stage1 menu 相關 **11 passed** 焦點 |
+| Targeted | `pytest tests/test_fr15_stage4_cr_delta.py tests/test_fr15_stage4_cli_e2e.py -q` |
+| Lint／REGRESSION | （送審時填） |
+| Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review） |
+| Delta Candidate | （送審時填） |
+| 原 Candidate／FAIL | **`cc910f1`／`ef0d9dc`／`761ec8f`／CI 48459407457 保留** |
+| 禁止 | Merge；正式 Migration；宣告母功能結案；改寫歷史 |
+| Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
+
 ### 1.120 FR-15 Stage 4 — CLI Integration／End-to-End Validation
 
 | 項目 | 結果 |

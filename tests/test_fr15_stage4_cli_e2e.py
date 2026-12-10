@@ -39,13 +39,6 @@ def _run_cli(db: Path, *args: str, check: bool = True) -> subprocess.CompletedPr
     )
 
 
-def _first_json_object(text: str) -> dict:
-    start = text.find("{")
-    end = text.rfind("}")
-    assert start >= 0 and end > start, text
-    return json.loads(text[start : end + 1])
-
-
 def test_preview_summary_shows_zh_trade_type_labels() -> None:
     """非互動 Preview 摘要須完整顯示現股／現沖／融資分類。"""
     line = format_trade_type_counts_line({"CASH": 24, "MARGIN": 5})
@@ -187,17 +180,18 @@ def test_cli_e2e_cash_day_trade_margin_reports(
         "standard_trade_csv_v1",
     )
     assert apply.returncode == 0
-    apply_json = _first_json_object(apply.stdout)
+    apply_json = json.loads(apply.stdout)
     assert apply_json["trade_count"] == 6
     assert apply_json["error_count"] == 0
 
     fifo = _run_cli(db, "match", "fifo", "--account", "TEST_ACCT")
     assert fifo.returncode == 0
-    fifo_json = _first_json_object(fifo.stdout)
+    fifo_json = json.loads(fifo.stdout)
     assert fifo_json["status"] == "completed"
     assert fifo_json["margin_excluded_count"] == 0
     assert fifo_json["blocking"] is False
-    assert "融資" in fifo.stdout and "未再排除" in fifo.stdout
+    assert "說明" not in fifo.stdout
+    assert "融資" in (fifo.stderr or "") and "納入" in (fifo.stderr or "")
     run_id = fifo_json["run_id"]
 
     detail = _run_cli(
