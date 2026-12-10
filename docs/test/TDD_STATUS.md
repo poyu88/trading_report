@@ -1828,6 +1828,38 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.119 FR-15 Stage 3 — Merge & Final Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權日 | 2026-12-10：正式授權 PR #32 Merge、合併後驗證及 Final Closeout；接受全部 Non-blocking Notes；Owner Final Acceptance **ACCEPTED** |
+| 基準 | Base `a1042b8`；PR HEAD／tip＝`8bb4848`；Freeze tip＝`00e83a4`；Accepted Candidate＝`71484e8`；財務修正 Candidate＝`8f4bc6f`；PR CI `48454671263` SUCCESS；tip CI `48454879385` SUCCESS；mergeable **CLEAN**；Blocking **0** |
+| Development Regression | **696 passed／1 skipped**（Exit 0；欄位語意 Delta 本機；與 Independent **分列**） |
+| Independent Regression | **677 passed／9 skipped**（Independent CR 環境；與 Development **分列**；不得混稱） |
+| Development Follow-up | **11 passed**（測資去私人化；`test_fr15_stage3_uat_column_delta.py`） |
+| Independent Delta | **26 passed**（Independent Delta 環境；與 Development **分列**） |
+| Development／ChatGPT／Independent／Independent Delta CR | 均 **PASS WITH NOTES**；CR-B01／B02＝**CLEARED** |
+| Owner UAT／Retest／FA | Owner UAT Column／Retest **PASS**；Final Acceptance **ACCEPTED**（精確數值與跨報表驗證依 Owner UAT、Development 及 Independent Evidence **分列**；不冒稱全部均為 Owner 親測） |
+| Owner 接受契約摘要 | 智邦：M=387／N=105000／O=6.73%／P=175249／Q=161395／R=−13854／S=−7.91%／T=−19.72%；剩餘 22000／成交價金 873500／含費用庫存 874743；混合年度摘要 180180／199520／19340／10.73%；合法負交割 S=−50.35%／T=−125.69%；CASH／DAY_TRADE／MARGIN 共用 A～W；無效投影不得 Allow Partial 繞過 |
+| 歷史 FAIL／Delta Evidence | 原 Candidate `75474e9`／Freeze `74512cb`／CI `48440961740`／ChatGPT CR **FAIL**；Delta `2daf321`／`1a8362b`／CI `48447666773`；UAT 欄位 `8f4bc6f`／`7abc7df`／CI `48453647463`；測資 Follow-up `71484e8`／`00e83a4`／CI `48454671263` **保留**（未改寫 Git 歷史；舊財務語意報表不混稱最終驗收） |
+| Merge 方式 | GitHub **merge commit**（**非** Squash／Rebase）；Candidate／Freeze／Remediation 歷史 **保留** |
+| PR | [#32](https://github.com/poyu88/trading_report/pull/32) **MERGED** |
+| Merge Commit | **`ba30456`** — `Merge pull request #32 from poyu88/feature/fr15-stage3-margin-excel-reports` |
+| Accepted Product Candidate | **`71484e8`**（財務產品碼＝`8f4bc6f`；`backend`／`tests`／`pyproject.toml`／`uv.lock`／`alembic`／`configs` vs Merge tip **零 diff**；`backend` vs `8f4bc6f` **零 diff**） |
+| 本機／遠端 master（Merge 後） | tip＝**`ba30456`**（`git pull --ff-only` 同步） |
+| GitHub CI（master／Merge） | **PASS** — [run 48456388359](https://github.com/poyu88/trading_report/actions/runs/48456388359)（ruff／pytest SUCCESS；head `ba30456`） |
+| GitHub CI（master／Closeout docs） | （Closeout Commit 後補登） |
+| Owner Final Acceptance | **ACCEPTED** |
+| Stage 3 結案 | **CLOSED WITH NOTES** |
+| FR-15 母功能 | **尚未完成**（Stage 4 等**未授權**；≠ 宣告母功能 CLOSED） |
+| 正式 DB／Migration | 寫入閘門仍拒絕 `data/trading.db`；唯讀核對：現有正式庫 **無**可用 `alembic_version` 列、trades CHECK **無** `MARGIN`；**未**執行正式 Migration |
+| SPEC §6 | Closeout 修正殘留「Stage 3 前仍拒絕」文案，對齊最終 §9.4.3；**不**改產品碼 |
+| Non-blocking Notes（接受） | 測資曾含私人樣貌（Follow-up `71484e8` 已改合成）；舊財務語意／歷史 FAIL Evidence 保留不混稱；報酬率顯示格式；Writer 零重算／無新欄；測試環境差異（Development／Independent skipped 數分列）；正式 Migration 未授權；個股／混合摘要部分依 Development／Independent Evidence；永豐 `資買` GAP（既有）；Stage 4 未授權 |
+| Evidence（保留） | `data/uat/fr15_stage3_owner_uat/`（含 `owner_uat.db`／READY／anomaly／archive）；`data/uat/fr15_stage3_offline/`；`output/uat_fr15_stage3_owner/`（含 `final_retest/`）；`output/uat_fr15_stage3/`（歷史／舊語意）；Stage2 來源 UAT **保留**；私人樣本不入 Git |
+| Temporary Artifact Cleanup | **保留**：Owner UAT／Retest 報表／DB／READY／anomaly／歷史 Excel Evidence。**清理**：本輪可重建 `%TEMP%\pytest-of-billh`（2026-12-10）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／Stage1～2 Owner UAT |
+| Closeout 文件 Commit | （本輪）— `doc：完成 FR-15 Stage3 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`71484e8`／`8f4bc6f`） |
+| 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 4** |
+
 ### 1.118 FR-15 Stage 3 — UAT Delta Review Follow-up（測資去私人化）
 
 | 項目 | 結果 |
@@ -1838,10 +1870,10 @@
 | Targeted | `pytest tests/test_fr15_stage3_uat_column_delta.py -q` → **11 passed** |
 | Follow-up Candidate | **`71484e8`** — `test：Stage3 UAT Delta 測資去私人化並補三類讀回`（僅 tests／TDD_STATUS；產品碼零 diff vs `8f4bc6f`） |
 | Freeze | **LOCKED** @ `71484e8`；Freeze tip＝`00e83a4` |
-| PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN |
+| PR | [#32](https://github.com/poyu88/trading_report/pull/32)（其後 **MERGED**；見 §1.119） |
 | GitHub CI | **PASS** — [run 48454671263](https://github.com/poyu88/trading_report/actions/runs/48454671263)（ruff／pytest SUCCESS） |
-| 禁止 | Merge；Stage 4；改寫歷史；改產品碼 |
-| Gate | **STOP — AWAITING CHATGPT DELTA CONFIRMATION** |
+| 禁止 | （原輪）Merge；Stage 4；改寫歷史；改產品碼 |
+| Gate | 原輪 **STOP — AWAITING CHATGPT DELTA CONFIRMATION** → Closeout §1.119 |
 
 ### 1.117 FR-15 Stage 3 — Owner UAT Column Semantics Delta
 

@@ -390,7 +390,7 @@ ON trades(account_id, symbol, currency, trade_date, trade_time);
 ### 6.1 Scope 與排序
 
 分組鍵：`account_id, symbol, currency, trade_type`；CASH、DAY_TRADE、MARGIN 為獨立 pool。
-- **MARGIN（FR-15）**：獨立 pool（不與 CASH／DAY_TRADE 混合）。Stage 2 起：`run_fifo` 重用 `_run_cash_group` Two-Pass 配對（本金不介入股數決策；`ALGORITHM_VERSION` 不變）。本金／交割投影見 §9.4.2／`margin_finance`。財務報表於 Stage 3 前仍拒絕誤稱完整輸出（`MARGIN_FINANCE_NOT_IMPLEMENTED`；**不得**以 `--allow-partial` 繞過）。Stage 1 略過＋`MARGIN_EXCLUDED_FROM_FIFO` 史保留於 TDD_STATUS。
+- **MARGIN（FR-15）**：獨立 pool（不與 CASH／DAY_TRADE 混合）。Stage 2 起：`run_fifo` 重用 `_run_cash_group` Two-Pass 配對（本金不介入股數決策；`ALGORITHM_VERSION` 不變）。本金／交割投影見 §9.4.2／`margin_finance`。財務報表（§9.4.3）：Stage 3 起重用有效融資投影輸出 Detail／Annual／Stock；無效投影／Run 狀態不符仍拒絕，**不得**以 `--allow-partial` 繞過（取代暫時 `MARGIN_FINANCE_NOT_IMPLEMENTED`）。Stage 1 略過＋`MARGIN_EXCLUDED_FROM_FIFO` 史保留於 TDD_STATUS。
 
 - **CASH（Two-Pass）**：按交易日處理。
   - **Pass 1（不變）**：每日先以**開盤前可用庫存**（含期初 lot 與先前日期買進剩餘）沖減當日全部 SELL，再將當日 BUY 入庫；Pass 1 **不**用當日 BUY 解套當日 SELL。即使來源有 `trade_time`／`trade_sequence`，亦不依真實成交時間穿插買賣。同側決定性會計穩定鍵 `_cash_day_sort_key`＝`(trade_time or "", trade_sequence or INF, source_order, trade_id)`：有 time／seq 時僅用於**同側**排序；`source_order`／CSV 列號**不得**宣稱＝真實成交時間。同日缺序**不再**標 `ORDER_AMBIGUITY`。Pass 1 配對之 `match_type=STANDARD_FIFO`。
@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝本輪 Excel 報表整合（§9.4.3）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。歷史 Candidate／FAIL／Delta Evidence **保留**。
+> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝**CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；Freeze `00e83a4`；Merge `ba30456`／PR #32；§1.119）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**（Stage 4 等**未授權**）。歷史 Candidate／FAIL／Delta Evidence **保留**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
@@ -1000,10 +1000,11 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 報表閘 | Stage 2 當時拒絕完整財務報表；**Stage 3 起**改為有效投影可輸出、無效投影仍擋 |
 | 非範圍 | Excel 報表整合（屬 Stage 3）、特殊融資交易、永豐未知縮寫、正式 Migration |
 
-#### 9.4.3 Stage 3 — Excel Report Integration
+#### 9.4.3 Stage 3 — Excel Report Integration（CLOSED WITH NOTES）
 
 | 項目 | 契約 |
 |---|---|
+| 狀態 | **CLOSED WITH NOTES**（Accepted＠`71484e8`；財務修正 Candidate＠`8f4bc6f`；PR [#32](https://github.com/poyu88/trading_report/pull/32) Merge **`ba30456`**；TDD_STATUS §1.119）；**FR-15 母功能尚未完成** |
 | Stage ID | `fr15_stage3_margin_excel_reports` |
 | 報表範圍 | Detail／Annual／Stock（含個股分檔與合併）；CASH／DAY_TRADE／MARGIN **共用**既有 A～W；**不**建融資專屬報表；**不**改標準 CSV／空白模板 |
 | 財務來源 | 重用 Stage 2 `project_margin_finance`／`project_margin_finance_for_account`；**Writer 禁止**重算本金／費用分配／逐片段損益 |
