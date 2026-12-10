@@ -1842,7 +1842,9 @@
 | 私人預期（合成等價測） | 智邦：M=387／N=105000／O=6.73%／P=175249／Q=161395／R=−13854／S=−7.91%／T=−19.72%；剩餘 22000／873500／874743 不變 |
 | Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review） |
 | UAT Column Candidate | **`8f4bc6f`**（`8f4bc6f55415efb6ac0b93772405c7f15ac8443b`）— `fix：修正 FR-15 Stage3 報表 P／Q／S／T／O 欄位語意` |
-| Freeze | **LOCKED** @ `8f4bc6f`（Tip 僅允許純文件 Freeze／PR／CI 紀錄） |
+| Freeze | **LOCKED** @ `8f4bc6f`；Freeze tip＝`7abc7df`（Tip 僅允許純文件 Freeze／PR／CI 紀錄） |
+| PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN |
+| GitHub CI | **PASS** — [run 48453647463](https://github.com/poyu88/trading_report/actions/runs/48453647463)（ruff／pytest SUCCESS） |
 | 禁止 | Merge；Stage 4；正式 DB；改寫歷史 |
 | Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
 
