@@ -1844,7 +1844,8 @@
 | 最終 REGRESSION（隔離副本） | `uv run --locked pytest -q` → **710 passed／9 skipped**／207.80s；Exit **0**。Skipped 仍為 `PRIVATE_FIXTURE_UNAVAILABLE` |
 | Independent CR | **PASS WITH NOTES**；Blocking **0**。CR-PR-01／02／04／05／07／08／09 **CLEARED**；CR-PR-03／06／10 列為可接受註記。後續 Low：缺庫 match 建 stub 已修；README §3 正式示例改 `--production` |
 | Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）；Notes 同清理採封存複製、歷史測試 DB 仍留於 `data/` 以保留追溯 |
-| Commit／PR／CI | 待本輪提交後補登 |
+| Product Candidate | **`830d106`**（`830d106a2fefc8eb7169d7084ad9a25079708b54`）— `add：新增正式模式 CLI 並區隔正式空庫入口` |
+| Commit／PR／CI | Candidate 已建立；Push／PR／CI 於本輪後續補登 |
 | 正式匯入／正式 FIFO／正式報表 | **未**執行；空庫維持 `trades=0` |
 | 首次隔離失敗 | 排除 `.git` 時 GOLD-CR-04 因 `git ls-files` 失敗 → **1 failed／706 passed／9 skipped**；補上 git metadata 後重跑通過。此失敗屬環境，非業務斷言弱化 |
 | 正式空庫 | Alembic head `d4e5f6a7b8c9`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`；integrity `ok`；支援 CASH／DAY_TRADE／MARGIN |
