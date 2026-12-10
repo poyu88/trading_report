@@ -1845,12 +1845,15 @@
 | 私人離線核對 | UAT 副本 `data/uat/fr15_stage3_offline/owner_uat_copy.db`（自 Stage2 Owner UAT 複製；**不入 Git**）；Detail：2345 已結清 P=70249／Q=56395／R=−13854／S=−0.1972／N=105000／利息 387；未結清成本＝成交價金口徑；Annual 2019／Stock 2345 merged 可產檔 → **PASS WITH NOTES**（私人金額不入公開測） |
 | Development CR | **PASS WITH NOTES**（≠ Independent／ChatGPT CR）；Notes：私人驗收僅離線副本；Writer 零重算；無新 Excel 欄 |
 | Product Candidate | **`75474e9`**（`75474e914c3ad3d142bac051e882968a19dfc129`）— `add：完成 FR-15 Stage3 融資 Excel 報表整合`（17 檔；不含 data／input／output） |
-| Candidate Freeze | **LOCKED** @ `75474e9`（Tip 僅允許純文件 Freeze／CR／PR 紀錄；不含業務碼變更） |
+| Candidate Freeze | **LOCKED** @ `75474e9`；Freeze tip＝`74512cb`（Tip 僅允許純文件 Freeze／CR／PR 紀錄；不含業務碼變更） |
+| PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN；head＝`74512cb` |
+| GitHub CI | **PASS** — [run 48440961740](https://github.com/poyu88/trading_report/actions/runs/48440961740)（ruff／pytest SUCCESS） |
 | 欄位變更 | **無新欄**；E／N／P／Q／R／S 語意增量（MARGIN）；T 仍空白 |
 | 閘門矩陣 | 無 MARGIN→放行；有效投影→Detail／Annual／Stock 可產檔；無效投影→`MARGIN_FINANCE_PROJECTION_INVALID`；`allow_partial` **不可**繞過 |
 | 非範圍 | Merge／Stage 4／正式 Migration／標準 CSV 變更 |
 | Evidence | `output/uat_fr15_stage3/`；UAT 副本；公開合成測；私人樣本不入 Git |
-| 禁止 | Merge；Stage 4；正式 DB／Migration；改寫 Git 歷史；**STOP — AWAITING CHATGPT CODE REVIEW** |
+| 禁止 | Merge；Stage 4；正式 DB／Migration；改寫 Git 歷史 |
+| Gate | **STOP — AWAITING CHATGPT CODE REVIEW** |
 
 ### 1.114 FR-15 Stage 2 — Merge & Final Closeout
 
