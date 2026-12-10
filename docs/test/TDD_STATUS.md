@@ -1853,7 +1853,7 @@
 | Evidence（保留） | `data/uat/fr15_stage2_owner_uat/`（含 `owner_uat.db`）；`output/uat_fr15_stage2_owner/`；Stage1 來源 DB 未改；臨時驗收腳本／READY 於 `_temp/.../20261209_fr15_stage2_owner_uat_prep/`（可重建說明另保留於 UAT 目錄）；私人樣本不入 Git |
 | Temporary Artifact Cleanup | **保留**：Owner UAT DB／匯出／財務 CSV／必要 Evidence／READY。**清理**：本輪可重建 `_temp/.../20261209_fr15_stage2*` 內 pytest 日誌、private_verify disposable DB、smoke 用可重建中間檔（見 Closeout 執行）。**未清理**：正式 DB／Downloads／歷史私人備份／他專案／Stage1 Owner UAT |
 | Closeout 文件 Commit | **`84b0145`** — `doc：完成 FR-15 Stage2 Merge 後 Final Closeout 紀錄`（僅 docs；產品碼仍＝`e17fefa`） |
-| master tip（Closeout 後） | （本補登 Commit 後 tip） |
+| master tip（Closeout 後） | **≥ `02524a5`**（Closeout `84b0145`；補登 tip `02524a5`；≠ Merge `241d485`；後續純文件 tip 前進不改寫上列不可變 SHA） |
 | 禁止 | 修改已接受產品碼；重開已結案功能；擴大治理；**啟動 Stage 3** |
 
 ### 1.113 FR-15 Stage 2 — Final Delta（Owner 負交割裁示＋B03 缺口）
