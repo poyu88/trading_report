@@ -39,7 +39,7 @@ Copy-Item ".\來源檔.xls" ".\input\statement.xls"
 帳戶：批次未設定各券商 `default_accounts` 時，使用字面帳戶標籤 `default`。已明確設定或指令指定的帳戶不會被改寫。
 
 ```powershell
-# 互動選單（正式台股；複委託正式模式尚未啟用）
+# 互動選單（正式台股選 1；正式複委託選 2）
 uv run python -m backend.cli --production workflow menu
 
 # 僅在正式庫缺失或需升級 schema 時使用；既有空庫不必重跑
@@ -67,9 +67,33 @@ uv run python -m backend.cli --production report detail --account "default" --ou
 uv run python -m backend.cli --production db backup --output-dir data/backups
 ```
 
+### 1.2 正式複委託日常操作（Owner）
+
+正式庫：`data/complex_brokerage.db`。與台股 `data/trading.db` 分開。  
+必須在子命令**之前**加上 `--production`。未加此旗標時，正式複委託庫寫入會被拒絕。  
+正式複委託空庫若已存在，日常使用不必再執行 `cb db init`。  
+帳戶未另行指定時，使用字面帳戶標籤 `default`。
+
+```powershell
+# 初始化正式複委託 schema（已存在則升級至最新 migration；不會匯入交易）
+uv run python -m backend.cli --production cb db init
+
+# Preview（不入庫）／Apply
+uv run python -m backend.cli --production cb import preview --file "input\statement.xlsx"
+uv run python -m backend.cli --production cb import apply --file "input\statement.xlsx" --broker "永豐複委託" --account "default"
+
+# FIFO 配對
+uv run python -m backend.cli --production cb match fifo --broker "永豐複委託" --account "default"
+
+# 財務預覽／年度／個股報表
+uv run python -m backend.cli --production cb report finance --broker "永豐複委託" --account "default"
+uv run python -m backend.cli --production cb report annual --year 2021 --broker "永豐複委託" --account "default" --output-dir output
+uv run python -m backend.cli --production cb report stock --broker "永豐複委託" --account "default" --output-dir output
+```
+
 ### 2. 標準流程（匯入 → 配對 → 報表）
 
-開發期預設 DB：台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`（缺檔才建立；不覆寫既有庫）。一般開發／測試流程不得寫入正式 `data/trading.db`。Owner 正式日常操作請加 `--production`（見上方 §1.1）。`data/complex_brokerage.db` 仍為複委託 reserved 路徑，寫入閘門拒絕。
+開發期預設 DB：台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`（缺檔才建立；不覆寫既有庫）。一般開發／測試流程不得寫入正式 `data/trading.db`。Owner 正式日常操作請加 `--production`（見上方 §1.1）。開發模式仍拒絕寫入複委託 reserved 路徑 `data/complex_brokerage.db`；正式複委託操作見上方 §1.2。
 
 ```powershell
 # 一般啟動互動選單（使用開發預設測試 DB）
