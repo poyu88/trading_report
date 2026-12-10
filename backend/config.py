@@ -54,6 +54,10 @@ def ensure_dev_tw_db(db_path: Path | None = None) -> Path:
     assert_isolated_db_path(target)
     if not target.exists():
         init_db(target)
+    else:
+        from backend.db.schema_compat import assert_tw_db_schema_compatible
+
+        assert_tw_db_schema_compatible(target)
     return target
 
 

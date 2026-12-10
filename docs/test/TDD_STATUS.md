@@ -1828,6 +1828,54 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.121 FR-15 Stage 4 — ChatGPT CR Delta（CR-B01 JSON stdout）
+
+| 項目 | 結果 |
+|---|---|
+| Owner／ChatGPT | CR **DELTA REQUIRED**；Blocking **1**＝CR-B01；原 Candidate／Evidence **保留** |
+| 基準 | PR [#33](https://github.com/poyu88/trading_report/pull/33)；Candidate `cc910f1`／Freeze `ef0d9dc`／tip `761ec8f`／CI `48459407457` SUCCESS |
+| CR-B01 | `_cmd_match` stdout **僅**完整 JSON（`json.loads(stdout)`）；中文說明改 stderr；有 MARGIN 且未排除才說「本帳戶融資已納入」；無 MARGIN 不誤稱 |
+| 附帶 | 互動 FIFO 摘要僅在實際歷史排除 Issue 時顯示相關說明；舊 Schema CLI import／match 拒絕且 DB SHA 不變 |
+| RED | `tests/test_fr15_stage4_cr_delta.py`：`JSONDecodeError Extra data`（stdout 夾中文） |
+| GREEN | Delta **4 passed**；Stage4 E2E／Stage1 menu 相關 **11 passed** 焦點 |
+| Targeted | `pytest tests/test_fr15_stage4_cr_delta.py tests/test_fr15_stage4_cli_e2e.py -q` → 焦點通過 |
+| Lint | `ruff check .` Exit **0** |
+| REGRESSION | `pytest -q` → **708 passed／1 skipped**／141.62s；Exit **0** |
+| Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review）；Notes：stderr 中文僅在有 MARGIN／歷史排除時；Baseline 私人 E2E 不重跑 |
+| Delta Candidate | **`02f5dfe`**（`02f5dfee377fe9676338d7f7d10f051b76431b27`）— `fix：修正 FR-15 Stage4 ChatGPT CR-B01 JSON stdout` |
+| Freeze | **LOCKED** @ `02f5dfe`；Freeze tip＝`7e1b658` |
+| GitHub CI | **PASS** — [run 48467230356](https://github.com/poyu88/trading_report/actions/runs/48467230356)（ruff／pytest SUCCESS；head `7e1b658`） |
+| 原 Candidate／FAIL | **`cc910f1`／`ef0d9dc`／`761ec8f`／CI 48459407457 保留** |
+| 禁止 | Merge；正式 Migration；宣告母功能結案；改寫歷史 |
+| Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
+
+### 1.120 FR-15 Stage 4 — CLI Integration／End-to-End Validation
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-10：Stage 4 CLI／E2E；接受 Stage 1～3 CLOSED WITH NOTES；**不**授權 Merge／正式 Migration／母功能結案／Stage 以外功能 |
+| 基準 | master＠`bcb3e76`；分支 `feature/fr15-stage4-cli-e2e` |
+| Baseline（私人 29 筆；隔離空 DB） | Preview／Apply／FIFO／export／Detail／Annual／Stock per_stock＋merged／Allow Partial 產檔；重啟後 29 筆＋有效 Run 保留；`margin_excluded_count=0`；利息 387；智邦 M／N／O／P／Q／R／S／T 全對；剩餘 22000／873500／874743 |
+| Baseline 缺陷 | 非互動 Preview 仍印 raw `trade_type={...}`（互動已有繁中）；既有 `tw_dev.db` 無 MARGIN CHECK／無 alembic_version → 需明確不相容提示 |
+| Conditional 修正 | `format_trade_type_counts_line`；非互動 Preview 繁中分類；`schema_compat.assert_tw_db_schema_compatible`（`TW_SCHEMA_INCOMPATIBLE`；不自動 Migration）；import apply／match fifo／`ensure_dev_tw_db` 掛閘；FIFO 中文說明見 §1.121（stdout 純 JSON） |
+| RED | `tests/test_fr15_stage4_cli_e2e.py` 初收集失敗（缺 `schema_compat`）→ 斷言失敗（detail 非守恆測資）→ GREEN |
+| GREEN | Stage4 合成 CLI E2E **5 passed**；schema 閘接受／拒絕；無效投影 Allow Partial 仍擋 |
+| Targeted | `pytest tests/test_fr15_stage4_cli_e2e.py -q` → **5 passed** |
+| Lint | `ruff check .` Exit **0** |
+| REGRESSION | `pytest -q` → **704 passed／1 skipped**／129.45s；Exit **0** |
+| Development CR | **PASS WITH NOTES**（≠ ChatGPT／Independent CR） |
+| Notes（Non-blocking） | `tw_dev.db` 現況不相容（Owner 應改用隔離 Stage4 DB；勿擅自 Migration）；私人樣本／UAT 路徑 gitignore 不入 Git；混合年度摘要 180180…屬 Stage3 合成 Evidence（私人全年摘要另列）；負交割／多片段／Profile 沿用既有 Stage2／3 測；未新增主選單 |
+| Blocking | **0** |
+| Evidence（保留；不入 Git） | `data/uat/fr15_stage4_cli_e2e/`；`output/uat_fr15_stage4/private_e2e/`（含 verify／Excel）；`OWNER_UAT_READY.md` |
+| 正式 DB | 寫入閘仍拒；**未** Migration |
+| Temporary Artifact | 保留 UAT DB／報表／READY；pytest temp 可重建；未清正式／Downloads／歷史私人備份 |
+| Product Candidate | **`cc910f1`**（`cc910f14d52ddd371d9f73b69288f6ae1ecf797e`）— `add：完成 FR-15 Stage4 CLI 整合與 Schema 相容閘` |
+| Freeze | **LOCKED** @ `cc910f1`；Freeze tip＝`ef0d9dc` |
+| PR | [#33](https://github.com/poyu88/trading_report/pull/33) OPEN |
+| GitHub CI | **PASS** — [run 48459407457](https://github.com/poyu88/trading_report/actions/runs/48459407457)（ruff／pytest SUCCESS；head `ef0d9dc`） |
+| 禁止 | Merge；正式 Migration；宣告 FR-15 母功能結案；VP-TR-009／永豐未知縮寫／融券 |
+| Gate | 原輪 **STOP — AWAITING CHATGPT CODE REVIEW** → Delta §1.121 |
+
 ### 1.119 FR-15 Stage 3 — Merge & Final Closeout
 
 | 項目 | 結果 |

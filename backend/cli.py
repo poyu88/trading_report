@@ -78,6 +78,7 @@ from backend.services.workflow_ux import (
     format_display_number,
     format_history_timestamp,
     format_preview_summary_block,
+    format_trade_type_counts_line,
     label_detect_reason,
     resolve_export_output_path,
     shorten_display_path,
@@ -411,7 +412,7 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
             f"財務合計：股數 {totals.get('quantity')}，成交金額 {totals.get('gross_amount')}，"
             f"手續費 {totals.get('commission')}，交易稅 {totals.get('tax')}，"
             f"利息 {totals.get('interest')}，淨收付 {totals.get('net_settlement')}；"
-            f"trade_type={type_counts}"
+            f"交易分類：{format_trade_type_counts_line(type_counts)}"
         )
         return 0
     if args.import_command == "apply":
@@ -419,6 +420,10 @@ def _cmd_import(args: argparse.Namespace, db_path: Path) -> int:
         # 確保 DB 存在
         if not db_path.exists():
             init_db(db_path)
+        else:
+            from backend.db.schema_compat import assert_tw_db_schema_compatible
+
+            assert_tw_db_schema_compatible(db_path)
         session = _session(db_path)
         try:
             result = apply_import(session, path, args.broker, args.account, args.profile)
@@ -484,6 +489,9 @@ def _resolve_account_id(session: Session, label: str) -> str:
 def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
     if args.match_command != "fifo":
         return 2
+    from backend.db.schema_compat import assert_tw_db_schema_compatible
+
+    assert_tw_db_schema_compatible(db_path)
     session = _session(db_path)
     try:
         account_id = _resolve_account_id(session, args.account)
@@ -494,6 +502,7 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
         margin_excluded = sum(
             1 for i in result.issues if i.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
         )
+        # 非互動契約：stdout 僅完整 JSON（可直接 json.loads）；中文說明僅 stderr。
         print(
             json.dumps(
                 {
@@ -509,6 +518,20 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
                 indent=2,
             )
         )
+        from backend.services.margin_safety import count_margin_trades
+
+        margin_trade_count = count_margin_trades(session, account_id)
+        if margin_excluded > 0:
+            print(
+                "說明：偵測到歷史 Stage1 融資排除 Warning；"
+                "現行融資應重配後參與 FIFO（非配對失敗）。",
+                file=sys.stderr,
+            )
+        elif margin_trade_count > 0:
+            print(
+                "說明：本帳戶融資交易已納入本次 FIFO 配對（未排除）。",
+                file=sys.stderr,
+            )
         return 0
     except Exception:
         session.rollback()
@@ -1411,16 +1434,14 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
             f"失敗 {format_display_number(counts['failed'])}｜"
             f"未執行 {format_display_number(counts['skipped'])}"
         )
+        print("（completed_with_issues 不等同配對失敗）")
         if margin_total > 0:
             print(
                 f"歷史 Stage1 融資排除合計 {format_display_number(margin_total)} 筆："
                 "為歷史略過紀錄；現行 MARGIN 應重配後參與 FIFO"
                 "（非配對失敗；財務報表重用有效投影）。"
             )
-        print(
-            "（completed_with_issues 不等同配對失敗；"
-            "歷史 Stage1 融資排除 Warning 亦不視為失敗）"
-        )
+            print("（歷史 Stage1 融資排除 Warning 亦不視為失敗）")
         print()
     finally:
         session.close()
