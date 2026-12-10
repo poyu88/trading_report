@@ -79,7 +79,7 @@ class MarginFragmentProjection:
 
 @dataclass
 class MarginFinanceProjection:
-    """MARGIN 財務投影結果（Stage 2；尚未解鎖 Excel 報表閘）。"""
+    """MARGIN 財務投影結果（Stage 2；Stage 3 報表重用，Writer 不重算）。"""
 
     fragments: list[MarginFragmentProjection] = field(default_factory=list)
     issues: list[ReconciliationIssue] = field(default_factory=list)

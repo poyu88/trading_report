@@ -214,7 +214,8 @@ def test_report_guard_blocks_complete_report_when_margin_present(tmp_path: Path)
     acct_id = session.scalar(select(TradeRow.account_id))
     assert acct_id is not None
     assert count_margin_trades(session, acct_id) == 1
-    with pytest.raises(TradingReportError, match="MARGIN"):
+    # 尚無 AllocationRun → 投影無效（Stage 3 仍擋）
+    with pytest.raises(TradingReportError, match="MARGIN_FINANCE_PROJECTION_INVALID"):
         assert_margin_finance_reports_allowed(session, acct_id)
 
 

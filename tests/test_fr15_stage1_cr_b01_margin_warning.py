@@ -160,7 +160,8 @@ def test_report_guard_not_bypassed_by_allow_partial(tmp_path: Path, monkeypatch)
     assert acct is not None
     match_fifo_for_account(session, acct)
     session.commit()
-    with pytest.raises(TradingReportError, match="MARGIN_FINANCE_NOT_IMPLEMENTED"):
+    # Stage 3：暫時未實作閘已廢除；此列 net=1／commission 致負本金 → 無效投影仍擋
+    with pytest.raises(TradingReportError, match="MARGIN_FINANCE_PROJECTION_INVALID"):
         generate_detail_report(
             session,
             acct,

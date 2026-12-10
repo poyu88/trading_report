@@ -967,7 +967,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 ### 9.4 融資 MARGIN（FR-15）
 
-> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114；報表閘仍保留至 Stage 3）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。歷史 Candidate／FAIL／Delta Evidence **保留**。
+> **狀態（2026-12-10）**：Stage 1＝**CLOSED WITH NOTES**（Accepted＠`12b350b`；Merge `332803c`；§1.110）。Stage 2＝**CLOSED WITH NOTES**（Accepted＠`e17fefa`；Freeze `15e6f19`；Merge `241d485`／PR #31；§1.114）。Stage 3＝本輪 Excel 報表整合（§9.4.3）。正式 DB Migration **未授權／未執行**。**FR-15 母功能尚未完成**。歷史 Candidate／FAIL／Delta Evidence **保留**。
 
 #### 9.4.1 Stage 1 — Product Contract／Data Model／Ingest（CLOSED WITH NOTES）
 
@@ -997,10 +997,24 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | Stage 1 舊 Run | 含 `MARGIN_EXCLUDED_FROM_FIFO` 之歷史 Run **不得**視為 Stage 2 有效完整配對 → `MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH`；要求重配；**不**刪除歷史 Evidence |
 | 服務整合 | `margin_finance_service.project_margin_finance_for_account`：共用、唯讀、可由實際 DB＋有效 Allocation 產生 Projection（供後續報表重用）；指紋／版本閘與 annual／allocation 一致（`source_order`＝`RawRow.row_index`） |
 | Preview UX | `format_preview_summary_block`／`label_trade_type` 顯示融資筆數 |
-| 報表閘 | Stage 2 **仍**拒絕完整財務報表輸出（解鎖屬 Stage 3） |
-| 非範圍 | Excel 報表整合、特殊融資交易、永豐未知縮寫、正式 Migration |
+| 報表閘 | Stage 2 當時拒絕完整財務報表；**Stage 3 起**改為有效投影可輸出、無效投影仍擋 |
+| 非範圍 | Excel 報表整合（屬 Stage 3）、特殊融資交易、永豐未知縮寫、正式 Migration |
 
-**後續 Stage（未授權）**：Stage 3 報表整合等；成數僅輔助分析。
+#### 9.4.3 Stage 3 — Excel Report Integration
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr15_stage3_margin_excel_reports` |
+| 報表範圍 | Detail／Annual／Stock（含個股分檔與合併）；CASH／DAY_TRADE／MARGIN **共用**既有 A～W；**不**建融資專屬報表；**不**改標準 CSV／空白模板 |
+| 財務來源 | 重用 Stage 2 `project_margin_finance`／`project_margin_finance_for_account`；**Writer 禁止**重算本金／費用分配／逐片段損益 |
+| 已結清映射 | E＝融資；P＝`buy_input`；Q＝`sell_recovery`；R＝`settlement_pnl`；S＝`own_capital_return_rate`（可負／＜−100%）；N＝`margin_principal_fragment`；T 空白；費稅息欄＝Stage 2 第一片段值 |
+| 未結清映射 | 庫存成本＝成交價金（＋既有買費政策）；損益／賣出欄留白；N＝剩餘融資本金（若有） |
+| 摘要 | 已結清整體獲利率＝`Σprofit/Σsettled_cost`（＝總損益÷總實際投入加權）；不平均個別報酬率；分母≤0 不虛構 |
+| 閘門 | 有 MARGIN 須有效投影；無效／blocking → 拒絕輸出；**不得** Allow Partial 繞過；解除暫時「未實作」整戶拒絕 |
+| as-of／個股 | Annual 對過濾後 Allocation＋unsold 呼叫純投影；Stock 依代號過濾片段／剩餘 |
+| 非範圍 | Stage 4、正式 Migration、全面 CLI 重構、融資專屬工作表、新增使用者欄位 |
+
+**後續 Stage（未授權）**：Stage 4 等；成數僅輔助分析。
 
 ## 10. CLI 介面約定
 

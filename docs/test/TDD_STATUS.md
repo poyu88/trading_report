@@ -1828,6 +1828,27 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.115 FR-15 Stage 3 — Excel Report Integration
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-10：Stage 3 報表整合；接受 Stage 1／2 CLOSED WITH NOTES |
+| 基準 | master＠`a1042b8`；分支 `feature/fr15-stage3-margin-excel-reports` |
+| 契約 | SPEC §9.4.3；共用 A～W；重用 Stage 2 Projection；Writer 不重算；有效投影解鎖暫時閘 |
+| 模組 | `margin_report_integration.py`；`margin_safety` 閘門演進；`detail_projector` overlay；`report`／`annual`／`stock` 服務整合；FIFO／CLI 歷史 Stage1 文案 |
+| 測試 | `tests/test_fr15_stage3_margin_excel_reports.py`（閘門／Excel 讀回／負交割／混合／未結清／as-of／個股 layout）；既有 Stage1／2 閘門斷言改對齊 Stage 3 |
+| RED | 同輪：先寫合成測＋閘門契約；失敗＝暫時閘／缺 overlay（業務尚未滿足） |
+| GREEN | 有效投影解鎖；無效投影＋`allow_partial` 仍擋；E＝融資；P／Q／R／S／N 覆寫；未結清維持成交價金成本 |
+| Targeted | Stage3＋相關閘門 → **10 passed**（本輪） |
+| Lint | `uv run --locked ruff check .` → Exit **0** |
+| REGRESSION | `uv run --locked pytest -q` → **681 passed／1 skipped**／108.83s；Exit **0** |
+| 私人離線核對 | UAT 副本 `data/uat/fr15_stage3_offline/owner_uat_copy.db`（自 Stage2 Owner UAT 複製；**不入 Git**）；Detail：2345 已結清 P=70249／Q=56395／R=−13854／S=−0.1972／N=105000／利息 387；未結清成本＝成交價金口徑；Annual 2019／Stock 2345 merged 可產檔 → **PASS WITH NOTES**（私人金額不入公開測） |
+| Development CR | **PASS WITH NOTES**（≠ Independent／ChatGPT CR）；Notes：私人驗收僅離線副本；Writer 零重算；無新 Excel 欄 |
+| Candidate／Freeze | （本輪 Commit／Push／PR 後補登 SHA） |
+| 非範圍 | Merge／Stage 4／正式 Migration／標準 CSV 變更 |
+| Evidence | `output/uat_fr15_stage3/`；UAT 副本；公開合成測；私人樣本不入 Git |
+| 禁止 | Merge；Stage 4；正式 DB／Migration；改寫 Git 歷史 |
+
 ### 1.114 FR-15 Stage 2 — Merge & Final Closeout
 
 | 項目 | 結果 |

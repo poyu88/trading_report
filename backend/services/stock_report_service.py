@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from backend.db.models import Account, OpeningLotRow, StockMaster, TradeRow
@@ -282,7 +282,44 @@ def _project_account_stock_lines(
     ]
 
     unsold = _compute_unsold(trade_views_all, alloc_asof, lot_views)
-    detail_rows = project_detail_rows(trade_views_all, alloc_asof, unsold, lot_views)
+    from backend.services.margin_finance_service import run_has_stage1_margin_exclusion
+    from backend.services.margin_report_integration import (
+        MARGIN_FINANCE_PROJECTION_INVALID,
+        allocation_views_to_domain,
+        require_margin_overlay_from_inputs,
+        trades_to_margin_amounts,
+    )
+
+    margin_overlay = None
+    if any(t.trade_type == "MARGIN" for t in trade_views_all):
+        if run_has_stage1_margin_exclusion(session, run.id):
+            raise TradingReportError(
+                f"{MARGIN_FINANCE_PROJECTION_INVALID}：account_id={account.id}；"
+                "blocking=MARGIN_STAGE1_EXCLUSION_RUN_REQUIRES_REMATCH；"
+                "不得以 Allow Partial 繞過無效融資財務投影"
+            )
+        # 僅納入代號＋as_of 範圍內交易金額，避免未來賣出被誤判未配對
+        scoped_rows = [
+            t
+            for t in trades
+            if t.symbol in symbols and date.fromisoformat(t.trade_date) <= as_of
+        ]
+        margin_overlay = require_margin_overlay_from_inputs(
+            trades_to_margin_amounts(scoped_rows),
+            allocation_views_to_domain(run.id, alloc_asof),
+            unsold=unsold,
+            context=(
+                f"stock account_id={account.id} symbols={sorted(symbols)} "
+                f"as_of={as_of.isoformat()}"
+            ),
+        )
+    detail_rows = project_detail_rows(
+        trade_views_all,
+        alloc_asof,
+        unsold,
+        lot_views,
+        margin_overlay=margin_overlay,
+    )
 
     lines: list[StockReportLine] = []
     for row in detail_rows:
@@ -453,25 +490,7 @@ def build_stock_report(
     requested = _resolve_requested_symbols(session, symbols)
     symbol_set = set(requested)
 
-    from backend.services.margin_safety import MARGIN_FINANCE_NOT_IMPLEMENTED
-
-    if symbol_set:
-        margin_n = int(
-            session.scalar(
-                select(func.count())
-                .select_from(TradeRow)
-                .where(
-                    TradeRow.trade_type == "MARGIN",
-                    TradeRow.symbol.in_(sorted(symbol_set)),
-                )
-            )
-            or 0
-        )
-        if margin_n > 0:
-            raise TradingReportError(
-                f"{MARGIN_FINANCE_NOT_IMPLEMENTED}：選定代號含 {margin_n} 筆 MARGIN 交易；"
-                "FR-15 Stage 1 尚未實作融資財務投影，不得輸出誤稱完整的個股財務報表。"
-            )
+    # MARGIN 閘門於 _project_account_stock_lines 依代號／as-of 過濾後投影驗證（Stage 3）
 
     display_names = {sym: resolve_stock_display_name(session, sym) for sym in requested}
 
