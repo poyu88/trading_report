@@ -1843,7 +1843,9 @@
 | REGRESSION | `pytest -q` → **688 passed／1 skipped**／132.36s；Exit **0** |
 | Development CR | **PASS WITH NOTES**（≠ ChatGPT Delta Review） |
 | Delta Candidate | **`2daf321`**（`2daf3219d1f7d28c726ccbd21c0076cd0b2f628b`）— `fix：修正 FR-15 Stage3 ChatGPT CR-B01／B02 Delta` |
-| Delta Freeze | **LOCKED** @ `2daf321`（Tip 僅允許純文件 Freeze／PR／CI 紀錄） |
+| Delta Freeze | **LOCKED** @ `2daf321`；Freeze tip＝`1a8362b`（Tip 僅允許純文件 Freeze／PR／CI 紀錄） |
+| PR | [#32](https://github.com/poyu88/trading_report/pull/32) OPEN；head＝`1a8362b` |
+| GitHub CI（Delta） | **PASS** — [run 48447666773](https://github.com/poyu88/trading_report/actions/runs/48447666773)（ruff／pytest SUCCESS） |
 | 原 Candidate／FAIL | **`75474e9`／`74512cb`／`4ce7879`／CI 48440961740 保留** |
 | 禁止 | Merge；Stage 4；正式 DB；改寫歷史 |
 | Gate | **STOP — AWAITING CHATGPT DELTA REVIEW** |
