@@ -13,7 +13,7 @@
 
 1. Owner 指定**唯一永久工程 Backup Root**（永久保存 CR／證據／封存等）。
 2. Owner 指定**唯一暫存 Temp Root**（隔離環境、可重建工作副本、暫存產物）。
-3. 本專案使用專案名稱 `trading_report` 作為下一層子目錄。
+3. 本專案使用專案名稱 `trading_report` 作為下一層子目錄。暫存產物必須寫入該 Temp Root 專案子目錄；**不得**在 Repository 工作樹內建立 `_temp/`。
 4. **禁止** Agent 擅自建立其他永久工程 Backup Root。
 
 ## 1.1 產品路徑分類（≠ 第二工程 Backup Root）

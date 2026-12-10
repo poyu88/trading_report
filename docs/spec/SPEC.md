@@ -86,6 +86,7 @@ uv run ruff check .
 - 一般開發請用預設隔離庫（台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`）或明示其他 UAT 路徑；`workflow menu` 無 `--db` 時即走開發預設。
 - 僅在使用者明確授權、且已備份／知情時，才對正式 reserved 路徑執行 migration 或業務寫入；日後正式庫應為全新建立，不沿用舊庫。
 - Agent／文件示例**不**預設對正式 reserved 路徑執行 migration。
+- Owner 正式日常操作使用根參數 `--production`（置於子命令之前）。此模式僅允許 `data/trading.db`；未加 `--production` 時，正式路徑寫入仍拒絕。複委託正式庫不因 `--production` 啟用。
 
 **C. 隔離 UAT**
 
@@ -1044,7 +1045,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 > **狀態（2026-12-08）**：開發預設 DB 政策／CLI UX＝**CLOSED WITH NOTES**（Accepted **`8e10129`**；PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**；TDD_STATUS §1.103～1.106）。Incident **CLOSED WITH NOTES**；VP-TR-008＝**PASS**。正式 DB 新建 **另案**。
 
-開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式 reserved：`data/trading.db`／`data/complex_brokerage.db`（寫入閘門拒絕；日後全新建立）。
+開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式路徑：台股 `data/trading.db`（僅 `--production` 允許寫入）；複委託 `data/complex_brokerage.db`（寫入閘門拒絕）。
 
 ```powershell
 # 互動選單（無 --db 即用開發預設）

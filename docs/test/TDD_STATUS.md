@@ -1828,6 +1828,50 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.125 Production Readiness — Advisory Final Delta（ADV-B01）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | PR #34；前 Candidate `830d106`；前 HEAD `3321638`；CI 48540349087 SUCCESS |
+| RED | `tests/test_production_tw_cb_path_gate.py`：**3 failed／3 passed**。失敗原因：開發模式未拒絕 CB reserved 路徑；TW `db init` 對 monkeypatch reserved 路徑回傳 0 並建檔；正式選單選項 2 進入 CB 管理 |
+| GREEN | `assert_cli_db_access` 拒絕 `DEFAULT_CB_DB_PATH`；正式選單選項 2 提示複委託正式模式尚未啟用且不進入 CB 管理；開發模式 CB 隔離操作維持 |
+| Targeted | `tests/test_production_tw_cb_path_gate.py`＋`test_production_cli_entry.py`＋`test_fr14_stage6_cb_cli.py`＋`test_dev_db_policy.py` → **36 passed**／5.01s；Exit **0** |
+| Related | path isolation／apply-batch／CB CLI → **28 passed**／33.15s；Exit **0**。CB isolation／dev policy → **19 passed**／2.36s；Exit **0** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| 本機全量 Regression | 本 Delta 未重跑（任務指示不無故重跑）；完整套件交由 PR CI |
+| Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）；Notes：歷史樣本仍在 `input/` 根目錄，待 Owner 授權後移入 `TEST_ONLY` |
+| Independent Delta CR | **PASS WITH NOTES**；Blocking **0** |
+| 正式空庫 | integrity `ok`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`；CB 正式庫不存在 |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行 |
+| 目錄處置 | 僅盤點與建議；未搬移或刪除歷史檔 |
+| Delta Candidate | **`7928fed`**（`7928fed17c1e11627d1573d58555836245fdd1a8`）— `fix：拒絕台股 CLI 寫入複委託正式路徑` |
+| Freeze | **LOCKED** @ `7928fed`；Freeze tip＝`1107073` |
+| PR／CI | PR [#34](https://github.com/poyu88/trading_report/pull/34) OPEN；HEAD `1107073`；CI [run 48542293756](https://github.com/poyu88/trading_report/actions/runs/48542293756) ruff／pytest SUCCESS；CI pytest **716 passed／9 skipped**／45.90s。未 Merge |
+
+### 1.124 Production Readiness — Pre-Import Closeout（本任務）
+
+| 項目 | 結果 |
+|---|---|
+| 基準 | master＠`969076d`；分支 `feature/production-readiness-preimport` |
+| RED | `tests/test_production_cli_entry.py`：6 failed／4 passed；失敗原因＝`--production` 尚未存在、正式路徑開發寫入未被拒絕 |
+| GREEN | 新增明示 `--production`；非正式模式拒絕正式路徑；正式模式僅允許 `data/trading.db` |
+| Targeted | production／dev policy／apply-batch／PR29 相關 → **43 passed**；CR 修正後 `tests/test_production_cli_entry.py` 等 → **35 passed**／30.10s；Exit **0** |
+| Lint | `uv run --locked ruff check .` → Exit **0**（CR 修正後工作區與隔離副本皆 Exit **0**） |
+| REGRESSION（隔離 Temp Root 副本，無正式 data） | 首次有效隔離：`uv run --locked pytest -q` → **707 passed／9 skipped**／231.79s；Exit **0**。CR 修正後重跑：**709 passed／9 skipped**／227.43s；Exit **0**。Skipped 原因：`PRIVATE_FIXTURE_UNAVAILABLE`（缺私人 fixture；對應既有私人驗收維持 PENDING，非正式需求本輪範圍） |
+| CR 修正 | 測試隔離 `TRADING_SOURCE_ARCHIVE_DIR`；僅刪除本輪合成歸檔檔；`db backup` 納入正式路徑閘；`_init_tw_schema` 還原 `TRADING_DB_PATH`；正式模式缺庫不自動初始化；批次 `trace_hint` 含 `--production` |
+| 缺庫 RED | `test_production_missing_formal_match_does_not_create_stub` 失敗：正式模式 match 在缺庫時建立 stub（`formal.exists()` 為 True） |
+| 缺庫 GREEN | 正式模式非 `db init` 且目標不存在時拒絕；`tests/test_production_cli_entry.py` → **13 passed**／5.01s；Exit **0** |
+| 最終 REGRESSION（隔離副本） | `uv run --locked pytest -q` → **710 passed／9 skipped**／207.80s；Exit **0**。Skipped 仍為 `PRIVATE_FIXTURE_UNAVAILABLE` |
+| Independent CR | **PASS WITH NOTES**；Blocking **0**。CR-PR-01／02／04／05／07／08／09 **CLEARED**；CR-PR-03／06／10 列為可接受註記。後續 Low：缺庫 match 建 stub 已修；README §3 正式示例改 `--production` |
+| Development CR | 實作自檢 **PASS WITH NOTES**（≠ Independent CR）；Notes 同清理採封存複製、歷史測試 DB 仍留於 `data/` 以保留追溯 |
+| Product Candidate | **`830d106`**（`830d106a2fefc8eb7169d7084ad9a25079708b54`）— `add：新增正式模式 CLI 並區隔正式空庫入口` |
+| Commit／PR／CI | PR [#34](https://github.com/poyu88/trading_report/pull/34) OPEN；tip `256be85`；CI [run 48540056220](https://github.com/poyu88/trading_report/actions/runs/48540056220) ruff／pytest SUCCESS；CI pytest **710 passed／9 skipped**／51.84s。未 Merge |
+| 正式匯入／正式 FIFO／正式報表 | **未**執行；空庫維持 `trades=0` |
+| 首次隔離失敗 | 排除 `.git` 時 GOLD-CR-04 因 `git ls-files` 失敗 → **1 failed／706 passed／9 skipped**；補上 git metadata 後重跑通過。此失敗屬環境，非業務斷言弱化 |
+| 正式空庫 | Alembic head `d4e5f6a7b8c9`；`trades=0`；`fifo_allocations=0`；`allocation_runs=0`；integrity `ok`；支援 CASH／DAY_TRADE／MARGIN |
+| 正式 FIFO／正式匯入 | **未**執行 |
+| Development CR | 見本輪交付；Independent CR 另列 |
+
 ### 1.123 FR-15 — Merge & Final Closeout（母功能）
 
 | 項目 | 結果 |
