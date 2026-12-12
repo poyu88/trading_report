@@ -2,282 +2,748 @@
 
 本機股票交易正規化、FIFO 配對與明細報表系統（Database-first）。
 
-## 環境
+> **交接基準**：`master`＠`8c35108`。PR #34／#35 已 MERGED；台股與複委託 Production Readiness 均已結案。  
+> 本 README 為額度恢復後的開發交接入口。Roadmap 為需求交接紀錄，**尚非**取代 PRD／SPEC 的正式實作契約。
 
+## 目錄
+
+1. [專案簡介](#1-專案簡介)
+2. [產品架構（台股 TW／複委託 CB）](#2-產品架構台股-tw複委託-cb)
+3. [技術架構、模組與資料流](#3-技術架構模組與資料流)
+4. [系統需求與環境安裝](#4-系統需求與環境安裝)
+5. [專案目錄與正式／開發區分](#5-專案目錄與正式開發區分)
+6. [正式 CLI 啟動與日常使用](#6-正式-cli-啟動與日常使用)
+7. [現有功能與操作流程（Current Features）](#7-現有功能與操作流程current-features)
+8. [支援券商、帳單格式與標準模板](#8-支援券商帳單格式與標準模板)
+9. [券商辨識、帳戶解析與跨產品隔離](#9-券商辨識帳戶解析與跨產品隔離)
+10. [FIFO、有效性偵測與財務驗證](#10-fifo有效性偵測與財務驗證)
+11. [年度／個股報表與 Excel 輸出](#11-年度個股報表與-excel-輸出)
+12. [來源追溯、去重與歸檔](#12-來源追溯去重與歸檔)
+13. [資料庫備份、還原與安全重建](#13-資料庫備份還原與安全重建)
+14. [常見錯誤與排除](#14-常見錯誤與排除)
+15. [工程開發規範索引（Development Guidelines）](#15-工程開發規範索引development-guidelines)
+16. [已知限制（Known Limitations）](#16-已知限制known-limitations)
+17. [未來開發 Roadmap（DEFERRED／NOT IMPLEMENTED）](#17-未來開發-roadmapdeferrednot-implemented)
+18. [後續交接（Handoff）](#18-後續交接handoff)
+
+---
+
+## 1. 專案簡介
+
+### 設計目的
+
+將券商對帳單／成交匯出檔正規化為標準交易，存入 SQLite，以 FIFO 完成買賣配對與財務投影，並匯出可稽核的 Excel／CSV 報表。
+
+### 適用範圍
+
+| 產品 | 市場／交易型態 | 正式 DB |
+|---|---|---|
+| 台股（TW） | 現股、現沖、融資（MARGIN）等已支援類型 | `data/trading.db` |
+| 複委託（CB） | 海外複委託成交（八費／多幣別） | `data/complex_brokerage.db` |
+
+### 不在範圍（現行）
+
+- 雲端服務、即時行情、K 線視覺化（Future／DEFERRED）
+- 融券等尚未映射之交易類型（列例外，不自行擴張）
+- GUI／Streamlit 正式產品介面（可選 P1，未作為 Production 入口）
+- 跨產品共用同一正式 DB
+
+### 核心原則
+
+- SQLite 為唯一交易事實來源；Excel／CSV 僅為可重建投影。
+- 原始交易不因 FIFO 拆單而修改；費用不分攤（報表第一片段落點）。
+- 明細報表以表頭＋明細列為主；統計摘要獨立工作表（契約以 SPEC 為準）。
+- 正式／開發路徑嚴格隔離；未加 `--production` 不得寫入正式 reserved 路徑。
+
+---
+
+## 2. 產品架構（台股 TW／複委託 CB）
+
+兩產品**獨立資料庫、獨立 schema／migration、獨立財務契約**；共用 FIFO 核心演算法概念，但**不得跨庫讀寫**。
+
+```text
+┌─────────────────────┐     ┌──────────────────────────┐
+│ 台股 TW             │     │ 複委託 CB                │
+│ CLI：workflow /     │     │ CLI：cb …                │
+│ import / match /    │     │ import / match / report  │
+│ report …            │     │                          │
+│ DB：trading.db      │     │ DB：complex_brokerage.db │
+│ 費稅：手續費／稅／  │     │ 八費：手續費、交易稅、  │
+│ 利息／融資本金等    │     │ 印花稅、交所稅、匯費、  │
+│                     │     │ 管理費、服務費、交易徵費 │
+└─────────────────────┘     └──────────────────────────┘
+            │                           │
+            └───────────┬───────────────┘
+                        ▼
+              共用概念：正規化 → FIFO → 投影 → Excel
+              （實作與契約仍分產品線）
+```
+
+| 項目 | 台股 TW | 複委託 CB |
+|---|---|---|
+| 正式入口 | `workflow menu`（產品選 1） | 同選單產品選 2；或 `cb …` |
+| 正式 DB | `data/trading.db` | `data/complex_brokerage.db` |
+| 開發預設 DB | `data/uat/tw_dev.db` | `data/uat/complex_brokerage/cb_dev.db` |
+| Migration | `alembic` | `alembic_cb` |
+| 交易類型 | CASH／DAY_TRADE／MARGIN 等 | 複委託成交（產品契約見 SPEC §9.3） |
+| 報表 | 明細／年度／個股（FR-12／13／15） | 財務預覽／年度／個股（FR-14） |
+
+---
+
+## 3. 技術架構、模組與資料流
+
+### 技術棧
+
+- Python **3.11+**；套件管理僅 **`uv`**（勿用 pip／poetry）
+- SQLite + SQLAlchemy；Alembic／Alembic CB
+- 金額計算：`Decimal`（禁用 float）
+- Excel：openpyxl 等（見 `pyproject.toml`）
+
+### 主要模組（摘要）
+
+| 路徑 | 職責 |
+|---|---|
+| `backend/cli.py` | 正式／開發 CLI 入口 |
+| `backend/ingest/` | 偵測、解析、mapping、正規化、驗證 |
+| `backend/db/` | 台股 ORM、session、repositories |
+| `backend/services/` | 匯入、FIFO、allocation、財務、報表、備份、workflow |
+| `backend/reports/` | 明細／年度／個股 Writer 與投影 |
+| `backend/complex_brokerage/` | 複委託獨立 DB、匯入、配對、財務、報表 |
+| `configs/profiles/` | 券商／格式 Profile（JSON） |
+
+### 資料流（概念）
+
+```text
+input/ 對帳單
+  → FileDetector + Profile Parser
+  → Normalizer / Validator
+  → import preview（不入庫）或 import apply（寫入 trades／raw／批次）
+  → match fifo（版本化 AllocationRun）
+  → report／export（零或受控寫入；報表路徑不重跑 FIFO）
+  → output/ Excel・CSV・audit／exceptions
+```
+
+同時：來源 SHA256 → Source Archive；成功操作檔可移至 `input/imported/<券商>/`（台股批次契約；複委託現況見 [Known Limitations](#16-已知限制known-limitations)）。
+
+---
+
+## 4. 系統需求與環境安裝
+
+### 需求
+
+- Windows 10+（本專案主要操作環境；編碼注意 CP950／UTF-8）
 - Python 3.11+
-- 套件管理：`uv`（勿用 pip／poetry）
+- 已安裝 [`uv`](https://github.com/astral-sh/uv)
 
-先切換到本專案根目錄（含 `pyproject.toml` 的目錄；例如本機 clone 後的 `trading_report` 資料夾），再執行：
+### 安裝
+
+於專案根目錄（含 `pyproject.toml`）：
 
 ```powershell
 uv sync
-uv run pytest
 ```
 
-## 使用方式
+開發依賴與鎖定檔以根目錄 `pyproject.toml`／`uv.lock` 為唯一權威。
 
-### 1. 準備來源檔
-
-把券商匯出檔放到 `input/`（真實對帳單勿提交至 Git），例如：
+### 品質檢查（已採用；工程用）
 
 ```powershell
-Copy-Item ".\來源檔.xls" ".\input\statement.xls"
+uv sync --locked --dev
+uv run --locked ruff check .
+uv run --locked pytest -q
 ```
 
-### 1.1 正式台股日常操作（Owner）
+> Pytest exit 0 ≠ 所有需求／真實資料驗收通過。見 [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md)。
 
-正式庫：`data/trading.db`。來源目錄：`input/`。輸出目錄：`output/`。  
-必須在子命令**之前**加上 `--production`。未加此旗標時，正式庫寫入會被拒絕。
+---
 
-正式空庫已存在，日常使用不必再執行 `db init`。`db init` 僅在庫檔缺失或需升級 schema 時使用。  
-匯入前先確認 `input/` 根目錄沒有測試樣本；`TEST_ONLY` 僅供隔離測試。  
-同一帳戶不要重複匯入重疊的年度／月份／全歷史帳單。  
-若有期初部位，須先準備有成本、日期、帳戶、股票與數量的經核准期初資料。  
-日後不要直接使用 Alembic 操作正式庫。  
-正式使用前須完成本輪 Closeout（審查、Owner 驗收與 Merge 授權）。
+## 5. 專案目錄與正式／開發區分
 
-帳戶：批次未設定各券商 `default_accounts` 時，使用字面帳戶標籤 `default`。已明確設定或指令指定的帳戶不會被改寫。
+```text
+trading_report/
+├── backend/                 # 應用程式
+│   ├── cli.py
+│   ├── ingest/ services/ reports/ db/ …
+│   └── complex_brokerage/   # 複委託產品線
+├── configs/profiles/        # 匯入 Profile
+├── alembic/ · alembic_cb/   # 各產品 migration
+├── docs/                    # PRD／SPEC／流程／TDD／Integrity …
+├── tests/                   # 合成／公開安全測資為主
+├── data/                    # 私有（勿提交 Git）
+│   ├── trading.db           # 台股正式 reserved
+│   ├── complex_brokerage.db # 複委託正式 reserved
+│   ├── backups/             # 產品備份（≠ 工程永久 Backup Root）
+│   ├── source_archive/      # 來源稽核封存
+│   └── uat/                 # 開發／UAT 隔離庫
+├── input/                   # 待匯入（勿提交真實對帳單）
+│   ├── imported/ review/ failed/ TEST_ONLY/ …
+├── output/                  # 報表輸出（UAT 用 output/uat_<主題>/）
+├── pyproject.toml · uv.lock
+└── README.md
+```
+
+| 模式 | 旗標／路徑 | 說明 |
+|---|---|---|
+| **正式** | `--production`（置於子命令**之前**） | 台股只寫 `data/trading.db`；複委託只寫 `data/complex_brokerage.db` |
+| **開發** | 不加 `--production` | 預設台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`；拒絕寫入正式 reserved |
+| **UAT／Agent** | 明示 `--db` 隔離副本 | 禁止對正式 DB 寫入；輸出至 `output/uat_<主題>/` |
+
+私人設定（如 `data/user_workflow_settings.json`）勿提交 Git。
+
+---
+
+## 6. 正式 CLI 啟動與日常使用
+
+### 正式入口（Owner）
 
 ```powershell
-# 互動選單（正式台股選 1；正式複委託選 2）
-# 產品選單依所選產品檢查各自正式庫；台股庫缺失不阻止進入複委託。
-# 台股選單的 0 會離開程式；複委託選單的 0 返回產品選擇。
-# 正式複委託報表預設輸出至 output/，不自動導向歷史 UAT 目錄。
-# 正式模式不提供私人測試 Sample 快捷匯入。
 uv run python -m backend.cli --production workflow menu
+```
 
-# 僅在正式庫缺失或需升級 schema 時使用；既有空庫不必重跑
+- 產品選單：正式台股選 **1**；正式複委託選 **2**。
+- 各產品檢查**各自**正式庫；台股庫缺失不阻止進入複委託。
+- 正式模式**不**提供私人測試 Sample 快捷匯入。
+- 正式複委託報表預設輸出至 `output/`（不自動導向歷史 UAT 目錄）。
+
+### 台股正式常用指令
+
+正式庫：`data/trading.db`。來源：`input/`。輸出：`output/`。  
+正式空庫已存在時，日常不必重跑 `db init`（僅庫缺失或需升級 schema 時使用）。
+
+```powershell
 uv run python -m backend.cli --production db init
-
-# Preview（不入庫）／Apply
-uv run python -m backend.cli import preview --file "input\statement.xls" --profile statement_html_v1
+uv run python -m backend.cli --production import preview --file "input\statement.xls" --profile statement_html_v1
 uv run python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "default" --profile statement_html_v1
-
-# 批次 Preview → 確認 → Apply
 uv run python -m backend.cli --production workflow apply-batch --input-dir input
-
-# FIFO 配對
 uv run python -m backend.cli --production match fifo --account "default"
-
-# 標準 CSV 匯出
 uv run python -m backend.cli --production export trades --account "default" --output "output\trades.csv"
-
-# 年度／個股／明細報表
 uv run python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir output
 uv run python -m backend.cli --production report stock --all-symbols --output-dir output
 uv run python -m backend.cli --production report detail --account "default" --output-dir output
-
-# 備份正式庫
 uv run python -m backend.cli --production db backup --output-dir data/backups
+uv run python -m backend.cli --production audit --account "default"
 ```
 
-### 1.2 正式複委託日常操作（Owner）
+### 複委託正式常用指令
 
-正式庫：`data/complex_brokerage.db`。與台股 `data/trading.db` 分開。  
-必須在子命令**之前**加上 `--production`。未加此旗標時，正式複委託庫寫入會被拒絕。  
-正式複委託空庫若已存在，日常使用不必再執行 `cb db init`。  
-帳戶未另行指定時，使用字面帳戶標籤 `default`。  
-正式複委託選單預設輸出至 `output/`。正式模式請手動指定來源檔，不提供私人測試 Sample 快捷匯入。開發模式仍保留原快捷選項與既有 UAT 預設輸出。
+正式庫：`data/complex_brokerage.db`。帳戶未另行指定時使用字面標籤 `default`。
 
 ```powershell
-# 初始化正式複委託 schema（已存在則升級至最新 migration；不會匯入交易）
 uv run python -m backend.cli --production cb db init
-
-# Preview（不入庫）／Apply
 uv run python -m backend.cli --production cb import preview --file "input\statement.xlsx"
 uv run python -m backend.cli --production cb import apply --file "input\statement.xlsx" --broker "永豐複委託" --account "default"
-
-# FIFO 配對
 uv run python -m backend.cli --production cb match fifo --broker "永豐複委託" --account "default"
-
-# 財務預覽／年度／個股報表
 uv run python -m backend.cli --production cb report finance --broker "永豐複委託" --account "default"
 uv run python -m backend.cli --production cb report annual --year 2021 --broker "永豐複委託" --account "default" --output-dir output
 uv run python -m backend.cli --production cb report stock --broker "永豐複委託" --account "default" --output-dir output
 ```
 
-### 2. 標準流程（匯入 → 配對 → 報表）
-
-開發期預設 DB：台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`（缺檔才建立；不覆寫既有庫）。一般開發／測試流程不得寫入正式 `data/trading.db`。Owner 正式日常操作請加 `--production`（見上方 §1.1）。開發模式仍拒絕寫入複委託 reserved 路徑 `data/complex_brokerage.db`；正式複委託操作見上方 §1.2。
+### 開發模式（摘要）
 
 ```powershell
-# 一般啟動互動選單（使用開發預設測試 DB）
 uv run python -m backend.cli workflow menu
-
-# 初始化開發預設庫（可省略；選單／apply 缺檔時會建立）
 uv run python -m backend.cli db init
-
-# （可選）先預覽，不入庫
-uv run python -m backend.cli import preview --file "input/statement.xls" --profile statement_html_v1
-
-# 入庫（指定券商與帳戶標籤；預設寫入 tw_dev.db）
 uv run python -m backend.cli import apply --file "input/statement.xls" --broker "群益" --account "main" --profile statement_html_v1
-
-# FIFO 買賣配對
 uv run python -m backend.cli match fifo --account "main"
-
-# 產出明細報表
-# --allow-partial：僅在存在 blocking 例外時產出 DRAFT 檔名；無 blocking 時仍為正式檔名
 uv run python -m backend.cli report detail --account "main" --allow-partial --output-dir output
 ```
 
-輸出會在 `output/`：
+`--allow-partial`：僅在存在 blocking 例外時產出 **DRAFT** 檔名；無 blocking 時仍為正式檔名。有 blocking 必須 DRAFT，不得冒充正式報表。
 
-- `交易明細_DRAFT_*.xlsx`（僅當有 blocking 且使用 `--allow-partial`）或正式版 `交易明細_*.xlsx`
-- 同名的 `_audit.json`、`_exceptions.csv`
-- 以及 FIFO 配對／未配對明細、價金費用守恆等配套檔（見 SPEC §8.2.1）
-
-### 2.1 UAT／Agent 驗收（強制隔離）
-
-人工 UAT 或 Agent 驗收**禁止**對正式 `data/trading.db` 寫入。路徑慣例以 [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §2.8 為準：
+### UAT／Agent 隔離（強制）
 
 | 類型 | 路徑 |
 |---|---|
 | Excel／稽核／例外／配對與守恆報表 | `output/uat_<主題>/` |
 | SQLite 測試副本 | `data/uat/<主題>/` 或 `data/uat_<主題>.db` |
 
-隔離 `--db` **必須事先建立**，並已備妥本次驗收所需測試資料；下列指令**不會**自動建立空庫或匯入資料。
+- 隔離 `--db` **必須事先建立**並備妥測資；指令不會自動從正式庫匯入。
+- 優先使用 SQLite Backup API（`db backup` 或程式內 `Connection.backup()`）。
+- WAL 模式下**不得**只複製單一 `.db` 檔當可靠備份。
+- 備份後建議 `PRAGMA integrity_check`。
 
-建立隔離資料庫時：
+---
 
-- **優先**使用 SQLite Backup API（例如 `uv run python -m backend.cli db backup …`，或程式內 `sqlite3.Connection.backup()`／同等一致性快照）自正式庫產出副本。
-- 資料庫正在使用 **WAL** 模式時，**不得**直接複製單一 `.db` 檔作為可靠備份。
-- 完成備份後應確認完整性（如 `PRAGMA integrity_check`），再於**隔離副本**執行 UAT；禁止對正式 `data/trading.db` 寫入。
+## 7. 現有功能與操作流程（Current Features）
+
+僅列**已實作**能力。尚未實作項目見 [Roadmap](#17-未來開發-roadmapdeferrednot-implemented)。
+
+### 7.1 台股（TW）
+
+1. **互動選單／批次匯入（B1-A）**  
+   掃描 `input/` 根目錄（預設不遞迴；排除 `imported`／`review`／`failed`／`TEST_ONLY`）；多檔選擇；Preview → 確認 → Apply → 歸檔。
+2. **單檔 preview／apply**、Profile 自動／明示指定。
+3. **標準交易 CSV**（`standard_trade_csv_v1`）：空白模板、匯出、以 `ADD` 重新匯入。
+4. **FIFO 配對**：CASH Two-Pass、DAY_TRADE 同日 pool、MARGIN 獨立 pool（FR-15）。
+5. **財務投影與驗證**：價金／費用守恆；融資本金與交割相關驗證（契約見 SPEC）。
+6. **報表**：交易明細、年度 FIFO 明細（FR-12）、個股全歷史（FR-13）、audit／exceptions／配套守恆檔。
+7. **來源管理**：SHA256、Source Archive、批次歸檔至 `imported`／`review`／`failed`。
+8. **DB**：init／backup；正式路徑閘門。
+
+### 7.2 複委託（CB）
+
+1. **單檔** `cb import preview`／`apply`（永豐複委託 XLSX Profile）。
+2. **FIFO**（`cb match fifo`）與 **財務預覽**（`cb report finance`）。
+3. **年度／個股 Excel**（`cb report annual`／`stock`）。
+4. **獨立 DB** init 與正式／開發路徑防護。
+5. 互動產品選單可進入複委託操作（能力範圍以現行選單與 `cb` 子命令為準；批次掃描／多檔選取等與台股對齊項見 FR-18，**尚未實作**）。
+
+### 7.3 Owner 正式使用觀察（2026-12-11；非本輪 Agent 重驗）
+
+以下為 Owner 自行操作觀察摘要，**不是**本輪重新驗證結果；且**不含**任何私人交易明細／金額／帳戶 UUID：
+
+- 玉山、永豐、群益、富邦台股帳單可匯入並完成 FIFO 配對。
+- 永豐複委託單檔匯入、FIFO、財務投影、年度與個股報表可操作。
+- 補登遺漏歷史交易後，FIFO 可偵測 stale 並重新配對。
+- 個股全歷史報表可呈現跨年度買賣配對。
+- 部分融資因同日排序資訊不足：股數配對成功但財務投影失敗（見 FR-16）。
+- 年度報表目前以各買入年度年底為截止日，不符合 Owner 要求的完整交易生命週期呈現（見 FR-17）。
+- 台股與複委託 CLI／Excel 報表存在多項不一致（見 FR-18／FR-19）。
+
+---
+
+## 8. 支援券商、帳單格式與標準模板
+
+### 台股 Profile（`configs/profiles/`）
+
+| Profile ID | 典型格式 | Owner 觀察／用途（非正式認證清單） |
+|---|---|---|
+| `statement_html_v1` | HTML 表格（常為 `.xls`） | 群益等 HTML 對帳單 |
+| `capital_csv_v1` | CSV | 群益 CSV |
+| `esun_xlsx_v1` | 真 XLSX | 玉山 |
+| `sinopac_xlsx_v1` | XLSX | 永豐台股 |
+| `fubon_csv_v1` | CSV | 富邦 |
+| `standard_trade_csv_v1` | 標準 CSV 交換 | 人工補登／跨來源交換 |
+
+實際欄位映射、買賣別與 `trade_type`（含融資）以各 JSON Profile 與 SPEC 為準。
+
+### 複委託 Profile
+
+| Profile ID | 說明 |
+|---|---|
+| `sinopac_complex_brokerage_xlsx_v1` | 永豐複委託 XLSX（含八費等欄位） |
+
+### 標準交易 CSV 要點
 
 ```powershell
-# 前置：已用 Backup API 產出 data/uat/example/copy.db（含帳戶／交易等測資；已做 integrity check）
-# 範例：隔離副本上配對與報表
-uv run python -m backend.cli match fifo --account "main" --db data/uat/example/copy.db
-# --allow-partial 不保證一定是 DRAFT；僅在有 blocking 時檔名含 DRAFT
-uv run python -m backend.cli report detail --account "main" --allow-partial --output-dir output/uat_example --db data/uat/example/copy.db
+uv run python -m backend.cli export template --output "output\standard_template.csv"
+uv run python -m backend.cli --production export trades --account "default" --output "output\trades.csv"
 ```
 
-### 3. 常用輔助指令
+- `row_action`：`ADD`＝新增入帳；匯出既有列為 `REFERENCE`（不會入帳）。缺值且具交易特徵 → 錯誤，不會默認新增。
+- 日期 `YYYY-MM-DD`；`side`＝`BUY`／`SELL`；`trade_type`＝`CASH`／`DAY_TRADE`（融資等依契約／Profile）。
+- Excel：用「資料 → 從文字／CSV」匯入，**股票代號欄設為文字**以保留如 `0050` 前導零。
+- 空欄表示無值；勿把缺費用／缺淨收付一律填 0 冒充來源。
+- 本階段以**檔案層**去重為主；跨檔去重見 VP-TR-009（PENDING）。
+
+---
+
+## 9. 券商辨識、帳戶解析與跨產品隔離
+
+### 券商／格式辨識
+
+- 依檔案型態與表頭／結構匹配 Profile；批次匯入時**逐檔**建議券商，不得把單一全域券商硬套到混合來源。
+- `--broker` + `--account` 僅覆寫該券商；混合券商禁止無範圍的全域 `--account`。
+
+### 帳戶解析優先序
+
+維持：
+
+1. **明確設定**（CLI 指定或 `default_accounts[券商]`）
+2. **內容帳戶**（如標準 CSV 內帳戶欄）
+3. 字面 **`default`**（不自動寫回設定檔）
+
+已明確設定的帳戶不會被 `default` 或內容帳戶覆寫。
+
+### 跨產品／跨帳戶隔離
+
+- 台股與複委託**禁止**跨正式 DB 讀寫。
+- FIFO **不跨帳戶**配對；分組鍵含帳戶／商品／幣別／交易類型（見 SPEC）。
+- 正式模式不得提供私人測試 Sample 快捷入口。
+
+---
+
+## 10. FIFO、有效性偵測與財務驗證
+
+### FIFO 摘要（契約以 SPEC §6 為準）
+
+| 類型 | 行為摘要 |
+|---|---|
+| **CASH** | Two-Pass：Pass 1 開盤前庫存優先沖當日賣出再入庫當日買進；Pass 2 同日未用買進補沖未配賣出。禁止跨日自動補沖、禁止造負庫存、不得自動改 DAY_TRADE。 |
+| **DAY_TRADE** | 僅同日 pool；可先賣後買；不消耗 CASH。 |
+| **MARGIN** | 獨立 pool；股數配對重用 CASH Two-Pass 結構；本金／交割投影另經融資財務驗證。 |
+
+### 有效性／過期
+
+- 配對結果以版本化 **AllocationRun** 歸檔；輸入變更（含補登交易）可使既有 Run 變 **stale**，需重新配對。
+- 報表使用**有效最新** Run；缺失／過期／版本或指紋不符 → 拒絕或依完整／部分模式契約處理。
+
+### 財務驗證（不放寬）
+
+- 價金片段分配、費用第一片段落點、守恆檢查。
+- 融資：無效投影／本金不一致等不得以 Allow Partial 繞過（FR-15 契約）。
+- 已知同日融資順序不足時，可能出現股數已配但財務失敗（見 FR-16；**非**放寬驗證的理由）。
+
+---
+
+## 11. 年度／個股報表與 Excel 輸出
+
+### 年度報表（FR-12；現行契約）
+
+- 依**買入年度**歸屬；歷史年度預設截止日為該年最後一天（`YYYY-12-31`）。
+- 僅查詢／投影已歸檔 FIFO；**報表路徑不執行 FIFO、預設零 DB 寫入**。
+- 完整模式：適用 blocking → 拒絕正式檔；`--allow-partial` → DRAFT＋例外明細。
+
+> Owner 要求改為「完整歷史生命週期＋共同截止日」→ 見 Roadmap **FR-17**（尚未實作）。
+
+### 個股全歷史報表（FR-13）
+
+- 以股票代號為中心，跨年度投影；預設 `as_of=today`（允許 ≤ today）。
+- 布局：每股分檔或合併分 Sheet；含摘要／明細等（以現行 Writer 為準）。
+- 未結清損益欄位留白（不提供手動評價價／行情 API）。
+
+### 複委託報表
+
+- 年度／個股／財務預覽依 FR-14 契約；欄位含列類型、備註、八費、幣別等。
+- 與台股 Excel 欄位／摘要／操作流程之差異為已知限制（FR-18／FR-19）。
+
+### 輸出位置
+
+- 正式：`output/`
+- UAT：`output/uat_<主題>/`
+- 成功時應能辨識完整輸出路徑；配套可能含 `_audit.json`、`_exceptions.csv`、FIFO 配對／守恆檔（台股明細系譜）。
+
+---
+
+## 12. 來源追溯、去重與歸檔
+
+| 機制 | 說明 |
+|---|---|
+| **SHA256** | 同帳戶來源檔重複管制；封存可至 `data/source_archive/` |
+| **import_batches** | 保留 profile／狀態／時間等追溯 |
+| **檔案層去重** | 同一檔、同一帳戶重跑 apply 不重複入帳（現行主契約） |
+| **跨檔去重** | **VP-TR-009 PENDING**（不得宣稱已完成） |
+| **操作歸檔（台股批次）** | 成功→`input/imported/<券商>/`；部分成功→`review`；全錯→`failed`。預設不依年月分子目錄 |
+| **Source Archive** | 稽核封存；與 imported／review／failed **分開** |
+| **設定** | `auto_move_success=false` 時可 `SKIPPED_BY_SETTING`（成功退出、原檔保留） |
+
+複委託：內部 source archive 與「來源原件移置」須分別處理；目前 Owner 觀察成功匯入後原件仍可能留在 `input/` 根目錄（對齊 FR-18.3）。
+
+---
+
+## 13. 資料庫備份、還原與安全重建
 
 ```powershell
-# 看稽核／例外摘要
-uv run python -m backend.cli --production audit --account "default"
-
-# 備份正式資料庫
 uv run python -m backend.cli --production db backup --output-dir data/backups
 ```
 
-### 3.1 B1-A 批次操作（互動選單／掃描／批次套用）
-
-```powershell
-# 單一啟動：互動主選單（預設來源 input、輸出 output；需隔離 DB）
-# 確認僅接受 y/Y/n/N；選檔為單一數字或逗號多選（例 1,3,5；不支援空白分隔）；
-# 選單以 0 返回；檔名匯出自動落到設定之 output/（不寫入 Repo 根目錄）
-uv run python -m backend.cli --db "data\uat\b1a\trading.db" workflow menu
-
-# 掃描 input 根目錄（預設不遞迴；排除 imported/review/failed/TEST_ONLY）
-uv run python -m backend.cli workflow scan --input-dir input --json
-
-# 批次 Preview → 輸入 y/Y 確認（或 n/N 取消；非互動可用 --yes）→ Apply → 歸檔
-# 逐檔依 Profile 建議券商；帳戶優先讀私人預設（data/user_workflow_settings.json，勿提交）
-$env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\b1a\archive"
-$env:TRADING_WORKFLOW_SETTINGS_PATH = "data\uat\b1a\user_workflow_settings.json"
-uv run python -m backend.cli --db "data\uat\b1a\trading.db" workflow apply-batch --input-dir "data\uat\b1a\input"
-```
-
-操作重點：
-
-- 每個檔案獨立 Profile／建議券商／目標帳戶；**不得**把單一全域券商硬套到不同券商報表。
-- `--broker` + `--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account`。
-- 沒有可信預設帳戶時會跳過並要求人工確認（選單可設定各券商預設帳戶）。
-- `apply-batch` 一律先 Preview；確認後才寫入。來源在 Preview 後變更會跳過該檔。
-- 拒絕以正式 `data/trading.db` 作為批次寫入目標。
-- `auto_move_success=false` 時標記 `SKIPPED_BY_SETTING`（成功退出、原檔保留）；真正歸檔失敗或 ERROR／跳過時 Exit ≠ 0。
-- 成功→`input/imported/<券商>/`；部分成功→`review`；全錯→`failed`。預設**不**依年月分子目錄。
-- Source Archive（稽核）與 imported/review/failed（操作分類）分開。
-
-### 3.2 標準交易 CSV 匯出／模板／重新匯入（`standard_trade_csv_v1`）
-
-```powershell
-# 空白模板（表頭固定；無私人資料）
-uv run python -m backend.cli export template --output "output\uat_example\standard_template.csv"
-
-# 自隔離 DB 匯出既有交易（列標記 REFERENCE；不寫入 DB）
-uv run python -m backend.cli --db "data\uat\example\copy.db" export trades --account "main" --output "output\uat_example\trades.csv"
-
-# 人工填 ADD 後 Preview／Apply（勿對正式 trading.db）
-$env:TRADING_SOURCE_ARCHIVE_DIR = "data\uat\example\archive"
-uv run python -m backend.cli import preview --file "output\uat_example\filled.csv" --profile standard_trade_csv_v1
-uv run python -m backend.cli --db "data\uat\example\target.db" import apply --file "output\uat_example\filled.csv" --broker "人工" --account "main" --profile standard_trade_csv_v1
-```
-
-填寫要點：
-
-- `row_action`：`ADD`＝新增入帳；匯出之既有列為 `REFERENCE`（不會入帳）。缺值且具交易特徵 → 錯誤，不會默認新增。
-- 日期 `YYYY-MM-DD`；`side`＝`BUY`／`SELL`；`trade_type`＝`CASH`／`DAY_TRADE`。
-- Excel：用「資料 → 從文字／CSV」匯入，**股票代號欄設為文字**以保留如 `0050` 前導零；勿直接雙擊開啟。
-- 空欄表示無值；勿把缺費用／缺淨收付一律填成 0 後冒充來源。
-- 本輪僅檔案層去重；修改後模板再次 Apply 前請確認本次 ADD 範圍（跨檔去重見 VP-TR-009 PENDING）。
-
-### 3.1 玉山證券真 XLSX（`esun_xlsx_v1`）
-
-```powershell
-# 僅預覽（不入庫；建議先核對 65 筆類型驗證與來源合計）
-uv run python -m backend.cli import preview --file "input\esun.xlsx" --profile esun_xlsx_v1
-
-# 若確認後要入庫：請指定隔離／測試 DB，勿直接寫入正式 data/trading.db，除非你已備份並知情
-uv run python -m backend.cli import apply --file "input\esun.xlsx" --broker "玉山" --account "main" --profile esun_xlsx_v1 --db data/uat/esun/tmp.db
-
-# 配對（現沖僅同日 DAY_TRADE pool；與解析錯誤分開看 exceptions）
-uv run python -m backend.cli match fifo --account "main" --db data/uat/esun/tmp.db
-```
-
-玉山格式重點：
-
-- 日期列繼承、成交列下一列為股票代號（來源可能為負數，正規化為正整數字串）。
-- `side`＝BUY／SELL；`trade_type`＝CASH（現股）／DAY_TRADE（現沖）。四種交易類型皆可入庫。
-- 現沖僅在同日、同帳戶、同股票的 DAY_TRADE pool 內 FIFO（同日無序含先賣後買）；**不**消耗普通現股持倉。
-- **CASH（Two-Pass；以 [`docs/spec/SPEC.md`](docs/spec/SPEC.md) 為準）**：
-  - **Pass 1**：開盤前庫存優先沖減當日全部 CASH SELL，再將當日 CASH BUY 入庫；Pass 1 **不**用當日 BUY 解套當日 SELL（`match_type=STANDARD_FIFO`）。
-  - **Pass 2**：僅以該日尚未消耗的相容 CASH BUY lot，補沖仍有未配數量的 CASH SELL（`match_type=SAME_DAY_RECONCILED`）。
-  - **禁止跨日**自動補沖；禁止造負庫存；**不得**將 CASH 自動重新分類為 `DAY_TRADE`。
-  - 僅明確標記之 `DAY_TRADE` 走現沖 pool；與 CASH lot **互不消耗**。
-- `YYYY/MM/DD 小計` 與頁尾說明排除；preview 會帶 `source_reconciliation`。
-- **來源核對**：只把四種已支援類型（現股／現沖）的筆數與價金／手續費／交易稅合計對照頁尾；融資等未支援列會成例外且**不計入**核對。參考檔僅有四種時應 `matched=true`；頁尾含未支援時預期 `matched=false`。
-
 ### 注意事項
 
-- 群益這份檔有「賣出早於本批買進」的部位，**正式報表會被擋**；目前請用 `--allow-partial` 產 DRAFT，或之後補核准的期初庫存再產正式版。
-- 同一檔、同一帳戶重跑 `import apply` 不會重複入帳。
-- `--account "main"` 只是帳戶標籤，之後查詢／配對／報表都要用同一個標籤。
-- 真實對帳單與正式 `data/trading.db` 預設不納入 Git。
-- 測資分層：日常／公開 CI 用合成或公開安全 fixture；經授權之 Golden／REAL_DERIVED 私人驗收須符合 Private Fixture Gate 與隔離路徑；正式 DB／正式報表非一般自動化測試可寫入目標（見 [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §2.2.1）。
+- 使用 SQLite Backup API；WAL 時勿只拷貝單一檔案。
+- 備份後建議完整性檢查（如 `PRAGMA integrity_check`）。
+- 產品 `data/backups` ≠ 工程永久 Backup Root（見 [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)）。
+- **不要**直接對正式庫使用 Alembic 手動操作；schema 升級須另案授權與隔離驗收（VP-TR-005／006 等）。
+- 安全重建／新建正式庫：另案授權；舊測試庫不作正式來源（歷史 Incident 已 CLOSED WITH NOTES，見 PENDING 登記）。
+- UAT 應在副本上進行，**禁止**未授權寫入正式 DB。
 
-## 原則
+---
 
-- SQLite 為唯一交易事實來源；Excel 僅為可重建投影。
-- 明細報表只有表頭＋明細列，**不含合計列**。
-- 原始交易不因 FIFO 拆單而修改；費用不分攤，報表第一片段落點。
+## 14. 常見錯誤與排除
 
-## 開發流程
+| 現象 | 可能原因與處理方向 |
+|---|---|
+| 正式庫寫入被拒絕 | 子命令前未加 `--production`，或路徑不是該產品 reserved DB |
+| 報表變 DRAFT／被擋 | 存在 blocking（如賣出早於可沖買進／缺期初）；補核准期初或暫時 `--allow-partial`（不得冒充完整正式檔） |
+| FIFO stale | 匯入或補登後未重跑配對；執行 match 更新 missing／stale |
+| 融資財務失敗 | 同日順序不明等（`MARGIN_CROSS_VALIDATE_FAIL`／`MARGIN_PRINCIPAL_OVERSHOOT` 等）；見 FR-16；**不要**反覆手改 SQL 排序當長期作法 |
+| 重複入帳疑慮 | 確認是否同一 SHA；跨檔相同交易仍可能重複（VP-TR-009） |
+| 代號前導零消失 | 用 Excel「從文字／CSV」並將代號欄設為文字 |
+| 編碼亂碼 | Windows 主控台／檔案編碼（CP950 vs UTF-8） |
+| Profile／結構失敗 | apply 整批不寫入並 rollback；先 preview 對表頭與類型 |
+| 永豐縮寫未映射 | `資買`／`資賣` 等 Mapping GAP 待確認（非本輪實作） |
+| 開發 DB schema 不相容 | 換用符合現行 migration 的隔離庫，勿混用過舊開發檔 |
 
-功能開發與 Bug 修復請遵循 [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)
-（PRD／SPEC → TDD → Commit → Push → PR → GitHub CI → Review → UAT → Merge）。
+非互動 CLI：保持純 JSON stdout 與既有 Exit Code 契約（失敗 Exit ≠ 0）。
 
-Agent 入口與禁令摘要：[`AGENTS.md`](AGENTS.md)。
-工程治理版本：[`STANDARDS_VERSION.md`](STANDARDS_VERSION.md)（採用母版 `v1.1.0`／`1.1.0-template`）。
+---
 
-- 測試方法：[`docs/test/TDD.md`](docs/test/TDD.md)
-- 需求／規格：[`docs/prd/PRD.md`](docs/prd/PRD.md)、[`docs/spec/SPEC.md`](docs/spec/SPEC.md)
-- 程式風格：[`docs/CODING_STANDARDS.md`](docs/CODING_STANDARDS.md)
-- 驗收誠信／四態：[`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md)
-- 待驗證登記：[`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md)
-- 本機 pytest 通過 ≠ GitHub CI Success ≠ 人工 UAT 通過。
-- 工程驗收四態：`PASS`｜`FAIL`｜`PENDING`｜`N/A`；`NOT_ADOPTED` ≠ `N/A`。
+## 15. 工程開發規範索引（Development Guidelines）
 
-## 證據與歷史文件索引
+功能開發與 Bug 修復遵循 [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)  
+（PRD／SPEC → TDD → Commit → Push → PR → CI → Review → UAT → Merge）。
+
+| 主題 | 權威文件 |
+|---|---|
+| Agent 入口／禁令 | [`AGENTS.md`](AGENTS.md) |
+| 規範版本／工具採用 | [`STANDARDS_VERSION.md`](STANDARDS_VERSION.md)（母版 `v1.1.0`／`1.1.0-template`） |
+| 需求 | [`docs/prd/PRD.md`](docs/prd/PRD.md) |
+| 技術／財務契約 | [`docs/spec/SPEC.md`](docs/spec/SPEC.md) |
+| TDD | [`docs/test/TDD.md`](docs/test/TDD.md)、[`docs/test/TDD_STATUS.md`](docs/test/TDD_STATUS.md) |
+| 風格 | [`docs/CODING_STANDARDS.md`](docs/CODING_STANDARDS.md) |
+| 驗收誠信／四態 | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
+| 待驗證 | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
+| 工程 DEFERRED | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
+| 備份／暫存產物 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) |
+| CI | [`.github/workflows/pytest.yml`](.github/workflows/pytest.yml) |
+
+### 強制摘要
+
+- 僅 Owner 明確授權才可 Commit／Push／PR／Merge；Agent **禁止** Force Push。
+- 日常 TDD／公開 CI 僅合成或公開安全 fixture；禁止未授權讀寫正式 DB／正式報表／原始對帳單。
+- 工程四態僅：`PASS`｜`FAIL`｜`PENDING`｜`N/A`。`NOT_ADOPTED` ≠ `N/A`。
+- 不得弱化財務斷言；不得虛構 RED／GREEN／驗收證據。
+
+### 證據與歷史文件（選讀）
 
 | 文件 | 用途 |
 |---|---|
-| [`docs/test/TDD_STATUS.md`](docs/test/TDD_STATUS.md) | 實際測試／Commit／REGRESSION 證據 |
-| [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) | 待驗證事項（資料＋工程治理 PENDING） |
-| [`docs/test/PR7_FIFO_UAT.md`](docs/test/PR7_FIFO_UAT.md) | PR #7 副本 UAT 摘要（歷史證據） |
-| [`docs/test/RCA_esun_fifo_finance.md`](docs/test/RCA_esun_fifo_finance.md) | 玉山財務 RCA（歷史快照；契約以現行 SPEC 為準） |
-| [`docs/test/RCA_capital_fifo_finance.md`](docs/test/RCA_capital_fifo_finance.md) | 群益財務 RCA（歷史快照） |
-| [`docs/audit/CODING_STANDARDS_ALIGNMENT.md`](docs/audit/CODING_STANDARDS_ALIGNMENT.md) | Coding Standards 對齊稽核紀錄 |
-| [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) | 備份與產物分類政策 |
+| [`docs/test/PR7_FIFO_UAT.md`](docs/test/PR7_FIFO_UAT.md) | PR #7 副本 UAT 摘要（歷史） |
+| [`docs/test/RCA_esun_fifo_finance.md`](docs/test/RCA_esun_fifo_finance.md) | 玉山財務 RCA（歷史；契約以現行 SPEC 為準） |
+| [`docs/test/RCA_capital_fifo_finance.md`](docs/test/RCA_capital_fifo_finance.md) | 群益財務 RCA（歷史） |
+| [`docs/audit/CODING_STANDARDS_ALIGNMENT.md`](docs/audit/CODING_STANDARDS_ALIGNMENT.md) | Coding Standards 對齊稽核 |
+
+---
+
+## 16. 已知限制（Known Limitations）
+
+- **年度報表截止日**：現行以各買入年年底為預設 as-of；跨年賣出在買入年報表視角可能仍顯示未結清（Owner 觀察；對齊 FR-17）。
+- **同日融資順序**：缺明確成交時間／序號時，可能股數配對成功但融資本金／財務投影失敗（FR-16）。
+- **TW／CB CLI 不一致**：複委託缺少台股已有的多項批次／選單能力；匯入成功後來源原件歸檔行為可能不一致（FR-18）。
+- **TW／CB Excel 不一致**：明細欄位、統計摘要、格式與操作體驗未統一（FR-19／19.5）。
+- **VP-TR-009**：跨檔交易去重維持 **PENDING**。
+- **永豐 `資買`／`資賣` Mapping GAP**：待確認（Accepted Notes；未完成）。
+- **融券等未支援類型**：列例外，不自動入庫冒充。
+- **交易更正／庫存補登正式 CLI**：尚未提供完整產品化流程（見 FUTURE）；期初庫存須核准真實成本，不得虛構。
+- **完整歷史 all-accounts 正式年報等**：部分真實資料驗收項仍為 PENDING_DATA（非阻擋 Notes；見 PENDING 登記）。
+- **不重新開啟**已結案 FR-12／13／14／15；新需求以 FR-16 起編號銜接（正式開發前須核對 PRD／SPEC 編號）。
+
+---
+
+## 17. 未來開發 Roadmap（DEFERRED／NOT IMPLEMENTED）
+
+> 狀態標記：**DEFERRED／NOT IMPLEMENTED**。需求編號暫定，正式開發前須核對 PRD／SPEC 與既有契約。  
+> README Roadmap **不取代** PRD／SPEC。後續開發只使用合成測資；不讀取或修改 Owner 正式 DB；不要求重新匯入正式交易。
+
+### 建議工程順序
+
+1. **FR-16**（P0）— 同日融資 FIFO 順序自動解析  
+2. **FR-17**（P1）— TW／CB 年度報表跨年度完整呈現  
+3. **FR-19**（P1）— Excel 報表規格整合（含 19.5）  
+4. **FR-18**（P1）— 統一 CLI 架構與操作契約  
+5. 其他未授權擴充（FUTURE 等）
+
+FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發。實際 PR 切分依相依性、風險與工程規範決定。
+
+---
+
+### FR-16 — 同日融資 FIFO 順序自動解析（P0）｜DEFERRED／NOT IMPLEMENTED
+
+正式使用發現：同日融資缺少明確成交時間／序號時，現行 FIFO 可能**股數配對成功**但融資本金不一致。
+
+錯誤例：`MARGIN_CROSS_VALIDATE_FAIL`、`MARGIN_PRINCIPAL_OVERSHOOT`。
+
+需求要點：
+
+- 保留跨日期 FIFO 及明確成交順序。
+- 同日順序不明時，依股數、融資本金及既有財務守恆契約解析候選順序。
+- 唯一有效排列可自動採用並保留推定依據；多解／無解／逾搜尋上限 → 明確提示，不任意選擇。
+- **不**修改原始成交時間、交易序號、價金、費用、利息或淨收付。
+- 支援部分賣出、不同融資成數及整數本金分配。
+- **不**放寬 FR-15 財務驗證；**不**允許 Allow Partial 繞過無效融資投影。
+- 錯誤診斷應直接顯示股票、交易日期、本金差額及原因。
+- **不得**要求 Owner 反覆以 SQL 人工修改同日排序。
+
+---
+
+### FR-17 — TW／CB 年度報表跨年度完整呈現（P1）｜DEFERRED／NOT IMPLEMENTED
+
+現行：年度報表以各買入年度年底為截止日，導致後續年度才賣出的部位在該年報表視角仍像未結清。
+
+Owner 要求：完整歷史 FIFO 配對 → 完整財務投影 → 依買入年度分類 → 輸出年度報表。
+
+- 使用最新有效的完整 FIFO Run；**不以**買入年度年底限制賣出日期。
+- 採**共同報表截止日**（預設截至目前日期）。
+- 保留跨年度及部分賣出配對；後續年度賣出歸入**原買入年度**。
+- 無買入交易的年度不必單獨產生買入歸屬報表。
+- 未結清庫存反映共同截止日的實際剩餘部位。
+- 成本、費用、收入及損益不得重複計算。
+- 報表維持**零 DB 寫入**，不重新執行 FIFO。
+- TW／CB 遵循相同日期及年度歸屬原則；評估重用個股全歷史投影邏輯。
+- **不**重寫已驗證的 FIFO 核心及財務公式。
+
+---
+
+### FR-18 — 統一 CLI 架構與操作契約（P1）｜DEFERRED／NOT IMPLEMENTED
+
+台股 CLI 較完整，複委託缺少多項共通操作。未來採**共用 CLI Shell／共用操作元件＋產品專屬 Adapter**，不再各自維護完整互動選單。
+
+#### 18.1 統一介面權威規格
+
+正式開發前建立共通 CLI 介面權威 MD（暫定 `docs/CLI_INTERFACE_SPEC.md`）。  
+先核對既有文件架構；若已有適合權威文件則**優先擴充**，不重複建立。
+
+規範：所有現有及未來交易產品的選單、操作流程、提示、範圍選擇、預覽、確認、結果及例外處理；共通功能重用相同元件，並建立共通契約測試。
+
+#### 18.2 單層主選單（Owner 最新裁示；取代舊版分層子選單）
+
+台股、複委託及未來新增產品**統一採用單層主選單**（**不是**先選三大業務區塊再進入子選單）。
+
+呈現方式：
+
+- 使用**區塊標題、分隔線及適當留白**，在同一主選單上區分三大業務分類：
+  1. 交易資料匯入管理  
+  2. 交易資料匯出及報表管理  
+  3. 系統設定及維護  
+- **所有功能直接列於同一主選單**；使用者直接輸入功能編號，不必先選擇業務分類。
+- 各產品共通功能的**名稱、編號、排列順序、提示及操作流程應一致**。
+- 保留各業務功能必要的檔案、帳戶、年度、商品選擇及 Preview／確認流程。
+- 主選單 **0** → 返回產品選擇；最外層產品選單 **0** → 離開程式。
+- 產品不適用功能須明確說明，**不**任意改變共通選單編號。
+- 未來優先使用共用 CLI Shell、選單定義及呈現元件，避免各產品重複實作。
+- 將上述規則納入未來統一 CLI 介面權威 MD 及契約測試。
+- **不**改變非互動 CLI 指令、JSON stdout、財務契約及正式／測試隔離規則。
+
+功能清單（單層呈現；預留／評估項≠本輪已授權開發）：
+
+**交易資料匯入管理**
+
+- 批次匯入交易資料  
+- 單一檔案預覽  
+- 產生空白標準交易模板  
+- 查詢匯入來源及追溯  
+- 預留：交易更正、庫存補登  
+
+**交易資料匯出及報表管理**
+
+- FIFO 配對更新  
+- 財務投影與驗證  
+- 對帳異常查詢  
+- 匯出交易資料  
+- 年度 FIFO 交易報表  
+- 個股全歷史交易報表  
+
+**系統設定及維護**
+
+- 設定預設值  
+- 顯示完整路徑  
+- 資料庫備份  
+- 評估：資料庫資訊、完整性檢查、系統版本資訊  
+
+#### 18.3 複委託匯入比照台股｜DEFERRED／NOT IMPLEMENTED
+
+- 預設 `input` 掃描；排除 `imported`／`review`／`failed`／`TEST_ONLY` 等。
+- 多檔選擇、全選、取消全選；格式與券商辨識；沿用 default 帳戶政策。
+- 批次預覽、確認、結果統計；提供股數、價金、費用及分幣別收付摘要。
+- 成功匯入後依既有歸檔契約移至 `input/imported/<券商>/`；區分入帳成功與歸檔成功。
+- 保留 SHA256、來源追溯、去重、部分成功及錯誤處置。
+- 內部 source archive 與來源原件移置分別處理。  
+  （現況：已確認複委託成功匯入後，原始帳單可能仍留在 `input` 根目錄。）
+
+#### 18.4 FIFO 操作一致性｜DEFERRED／NOT IMPLEMENTED
+
+- 全部券商及帳戶／指定券商／指定帳戶；多帳戶批次；執行前 Preview。
+- 顯示 current／stale／missing；預設僅更新 missing／stale；保留強制重配選項。
+- 中文結果摘要與成功／異常／失敗／跳過統計；可查異常明細；**不跨帳戶配對**。
+
+#### 18.5 年度及個股報表操作一致性｜DEFERRED／NOT IMPLEMENTED
+
+- 自動列出交易涉及年度及買入歸屬年度；多年度選擇／全選／批次匯出。
+- 股票代號、名稱、多股及全部選取；個股分檔／合併布局；共同截止日；匯出前 Preview。
+- 成功／失敗／未執行統計；完整輸出路徑及開啟輸出資料夾。
+- 依各產品既有契約提供完整／部分模式，不強制移植不適用的驗證規則。
+
+#### 18.6 其他共通操作｜DEFERRED／NOT IMPLEMENTED
+
+- 自然繁體中文；統一提示、清屏及返回邏輯。
+- Audit 支援明確指定券商與帳戶（避免多券商皆 `default` 時歧義）。
+- 互動選單直接顯示對帳及財務異常。
+- Preview 淨收付依買賣方向及產品欄位語意正確加總。
+- 預設值、路徑及來源管理共用。
+- 非互動 CLI 維持純 JSON stdout 與 Exit Code 契約。
+- 正式環境不得提供私人測試 Sample 快捷入口。
+
+---
+
+### FR-19 — TW／CB Excel 報表規格整合（P1）｜DEFERRED／NOT IMPLEMENTED
+
+交易明細吸收複委託優點；統計摘要以台股為基準擴充。  
+正式開發前建立統一報表權威 MD（暫定 `docs/REPORT_INTERFACE_SPEC.md`）；若已有適用文件則優先擴充。
+
+#### 19.1 台股交易明細
+
+- 移除無實際用途的大盤連動性欄位。
+- 新增列類型及有意義的備註；新增帳戶、幣別及買賣成交價金。
+- 保留現股／現沖／融資類別；買賣手續費、交易稅、利息及融資本金、年息；成本、收入、損益、獲利率及實際報酬率。
+
+#### 19.2 複委託交易明細
+
+- 保留列類型、備註、券商、帳戶、幣別、買入／賣出價金、八費獨立欄位。
+- 評估買賣手續費拆分及獲利率欄位。
+- **不**加入不適用的台股融資欄位。
+- 列類型依既有產品四態契約；跨年度、股票股利、庫存來源、推定排序等可由備註說明，不混淆配對狀態。
+
+#### 19.3 統計摘要
+
+兩產品均應提供適用的完整摘要：券商、帳戶、幣別；買入總成本；已結清／未結清成本；已結清收入；已實現損益；已結清整體獲利率；已結清／未結清股數；買賣手續費及各項適用費用；費用合計。
+
+- 複委託須依財務契約**逐項拆分**八費（不得只有合計）；可區分買賣方向的費用應評估分開呈現。
+- 不同幣別分別統計，不直接加總。
+- 整體報酬率＝合計損益÷相應成本（非各筆報酬率平均）；零成本或不適用不得虛構報酬率。
+
+#### 19.4 Excel 格式
+
+- 適當欄寬（避免 `########`）；千分位與小數位；百分比與正負損益；凍結標題列與篩選。
+- 統一欄位命名、日期格式及檔名規則；未結清／不適用欄位清楚呈現；明細與摘要財務守恆驗證。
+- 既有 A～W 欄位契約及 FR-14／15 財務契約**不得靜默變更**；新版欄位順序、相容性及正式輸出契約須經 Owner 確認後才能實作。
+
+#### 19.5 個股報表原始交易資料輸出｜DEFERRED／NOT IMPLEMENTED
+
+Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未經 FIFO 拆分的原始交易資料**。
+
+- **per_stock 分檔模式**：每檔商品的 Excel 至少包含「統計摘要」「FIFO 交易明細」「原始交易資料」工作表。
+- **merged 合併模式**：輸出**兩本** Excel——一本 FIFO 配對合併報表，另一本原始交易合併報表；皆依商品分工作表。
+- 兩本報表須使用**相同**帳戶、商品範圍、截止日及輸出時間戳。
+- 原始交易資料保留買賣方向、股數、價格、價金、各項費用、幣別、交割淨收付及可取得的來源追溯資訊。
+- 原始交易**不得**因 FIFO 配對而拆分、重複、遺漏或修改。
+- 保留分幣別統計及既有財務契約。
+- 評估台股與複委託**共用**此報表輸出規格，避免產品間再次產生差異。
+- 報表維持**零 DB 寫入**；匯出結果明確列出全部產生檔案。
+
+---
+
+### FUTURE — 交易更正及庫存補登｜DEFERRED／NOT IMPLEMENTED（優先級未定）
+
+不納入 FR-16～19 必要實作範圍：
+
+- 正式 CLI 提供既有交易更正；股票股利、期初庫存及其他合法庫存事件補登。
+- 支援合理零成本庫存及實際取得日期；保留修改前後紀錄及來源追溯。
+- 維持 FIFO 過期偵測；避免 Owner 直接改 SQL。
+- **不**虛構買入交易、成本或交割金額。
+
+---
+
+### 既有未完成事項（維持原裁定）
+
+| 項目 | 狀態 |
+|---|---|
+| VP-TR-009 跨檔交易去重 | **PENDING** |
+| 永豐 `資買`／`資賣` Mapping GAP | 待確認 |
+| 既有私人資料驗收及其他 Accepted Notes | 維持原裁定 |
+| FR-12／13／14／15 | **不重新開啟**（已結案；新需求另編號） |
+
+---
+
+## 18. 後續交接（Handoff）
+
+| 項目 | 內容 |
+|---|---|
+| Git 基準 | `master`＠`8c35108` |
+| 已合併 | PR #34／#35（Production Readiness；台股＋複委託） |
+| 正式入口 | `uv run python -m backend.cli --production workflow menu` |
+| 正式 DB | TW：`data/trading.db`；CB：`data/complex_brokerage.db` |
+| 下一步授權前 | 核對 FR-16～19 與 PRD／SPEC 編號；必要時擴充／新建 CLI／報表介面權威 MD |
+| 建議實作序 | FR-16 → FR-17 → FR-19（含 19.5）→ FR-18 → FUTURE |
+| 測資 | 僅合成／公開安全 fixture；不讀寫 Owner 正式 DB |
+| 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分 |
+
+**STOP — DOCUMENTATION ONLY. IMPLEMENTATION DEFERRED. AWAITING OWNER NEXT AUTHORIZATION.**
