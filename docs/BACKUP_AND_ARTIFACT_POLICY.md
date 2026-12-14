@@ -202,3 +202,13 @@ NTFS hardlink／junction／symlink 可能使「刪除邏輯 MB」遠大於「實
 4. Owner 可集中處理多個已完成任務之封存與清理，以減少反覆切換執行環境。
 5. 永久封存**不是**每個 PR Merge 的強制前置條件；允許 Merge 後集中封存。
 6. Completion Report 須含 Temporary Artifact Cleanup 區段（見 Workflow §5.1）：記錄保留項、清理候選、封存／INDEX 狀態（`PENDING`／已完成／`N/A`）；**不得**未執行即宣稱已完成結案清理或永久封存。
+
+### 7.7 禁止操作（清理場景；產品 Local Extension）
+
+> **Local Extension（產品專屬）：** 以下延續 `d268291` 舊 §7.5 之清理場景禁令，補入對齊母版方案 B 後之正文；**不**放寬 §7.1～§7.6，**不**另建第二套清理制度。
+
+- `git clean`；無差別刪除整個 Temp／Backup 父目錄或整個 `data/`／`input/`／`output/`。
+- 刪除整個 Backup Root；擅自清理 Cursor AppData、共用 uv cache、其他專案。
+- `git gc`／改寫 Git 歷史／強制刪功能分支（分支保留政策另遵 Workflow）。
+- 開啟、查詢、Hash、複製或修改正式 DB；執行未授權 Migration。
+- 為清理而建立無必要的大型完整備份。
