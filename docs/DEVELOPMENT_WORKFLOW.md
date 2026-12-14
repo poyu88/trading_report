@@ -285,7 +285,7 @@ UAT **個別檢查項目**之工程驗收結果使用四態（`PASS`／`FAIL`／
 只有同時符合以下條件，才可合併：
 
 1. 規格符合需求（PRD／SPEC）
-2. TDD 與本機 REGRESSION 通過
+2. TDD 與本機 REGRESSION 通過（若經 §2.9.1 **純文件例外**正式裁決不適用本機完整產品 Regression，該項標 `N/A` 並附依據；**不得**將未執行測試標 `PASS`）
 3. GitHub CI Success
 4. Code Review 無未解決的阻擋問題（`FAIL` 或未解決阻擋項）
 5. UAT 通過（適用時；文件／純基礎設施變更可依風險豁免，但仍須使用者確認）
@@ -302,10 +302,28 @@ UAT **個別檢查項目**之工程驗收結果使用四態（`PASS`／`FAIL`／
 
 ### 2.9.1 Owner 決策：Regression 門檻與正式驗收順序（方案 A）
 
-**Owner 選擇方案 A（Stage E.2）**：保留既有本機 Regression 合併門檻；**本輪不採用**「文件-only Regression 豁免」。
+**Owner 選擇方案 A（Stage E.2）**：一般工程變更**保留**既有本機完整產品 Regression 合併門檻。
 **不得**降低既有必要驗收門檻。**不得**要求日常單元測試一律重新建立 Clone。
 
-正式 Regression／Ruff／完整 Pytest **不應**直接在持有正式交易資料的工作目錄執行；應於獨立驗收環境進行（見 §2.10）。
+#### 純文件本機完整 Regression 例外（有條件；不取消方案 A）
+
+在**不取消**方案 A 之前提下，允許對符合下列**全部**條件之變更，豁免**本機完整產品 Regression**（即合併前不以完整 `uv run pytest -q` 產品回歸作為必要門檻）：
+
+1. `git diff`（相對已受驗 Base／Candidate）可證明變更**僅**涉及授權文件、說明文字或工程追溯紀錄。
+2. **不**涉及產品行為、財務契約、測試契約、依賴、CI、部署或正式資料操作變更。
+3. Owner 已於**該次任務授權**中明確同意適用本例外。
+4. Independent CR（或明示 Delta Review）核對實際差異符合上述條件。
+
+強制邊界：
+
+- **不得**僅因檔案副檔名為 Markdown（或位於 `docs/`）即認定適用。
+- 豁免**僅**限本機完整產品 Regression；**不**取消其他適用品質檢查（例如 `ruff check`、遠端 CI、Independent CR／Delta、SHA 一致性與證據追溯、Owner Final Acceptance、既有財務及資料保護 Gate）。
+- 經正式裁決**不適用**本機完整產品 Regression 者：該項工程驗證結果標 **`N/A`**，並記錄依據、差異範圍證明與 Owner 裁示。
+- 條件已主張適用但尚未完成 Independent CR 核對／尚未裁決者：維持 **`PENDING`**；**禁止**將未執行測試標為 `PASS`；**禁止**覆寫歷史測試／驗收證據。
+- Candidate 或變更範圍改變時，須**重新**核對豁免適用性。
+- 本例外條款於**含本條款之變更正式合併進預設分支後**始生效；**不溯及既往**。修訂本驗收制度本身之變更，在新條款生效前仍依當時有效之方案 A 完成正式隔離 Regression（由 Independent CR 執行）。
+
+正式 Regression／Ruff／完整 Pytest **不應**直接在持有正式交易資料的工作目錄執行；應於獨立驗收環境進行（見 §2.10）。適用純文件例外且已正式裁決 `N/A` 者，不要求為該豁免項另行執行本機完整產品 Regression；其餘非豁免檢查仍依風險與 §2.10 辦理。
 
 **獨立驗收環境取得順序（增補；不改方案 A）**
 
@@ -319,9 +337,9 @@ UAT **個別檢查項目**之工程驗收結果使用四態（`PASS`／`FAIL`／
 1. Findings 文件修正（本輪）
 2. 局部 Independent CR
 3. Owner 授權 Commit，確立待驗收版本
-4. 建立獨立驗收環境
-5. Lockfile 一致性驗證
-6. Ruff／完整 Pytest（含必要 Regression 核對；分層證據見 §4／`VP-TR-004`）
+4. 建立獨立驗收環境（適用且已裁決之純文件例外可略過「本機完整產品 Regression」步驟；其餘檢查仍須完成）
+5. Lockfile 一致性驗證（有依賴／鎖檔變更時；純文件且鎖檔未變可記不適用並附 diff 證明）
+6. Ruff／完整 Pytest（含必要 Regression 核對；分層證據見 §4／`VP-TR-004`；純文件例外已裁決者本機完整 Pytest 可標 `N/A`）
 7. Push／PR／遠端 CI
 8. Owner 授權 Merge
 
@@ -425,6 +443,7 @@ Pytest／Regression 證據強制：
 - Exit Code `0` **不代表**所有測試案例及需求均已通過。
 - 缺私人測資而跳過的測試 → 對應需求維持 **`PENDING`**。
 - 已執行且符合明確條件 → 可標 **`PASS`**；已證實不符合 → 標 **`FAIL`**。
+- 經 §2.9.1 純文件例外正式裁決不適用本機完整產品 Regression → 該項標 **`N/A`**（附依據／diff 範圍／Owner 裁示）；適用未決 → **`PENDING`**；**禁止**將未執行測試標 `PASS`；**禁止**覆寫歷史測試證據。
 - **禁止**新建工程 Overall PASS 聚合器。詳見 `VP-TR-004`。
 
 ---
@@ -439,7 +458,7 @@ Pytest／Regression 證據強制：
 4. [ ] REFACTOR（若有）後行為不變
 5. [ ] 已採用工具分層記錄（Ruff／Pytest：Exit Code＋原生計數）；`TDD_STATUS.md` 已更新；skip→需求 PENDING
 6. [ ] 無法完成的驗證已寫入 `docs/test/PENDING_DATA_VALIDATION.md`（不得虛構 PASS）
-7. [ ] 正式 Regression 不在含正式交易資料之工作目錄執行（見 §2.9.1／§2.10）
+7. [ ] 正式 Regression 不在含正式交易資料之工作目錄執行（見 §2.9.1／§2.10）；若主張純文件例外，須具備 Owner 任務授權＋diff 證明＋Independent CR 核對，裁決前不得標 `N/A`／`PASS`
 8. [ ] Commit 僅含授權範圍；無正式資料／機密／私人測資
 9. [ ] 使用者 Push → 開 PR（含 Summary／測試／風險／待驗收）
 10. [ ] GitHub CI Success；失敗已調查

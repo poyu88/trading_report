@@ -57,16 +57,16 @@ Cursor Rules（`.cursor/rules/*.mdc`）僅為精簡指針。
 
 1. **禁止**虛構測試結果、RED／GREEN 歷史、CI／UAT／驗收證據，或虛構驗證規則／預期結果／PASS。
 2. **禁止**弱化測試斷言（尤其財務）、刪除／skip／xfail 必要驗證，或擅自降低已採用品質門檻。
-3. **禁止**未經 Owner 明確授權執行 Commit、Push、建立／合併 PR、Merge、Tag。
-4. **禁止** Force Push 或改寫遠端 Git 歷史（**無例外**；Agent 永不執行）。
+3. **禁止**未經 Owner 明確授權執行 Commit、Push、建立／合併 PR、Merge、Tag。個人 GitHub Token／過寬寫入權限**禁止**自行取得、索取或貼入對話；僅得使用 Owner 已配置且落在核准範圍之**專案限定**遠端存取，且**配置 ≠ 操作授權**（細節見 Workflow §2.4）。
+4. **禁止** Force Push 或改寫遠端 Git 歷史（**無例外**；Agent 永不執行）。GitHub Ruleset／分支保護**不取代** Independent CR、Owner Final Acceptance 或 Merge 授權（見 Workflow §2.4）。
 5. **禁止**在規範衝突時自行選擇較寬鬆的規則；必須回報並以較嚴格／權威文件為準。規範衝突導致**當前**驗證無法完成時，該項工程驗證結果標 `PENDING`；**禁止**藉此覆寫已完成的歷史驗收結果，也**禁止**以 `PENDING` 掩蓋已證實的 `FAIL`。
-6. **測資三層**（細節見 Workflow §2.2.1／Integrity）：日常 TDD／公開 CI 僅合成或公開安全 fixture；經 Owner 授權之私人／Golden 隔離驗收須符合 Private Fixture Gate 且不上傳公開 Git／CI；**禁止**未授權讀寫正式 `data/trading.db`／正式報表／原始對帳單，或將其作為一般自動化測試可寫入目標。
+6. **測資三層與正式資料保護**（細節見 Workflow §2.2.1／§2.8／§3／Integrity）：日常 TDD／公開 CI 僅合成或公開安全 fixture；經 Owner 授權之私人／Golden **隔離**驗收須符合 Private Fixture Gate、隔離路徑與獨立預期結果，且不上傳公開 Git／CI。**禁止**未授權讀寫**現行**正式路徑（如 `data/trading.db`／`data/complex_brokerage.db`／正式報表／原始對帳單）及**未來**經契約指定之外部正式資料區（規劃中之 `TRADING_REPORT_PRIVATE_ROOT` 等；**尚未實作前不得宣稱已支援**），或將其作為一般自動化測試可寫入目標。**正式營運資料**僅 **Owner** 於可信正式執行環境操作；**不得**將「禁止未授權存取」或一般任務授權誤解為 Agent 可經一般授權直接存取正式營運資料（見 Workflow §3）。
 7. **禁止**為滿足規格完整性而強行實作缺乏需求／契約／案例的驗證機制，或製造假性 PASS；**禁止**以 Pytest exit 0／CI 綠燈／測試數量替代個別需求驗收。
 8. **禁止**擅自將 `NOT_ADOPTED` 工具（Mypy／Coverage／Ruff Format CI／母版 Hooks）當作已採用或已驗收。
-9. **禁止**擅自建立其他工程永久備份根；產品 `data/backups` ≠ 第二 Backup Root（見 Backup Policy）。**禁止** Implementation／Independent CR 擅自執行結案後可重建 Temp 之例行清理；該清理僅 **Owner** 或 Owner 指定之 **Owner Archive Agent**，且須 Backup Policy **§7.3** 全部滿足。歷史 Temp 仍須 §7.5 清單授權。
-10. **禁止**以自我檢查冒充 Independent CR；禁止新建 Overall PASS 聚合器；禁止盲目全庫替換狀態字串。
+9. **禁止**擅自建立其他工程永久備份根；產品 `data/backups` ≠ 第二 Backup Root（見 Backup Policy）。**禁止** Implementation／Independent CR 擅自執行結案後可重建 Temp 之例行清理；該清理僅 **Owner** 或 Owner 指定之 **Owner Archive Agent**，且須 Backup Policy **§7.3** 全部滿足。歷史 Temp 仍須 §7.5 清單授權。角色與授權 Temp／證據移交入口見上方「工程角色」與 Backup Policy §7（本檔不重抄全文）。
+10. **禁止**以自我檢查冒充 Independent CR；禁止新建 Overall PASS 聚合器；禁止盲目全庫替換狀態字串。維持 Implementation／Independent CR／Owner Archive／Owner **角色分離**（見上方角色表與 Workflow §1.1）。
 11. **禁止**覆蓋產品專屬契約（PRD／SPEC／FIFO／Golden／UAT 裁決器）或以母版通用內容削弱之。
-12. 缺規則／資料／環境／權限時標 `PENDING` 並登記 [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md)；不停止其他可完成工作。
+12. 缺規則／資料／環境／權限時標 `PENDING` 並登記 [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md)；不停止其他可完成工作。**禁止**繞過 OS／NTFS／Cursor 存取控制；**禁止**在權限不足或未完成可信驗證時假稱 `PASS`（見 Workflow §3／Integrity）。
 13. **暫存產物／證據移交**：任務開始**優先重用**合格隔離環境，避免無必要 Clean Clone／重複 venv／大型備份。Implementation／Independent CR 負責將工程證據、Manifest、SHA、環境資訊及交接／清理候選清單寫入**授權 Temp**；**不得**自行執行永久封存、私人 `BACKUP_INDEX` 更新或正式結案清理。Owner Archive Agent 制度保留、**目前暫緩啟用**；啟用前由 Owner 於可信執行環境集中處理。未永久封存標 **`PENDING`** 並保留必要 Temp 證據；**不**因此重開已完成工程結案或阻擋後續開發；**禁止**反覆嘗試寫入 Backup Root 或修改 ACL；**禁止**將角色與固定 OS 帳號綁定於公開規範。清理授權**不得**擴張為刪除 Canonical Evidence／歷史 FAIL／正式資料／他專案。權威細節見 [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7 與 Workflow §1.1／§2.12（局部導入；**不**提高 `STANDARDS_VERSION`）。
 
 ## 衝突處理
