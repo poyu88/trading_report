@@ -490,8 +490,20 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 | 測試與驗收結果的如實記錄原則／工程驗證結果的四種狀態 | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
 | 待驗證 | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
 | 工程 DEFERRED | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
-| 備份／暫存產物 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) |
+| 備份／暫存產物／§7 清理 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) |
+| 正式角色／證據移交／封存分界 | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §1.1／§2.7.1／§2.12 |
 | CI | [`.github/workflows/pytest.yml`](.github/workflows/pytest.yml) |
+
+### 工程角色與證據封存（摘要；不取代權威）
+
+| 角色 | 責任（摘要） |
+|---|---|
+| **Implementation Agent** | 實作／測試／授權 Git；Closeout（含封存／清理狀態）；證據輸出至授權 Temp；提出清理清單 |
+| **Independent CR Agent** | 獨立審查與隔離驗證；報告／Evidence Index／SHA-256；證據移交 Temp |
+| **Owner Archive Agent** | 永久封存、INDEX、§7 結案 Temp 清理（**執行角色，非決策**；**目前暫緩啟用**） |
+| **Owner** | Final Acceptance、風險裁決、授權、指定 Temp／Backup Root 與可信環境 |
+
+另：**Merge ≠ Closeout ≠ 永久封存 ≠ Temp 清理**。Impl／ICR **不得**自行結案 Temp 清理或寫私人 Backup。細節見 Workflow §1.1／§2.12 與 Backup Policy §7。
 
 ### 中文品質與 README 維護（索引）
 
@@ -533,6 +545,9 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 - **交易更正／庫存補登正式 CLI**：尚未提供完整產品化流程（見 FUTURE）；期初庫存須核准真實成本，不得虛構。
 - **完整歷史 all-accounts 正式年報等**：部分真實資料驗收項仍為 PENDING_DATA（非阻擋 Notes；見 PENDING 登記）。
 - **不重新開啟**已結案 FR-12／13／14／15；新需求以 FR-16 起編號銜接（正式開發前須核對 PRD／SPEC 編號）。
+- **GOV-01**（隔離開發流程 Workflow）：工程結案 **CLOSED**（PR [#37](https://github.com/poyu88/trading_report/pull/37)）；永久封存／INDEX／結案清理仍可為 **PENDING**（不重開任務）。
+- **GOV-02**（備份與產物／角色與封存清理局部對齊）：文件修訂進行中；**不**提高 `STANDARDS_VERSION`（維持 `1.1.0-template`）；**不**全面母版 Adoption。
+- **Owner Archive Agent**：制度保留、暫緩啟用；啟用前由 Owner 於可信執行環境集中封存／INDEX／清理。
 
 ---
 
@@ -747,6 +762,9 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | 永豐 `資買`／`資賣` Mapping GAP | 待確認 |
 | 既有私人資料驗收及其他 Accepted Notes | 維持原裁定 |
 | FR-12／13／14／15 | **不重新開啟**（已結案；新需求另編號） |
+| GOV-01 永久封存／INDEX／結案清理 | **PENDING**（工程結案已 CLOSED；不重開） |
+| GOV-02 文件對齊（角色／§7／封存分界） | 本機修訂待 Owner 文件審查／後續授權 Commit |
+| Owner Archive Agent 啟用 | **暫緩**（DEFERRED 啟用；制度已保留） |
 
 ---
 
@@ -755,15 +773,18 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | 項目 | 內容 |
 |---|---|
 | 歷史交接基準（紀錄當時） | `8c35108`（Production Readiness 結案時點；**非**最新正式整合基準） |
-| 正式整合基準 | 遠端 `origin/master` |
+| 正式整合基準 | 遠端 `origin/master`（GOV-01 合併後 tip：`d268291`） |
 | 開發前核對 | 本機 HEAD、目前分支、`origin/master`；**不**假定本機與遠端永遠一致 |
-| 本輪文件修訂前基準 | `e20be31`（僅供本輪追溯） |
-| 已合併 | PR #34／#35（Production Readiness；台股＋複委託） |
+| 本輪文件修訂前基準 | `d268291`（GOV-02 對齊母版 `995413c` 之未提交修訂） |
+| 已合併（治理） | PR [#36](https://github.com/poyu88/trading_report/pull/36)（中文／README 維護）；PR [#37](https://github.com/poyu88/trading_report/pull/37)（GOV-01 Workflow 隔離） |
+| 已合併（產品） | PR #34／#35（Production Readiness；台股＋複委託） |
 | 正式入口 | `uv run python -m backend.cli --production workflow menu` |
 | 正式 DB | TW：`data/trading.db`；CB：`data/complex_brokerage.db` |
-| 下一步授權前 | 核對 FR-16～19 與 PRD／SPEC 編號；必要時擴充／新建 CLI／報表介面權威 MD |
+| 工程證據暫存 | 授權 Temp 專案子目錄（絕對路徑僅私人 INDEX／本機設定；不入公開 Git） |
+| 下一步（治理） | Owner 審查 GOV-02 四檔對齊 → 授權 Commit／PR；永久封存集中處理；Archive Agent 啟用另裁 |
+| 下一步（產品） | 核對 FR-16～19 與 PRD／SPEC 編號；必要時擴充／新建 CLI／報表介面權威 MD |
 | 建議實作序 | FR-16 → FR-17 → FR-19（含 19.5）→ FR-18 → FUTURE |
 | 測資 | 僅合成／公開安全 fixture；不讀寫 Owner 正式 DB |
 | 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分；權威邊界見 §15 |
 
-**STOP — DOCUMENTATION ONLY. IMPLEMENTATION DEFERRED. AWAITING OWNER NEXT AUTHORIZATION.**
+**STOP — DOCUMENTATION ONLY. AWAITING OWNER GOV-02 DOCUMENT REVIEW.**

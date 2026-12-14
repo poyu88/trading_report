@@ -10,7 +10,7 @@
 | `docs/DEVELOPMENT_WORKFLOW.md`（本檔） | PRD→TDD→Commit→Push→PR→CI→Review→UAT→Merge；風險導向隔離驗收 |
 | `docs/AGENT_INTEGRITY.md` | 驗收誠信、四態、anti-gaming、反過度工程 |
 | `docs/test/PENDING_DATA_VALIDATION.md` | 持久化待驗證事項（產品沿用擴充；含資料與工程治理 PENDING） |
-| `docs/BACKUP_AND_ARTIFACT_POLICY.md` | 永久備份／暫存產物分類與 INDEX；**Local Extension: Temporary Artifact Lifecycle** |
+| `docs/BACKUP_AND_ARTIFACT_POLICY.md` | 永久備份／暫存產物分類與 INDEX；§7 Temp 生命週期與例行清理（Local Extension；對齊母版方案 B） |
 | `docs/ENGINEERING_BACKLOG.md` | 工程 DEFERRED／跨專案整合待辦（非產品需求清單） |
 | `docs/CODING_STANDARDS.md` | Python 風格、Docstring、Type Hints、Ruff 策略（唯一風格權威） |
 | `docs/prd/PRD.md` | 產品需求、業務規則、驗收案例 |
@@ -52,6 +52,38 @@ PRD / SPEC
 - GitHub CI 內的 **Ruff lint** 與 **pytest** 是兩個不同品質門檻；任一失敗都須調查。Ruff 綠燈**不**代表可自動 Merge，也不取代 Code Review 或財務 UAT。
 - 本機正式驗收＝**已採用**成熟工具**逐項**通過（各記 exit code 與工程四態），**無**自訂 Overall PASS 聚合器。
 - 工程驗收四態：`PASS`｜`FAIL`｜`PENDING`｜`N/A`（定義見 [`AGENT_INTEGRITY.md`](AGENT_INTEGRITY.md)）。工具採用 `NOT_ADOPTED` ≠ `N/A`。
+
+### 1.1 正式角色與責任
+
+本節對齊母版 Workflow §1.1 之跨專案工程角色（局部導入；**不**全面 Adoption；**不**提高 `STANDARDS_VERSION`）。不另建第二套驗收制度；四態、Independent CR、Owner Acceptance、SHA 追溯仍以既有權威為準。**不得**將工程角色與固定作業系統帳號、管理員名稱或私人絕對路徑綁定。
+
+#### Implementation Agent（實作角色）
+
+**負責：** 需求與規格分析；文件／程式實作；TDD、Regression 與必要品質檢查；經授權之 Commit、Push、PR；經 Owner 正式授權之 Merge；Merge 後 master CI 核對；Closeout 文件及工程狀態更新（含永久封存與暫存清理狀態欄，見 §2.12）；將必要工程證據輸出至**授權 Temp 工作區**；提出待清理目錄清單與封存需求說明。
+
+**不得：** 以自我檢查冒充 Independent CR；擅自更新私人 `BACKUP_INDEX` 或寫入私人 Backup Root；執行正式結案後之例行 Temp 清理（移交 Owner／Owner Archive Agent）。
+
+#### Independent CR Agent（獨立審查角色）
+
+**負責：** 獨立 Code Review；依風險選擇隔離環境；必要獨立 Regression；治理情境及適用驗收條件核對；Findings、Notes、剩餘風險及審查結論；完整審查報告與執行證據；Evidence Index、受驗 SHA、環境資訊、必要檔案及 SHA-256 清單；將審查證據輸出至授權 Temp 供移交。
+
+**不得：** 擅自修復 Findings；修改受審 Repository；代替 Owner 作正式驗收裁決；因審查而取得私人 Backup 存取權；執行結案 Temp 清理。
+
+#### Owner Archive Agent（Owner 授權封存與清理角色）
+
+於 Owner 指定之**可信執行環境**啟用，屬既有 Owner 授權下之**執行角色**，**不是**新的工程驗收或決策角色。沿用 Owner 可信執行環境及既有 Backup 權限，不另建立憑證或存取制度。
+
+**負責：** 接收 Implementation／Independent CR 產出之工程證據；核對報告、索引、受驗版本及完整性；使用 Owner 指定之唯一 Backup Root；依 SHA-256 去重與 Canonical Evidence 完成永久封存；逐檔核對來源與目的地 SHA-256；追加／更新私人 `BACKUP_INDEX`；保存 Merge、master CI、Final Acceptance、Closeout 等必要證據；依 Backup Policy §7 核對清理條件並執行符合條件之可重建 Temp 清理；保存清理紀錄及容量觀察。
+
+**不得：** 代替 Owner 作 Final Acceptance、風險接受、正式發布或其他授權裁決；因具較高技術權限即推論已取得所有操作授權；直接執行低權限開發身分可任意修改之未受信任程式、Hooks 或 venv 作為正式封存／清理依據。
+
+**啟用狀態（本產品）：** 制度保留；**目前暫緩啟用**。啟用前，永久封存、`BACKUP_INDEX` 更新及結案清理由 **Owner** 於適當可信執行環境集中處理。
+
+#### Owner 本人
+
+**負責：** 工程契約與規格裁決；Final Acceptance；Findings 與剩餘風險裁決；Git 與各階段授權；指定可信執行環境；指定唯一 Temp Root 與 Backup Root；核准延後項目、正式 Release 及下游 Adoption。
+
+**最終決策權不得由任何 Agent 代行。**
 
 ---
 
@@ -165,7 +197,7 @@ PRD / SPEC
 
 ### 2.7 Code Review
 
-由 Cursor Agent 以**獨立 Reviewer** 角度檢查（與實作 Agent 角色分離）：
+由 Independent CR Agent（或同等獨立 Reviewer）檢查（與 Implementation Agent 角色分離）：
 
 - 程式邏輯
 - 安全性（機密、路徑、資料外洩、權限）
@@ -186,6 +218,18 @@ PRD / SPEC
 - Code Review **不得**自行修改程式或 Merge，除非另有明確授權。
 - Review 通過不取代 UAT。
 - 實作 Agent **不得**以自我檢查冒充 Independent CR。
+
+### 2.7.1 Independent CR 證據移交
+
+Independent CR 完成後，審查方應於授權 Temp 工作區交付至少：
+
+1. 審查報告（結論、Findings、Notes、剩餘風險）。
+2. Evidence Index（含受驗 SHA、環境、命令摘要）。
+3. 必要原始執行紀錄或可追溯引用。
+4. 檔案清單與各檔 SHA-256。
+5. 待 Owner／Owner Archive Agent 封存之說明（含是否可重建環境）。
+
+移交後，**不得**由 Implementation／Independent CR Agent 自行刪除該 Temp 中待封存證據。封存與清理見 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) §7.6。
 
 ### 2.8 UAT（使用者驗收）
 
@@ -315,7 +359,22 @@ Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執�
 - `git diff` 空僅證明所涵蓋 Git 路徑未異動，**不代表**正式 DB 或私人備份內容完整性已驗證。
 - 驗收前檢查：外部路徑、環境變數、私人測資位置、獨立 venv、DB／產出路徑是否指向隔離位置。
 - 缺環境或權限時，相關驗收項標 **`PENDING`**，登記於 [`test/PENDING_DATA_VALIDATION.md`](test/PENDING_DATA_VALIDATION.md)；不停止其他已具備條件的工作。
-- 隔離環境用畢後：依 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) §7 清理**本輪自建**可重建產物；Evidence 歸檔後再丟整棵 Clean Clone／venv；**不必**等整個大型專案結束才清理。
+- 工程證據、Manifest、SHA、環境資訊及交接清單：寫入 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) 所定**授權 Temp** 專案子目錄；**永久封存**由 Owner 或 Owner 指定之 Owner Archive Agent 於可信執行環境處理（Backup Policy §1.2／§7.6）。Implementation／Independent CR **不得**自行寫入 Backup Root。
+- 合格隔離環境**優先重用**；結案暫存清理由 Owner／Owner Archive Agent 依 §7.3 執行。**永久封存與 INDEX 核對完成前，不得刪除必要 Temp 證據**；未封存標 **`PENDING`**，**不**因此重開已完成之工程結案。
+
+### 2.12 Owner Final Acceptance、Merge、Closeout 與封存分界
+
+| 階段 | 完成意義 | 不代表 |
+|---|---|---|
+| Owner Final Acceptance | Owner 接受候選進入合併／發布路徑（依任務契約） | 不代表已封存或已清 Temp |
+| Merge | 變更進入預設分支 | 不代表 Closeout 文件或封存完成 |
+| Closeout 文件 | 工程狀態／文件已同步到結案點 | 不代表永久封存或 Temp 已清 |
+| 永久封存＋INDEX 核對 | 必要證據在唯一 Backup Root 且 INDEX 一致 | 不代表 Temp 已清；完整性核對 ≠ 復原驗證 |
+| Temp 清理 | Backup Policy §7.3 全滿足後由 Owner／Owner Archive Agent 清理 | 不代表歷史 Temp 已授權清理 |
+
+Closeout **必須**明確記錄永久封存及暫存清理狀態。尚未完成者應標 **`PENDING`**，**不得**以 `PASS` 或 `N/A` 掩蓋待辦。
+
+封存可提前或 Merge 後集中；Owner 可集中處理多個已完成任務。未完成封存時相關 Temp **禁止**清理。GOV-01 等已工程結案任務**不因**永久封存 `PENDING` 而重新開啟。
 
 ---
 
@@ -334,15 +393,16 @@ Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執�
 | 修改 `.github/workflows/*` | 僅在任務明確要求時 | 不得順便「加強」未要求的 CI 行為 |
 | Owner 正式營運資料操作（正式營運 DB／正式報表／原始對帳單） | **禁止**（Agent **不得**直接存取） | **僅 Owner** 於可信正式執行環境自行操作；**不得**將此解釋為授權 Agent 接觸正式營運資料 |
 | Agent 經授權的私人隔離驗收（REAL_DERIVED／Golden／私人 UAT 副本等） | **禁止** | Owner **明確授權本任務**，且須符合 Private Fixture Gate、§2.8 隔離路徑與獨立預期結果；**不得**與正式營運資料混用或指向正式路徑 |
-| Canonical Evidence 保護 | **禁止**刪除、刪改、覆寫、搬移冒充清理 | Backup Policy §7.1；**不得**放寬；**不存在**「一般 Owner 授權即可刪除 Canonical Evidence」之例外；僅可依 Backup Policy 授權更新 INDEX 狀態欄（非刪除本體） |
-| 歷史 FAIL 證據保護 | **禁止**刪除、刪改、覆寫、抹除或降級 | Backup Policy §7.1；**不得**放寬；**不得**以持續性清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
-| 私人 BACKUP_INDEX 保護 | **禁止**刪除或擅自改寫 | 僅可依 Backup Policy 及 Owner 授權更新適用狀態欄位，**不得**中斷證據追溯；操作細節留待 GOV-02／GOV-06 |
+| Canonical Evidence 保護 | **禁止**刪除、刪改、覆寫、搬移冒充清理 | Backup Policy §7.1；**不得**放寬；**不存在**「一般 Owner 授權即可刪除 Canonical Evidence」之例外；INDEX 狀態欄僅 **Owner**／**Owner Archive Agent** 依 Backup Policy 更新（非刪除本體） |
+| 歷史 FAIL 證據保護 | **禁止**刪除、刪改、覆寫、抹除或降級 | Backup Policy §7.1；**不得**放寬；**不得**以結案清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
+| 私人 BACKUP_INDEX 保護 | **禁止**刪除或擅自改寫 | 僅 **Owner** 或 Owner 指定之 **Owner Archive Agent** 依 Backup Policy §1.2／§3 更新；Implementation／Independent CR **禁止**自行更新；應於授權 Temp 提供交接資料；索引操作細節留待 **GOV-06** |
 | 歷史私人備份／歷史 UAT DB／歷史 UAT 輸出保護 | **禁止**刪改、覆寫或冒充清理 | Backup Policy §7.1；**不得**放寬；Owner **另行**明確授權 |
-| 啟動 DEFERRED／強制新增 NOT_ADOPTED 工具 | **禁止** | Owner 明確授權 |
+| 永久證據封存／寫入 Backup Root | **禁止**（Implementation／Independent CR） | **Owner**／**Owner Archive Agent**（於可信執行環境；Backup Policy §1.2）；**禁止**反覆嘗試寫入或修改 ACL；Archive Agent 目前暫緩啟用時由 Owner 執行 |
+| 正式結案暫存清理（§7.3 例行清理） | **禁止**（Implementation／Independent CR） | 交清理候選清單；僅 **Owner**／**Owner Archive Agent** 且 §7.3 全滿足（Backup Policy §7）；見 §5.1 |
+| 啟動 DEFERRED／強制新增 NOT_ADOPTED 工具 | **禁止** | Owner 明確授權（Owner Archive Agent 啟用亦屬此類） |
 | 自行建立 Git Tag／冒充 Independent CR | **禁止** | Owner 明確授權（CR 另指派） |
 | 以 Agent 可任意修改之工作樹／Git Hooks／venv 作為正式入口 | **禁止** | **無例外**（對齊 §2.10.1；正式部署另案） |
 | 繞過 OS／NTFS／Cursor 存取控制 | **禁止** | **無例外** |
-| 清理本輪自建可重建暫存（Backup Policy §7.1 持續性） | **允許／應執行** | Closeout 義務；見 §5.1；**僅**本輪自建可重建且無保存義務者 |
 | 清理他專案／越出授權 Temp 範圍 | **禁止** | Owner **另行**明確授權本任務（**不含**刪除 Canonical Evidence） |
 | 刪除 Backup Root Canonical Evidence | **禁止** | **無例外**（Agent 永不刪除；與一般 Owner 清理授權無關） |
 
@@ -386,7 +446,7 @@ Pytest／Regression 證據強制：
 11. [ ] Code Review：`PASS`／`PASS WITH NOTES`／`FAIL`（Independent；非實作自檢）
 12. [ ] UAT／私人驗收（適用時）通過且證據可追溯；隔離路徑符合 §2.8／§2.10
 13. [ ] 使用者授權後才 Merge；合併後核對 master／CI
-14. [ ] **Temporary Artifact Cleanup**：本輪自建可重建暫存已清理或標 `N/A`；必要 Evidence 已保留（見 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) §7）
+14. [ ] **Temporary Artifact Cleanup**：必要 Evidence／交接與清理候選清單已寫入授權 Temp；永久封存／INDEX／結案清理狀態已標 `PENDING`／已完成／`N/A`（見 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) §1.2／§7）；**不得**宣稱已完成 Owner 結案清理（若尚未執行）
 
 ### 5.1 Completion Report — Temporary Artifact Cleanup（固定區段）
 
@@ -394,32 +454,33 @@ Pytest／Regression 證據強制：
 
 ```text
 Temporary Artifact Cleanup：
-- 本輪新增的暫存產物
-- 實際刪除項目及路徑（公開報告避免私人敏感細節；細節可留私人 INDEX／日誌）
-- 邏輯容量減少
-- 實際磁碟剩餘容量變化（不得以邏輯 MB 冒充 OS 釋放）
-- 保留項目及原因
-- 延後清理條件
-- 尚需 Owner 授權的項目
+- 本輪新增的暫存產物（含授權 Temp 證據／交接路徑之通用說明）
+- 交接／清理候選清單（精確用途、受驗 SHA、是否可重建、封存需求）
+- 實際刪除項目（Implementation／Independent CR 預設無正式結案刪除；若有須說明依據）
+- 邏輯容量減少／實際磁碟剩餘容量變化（不得以邏輯 MB 冒充 OS 釋放；無量測則標 N/A）
+- 保留項目及原因（含合格重用 Worktree／venv、尚未封存之必要證據）
+- 永久封存／BACKUP_INDEX／結案清理狀態（PENDING／已完成／N/A）
+- 尚需 Owner 於可信環境集中處理的項目
 ```
 
-無適用項目時標 **`N/A`**。有暫存但未清理須說明原因。**不得**未執行即宣稱已完成。
+無適用項目時標 **`N/A`**。有必要證據尚未永久封存須標 **`PENDING`** 並保留 Temp 證據。**不得**未執行即宣稱已完成 Owner 結案清理或永久封存。
 
-授權提醒：Closeout 持續性清理僅限 Agent 本輪自建且符合 Backup Policy §7 者；歷史私人備份／UAT DB／Incident 資料須 **另行授權**。
+授權提醒：Implementation／Independent CR **負責產出與移交**工程證據及清理候選清單，**不得**自行執行永久封存、私人 `BACKUP_INDEX` 更新或正式結案清理（Backup Policy §1.2／§7）。結案清理由 **Owner** 或 Owner 指定之 **Owner Archive Agent** 於可信執行環境、且 §7.3 全滿足後執行（Archive Agent 目前暫緩啟用時由 Owner 集中處理）。歷史私人備份／UAT DB／Incident 資料須 **另行授權**（§7.5）。區分日常開發測試產物與正式結案證據清理；**不得**任意擴大刪除授權。
 
-**清理分層（增補；權威細節見 Backup Policy §7.1；不得藉本節放寬）**
+**清理分層（增補；權威細節見 Backup Policy §1.2／§7；不得藉本節放寬或另建第二套）**
 
 | 類型 | 預設 |
 |---|---|
-| 本輪自建、可重建、無保存義務之暫存 | Closeout **應**清理（持續性授權）；與下列各列**分開** |
-| Backup Policy 唯一 Temp Root／`trading_report` 專案子目錄內、經授權且仍供後續重用之合格環境 | **不**因單次 Closeout 強制刪除整個工作區 |
-| Canonical Evidence | **禁止**刪除；不得以持續性清理或一般 Owner 清理授權刪除；**不存在**可刪除 Canonical Evidence 的 Agent 例外 |
-| 歷史 FAIL 證據 | **禁止**刪除、刪改、覆寫、抹除或降級；**不得**以持續性清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
-| 私人 BACKUP_INDEX | **禁止**刪除或擅自改寫；僅可依 Backup Policy 及 Owner 授權更新適用狀態欄位，**不得**中斷證據追溯；操作細節留待 GOV-02／GOV-06 |
-| 歷史私人備份／歷史 UAT DB／歷史 UAT 輸出 | **禁止**以持續性清理刪除；須 Owner 另行授權 |
+| 工程證據／Manifest／交接清單／尚未永久封存之 Closeout 產物 | 寫入授權 Temp；Impl／ICR **保留並移交**；封存完成前**不得**刪 |
+| Backup Policy 唯一 Temp Root／`trading_report` 專案子目錄內、經授權且仍供後續重用之合格環境 | **優先重用**；**不**因單次 Closeout 強制刪除 |
+| 已永久封存且 INDEX 核對、§7.3 全滿足之可重建結案 Temp | 僅 **Owner**／**Owner Archive Agent** 例行清理 |
+| Canonical Evidence | **禁止**刪除；不得以結案清理或一般 Owner 清理授權刪除；**不存在**可刪除 Canonical Evidence 的 Agent 例外 |
+| 歷史 FAIL 證據 | **禁止**刪除、刪改、覆寫、抹除或降級；**不得**以結案清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
+| 私人 BACKUP_INDEX | **禁止**刪除或擅自改寫；僅 **Owner**／**Owner Archive Agent** 依 Backup Policy §1.2／§3 更新；Impl／ICR 於 Temp 交交接資料；索引操作細節留待 **GOV-06** |
+| 歷史私人備份／歷史 UAT DB／歷史 UAT 輸出／歷史 Temp | **禁止**以例行預授權刪除；須 Owner 另行清單授權（§7.5） |
 | 正式營運資料 | **禁止**清理或搬移冒充清理 |
 
-Temp 路徑**僅**得使用 Owner 指定的唯一 Temp Root 及其 `trading_report` 專案子目錄；實際絕對路徑留於本機配置及私人 BACKUP_INDEX，**不**納入公開 Repository。**不得**擅自擴張授權工作區。若 Cursor／OS／NTFS 要求額外核准：停止並回報，禁止繞過。
+Temp 路徑**僅**得使用 Owner 指定的唯一 Temp Root 及其長期授權工作區／`trading_report` 專案子目錄；實際絕對路徑留於本機配置及私人 BACKUP_INDEX，**不**納入公開 Repository。**不得**擅自擴張授權工作區。技術寫入能力 **≠** 任務操作授權。若 Cursor／OS／NTFS 要求額外核准：停止並回報，禁止繞過。
 
 ---
 
