@@ -338,7 +338,7 @@ UAT **個別檢查項目**之工程驗收結果使用四態（`PASS`／`FAIL`／
 2. 局部 Independent CR
 3. Owner 授權 Commit，確立待驗收版本
 4. 建立獨立驗收環境（適用且已裁決之純文件例外可略過「本機完整產品 Regression」步驟；其餘檢查仍須完成）
-5. Lockfile 一致性驗證（有依賴／鎖檔變更時；純文件且鎖檔未變可記不適用並附 diff 證明）
+5. Lockfile 一致性驗證
 6. Ruff／完整 Pytest（含必要 Regression 核對；分層證據見 §4／`VP-TR-004`；純文件例外已裁決者本機完整 Pytest 可標 `N/A`）
 7. Push／PR／遠端 CI
 8. Owner 授權 Merge
