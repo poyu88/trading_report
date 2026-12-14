@@ -16,7 +16,8 @@
 | 測試與驗收結果的如實記錄原則／工程驗證結果的四種狀態／禁止以不正當方式讓測試或驗收通過（Anti-gaming） | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
 | 產品使用手冊／架構導覽／工程交接入口 | [`README.md`](README.md)（導覽用；不取代上表權威文件） |
 | 待驗證登記（產品沿用擴充） | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
-| 備份／產物分類／暫存生命週期 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（含 **Local Extension: Temporary Artifact Lifecycle**） |
+| 備份／產物分類／暫存生命週期 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（§7 清理權威；Local Extension 對齊母版方案 B） |
+| 正式角色與證據移交 | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §1.1／§2.7.1／§2.12 |
 | 工程待辦／DEFERRED 整合 | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
 | 產品需求 | [`docs/prd/PRD.md`](docs/prd/PRD.md) |
 | 技術／財務契約（含 FIFO／SQLite／報表） | [`docs/spec/SPEC.md`](docs/spec/SPEC.md) |
@@ -25,6 +26,19 @@
 | 規範版本／採用矩陣 | [`STANDARDS_VERSION.md`](STANDARDS_VERSION.md) |
 
 Cursor Rules（`.cursor/rules/*.mdc`）僅為精簡指針。
+
+## 工程角色（精簡）
+
+對齊母版角色定義（局部導入；細節見 Workflow §1.1）。**不得**將角色與固定 OS 帳號綁定。
+
+| 角色 | 責任（摘要） | 不得 |
+|---|---|---|
+| Implementation Agent | 實作、測試、授權下之 Git 操作、Closeout 文件、證據輸出至授權 Temp、提出清理清單 | 冒充 Independent CR；寫私人 Backup／`BACKUP_INDEX`；自行結案 Temp 清理 |
+| Independent CR Agent | 獨立審查、隔離驗證、報告與 Evidence Index／SHA-256、證據移交至授權 Temp | 擅自修碼或代 Final Acceptance；取得私人 Backup；結案 Temp 清理 |
+| Owner Archive Agent | 永久封存、SHA-256／INDEX、§7 結案 Temp 清理與清理紀錄（**執行角色，非決策**） | 代 Final Acceptance／風險接受／發布裁決；以未受信任開發程式／Hooks／venv 作為正式依據 |
+| Owner | 契約與 Final Acceptance、風險裁決、各階段授權、指定 Temp／Backup Root 與可信環境 | —（最終決策不得由 Agent 代行） |
+
+**啟用備註：** Owner Archive Agent 制度保留；**目前暫緩啟用**。啟用前，永久封存、INDEX 更新及結案清理由 Owner 於可信執行環境集中處理。
 
 ## 中文撰寫品質與 README 維護（長期要求）
 
@@ -49,11 +63,11 @@ Cursor Rules（`.cursor/rules/*.mdc`）僅為精簡指針。
 6. **測資三層**（細節見 Workflow §2.2.1／Integrity）：日常 TDD／公開 CI 僅合成或公開安全 fixture；經 Owner 授權之私人／Golden 隔離驗收須符合 Private Fixture Gate 且不上傳公開 Git／CI；**禁止**未授權讀寫正式 `data/trading.db`／正式報表／原始對帳單，或將其作為一般自動化測試可寫入目標。
 7. **禁止**為滿足規格完整性而強行實作缺乏需求／契約／案例的驗證機制，或製造假性 PASS；**禁止**以 Pytest exit 0／CI 綠燈／測試數量替代個別需求驗收。
 8. **禁止**擅自將 `NOT_ADOPTED` 工具（Mypy／Coverage／Ruff Format CI／母版 Hooks）當作已採用或已驗收。
-9. **禁止**擅自建立其他工程永久備份根；產品 `data/backups` ≠ 第二 Backup Root（見 Backup Policy）。
+9. **禁止**擅自建立其他工程永久備份根；產品 `data/backups` ≠ 第二 Backup Root（見 Backup Policy）。**禁止** Implementation／Independent CR 擅自執行結案後可重建 Temp 之例行清理；該清理僅 **Owner** 或 Owner 指定之 **Owner Archive Agent**，且須 Backup Policy **§7.3** 全部滿足。歷史 Temp 仍須 §7.5 清單授權。
 10. **禁止**以自我檢查冒充 Independent CR；禁止新建 Overall PASS 聚合器；禁止盲目全庫替換狀態字串。
 11. **禁止**覆蓋產品專屬契約（PRD／SPEC／FIFO／Golden／UAT 裁決器）或以母版通用內容削弱之。
 12. 缺規則／資料／環境／權限時標 `PENDING` 並登記 [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md)；不停止其他可完成工作。
-13. **暫存產物**：任務開始優先重用環境、避免無必要 Clean Clone／重複 venv／大型備份；Closeout 清理**本輪自建**且可重建、無保存義務者。持續性清理授權**不得**擴張為清理歷史私人備份／正式資料／他專案。細節與授權分層見 [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7（Local Extension；Upstream Integration DEFERRED）。
+13. **暫存產物／證據移交**：任務開始**優先重用**合格隔離環境，避免無必要 Clean Clone／重複 venv／大型備份。Implementation／Independent CR 負責將工程證據、Manifest、SHA、環境資訊及交接／清理候選清單寫入**授權 Temp**；**不得**自行執行永久封存、私人 `BACKUP_INDEX` 更新或正式結案清理。Owner Archive Agent 制度保留、**目前暫緩啟用**；啟用前由 Owner 於可信執行環境集中處理。未永久封存標 **`PENDING`** 並保留必要 Temp 證據；**不**因此重開已完成工程結案或阻擋後續開發；**禁止**反覆嘗試寫入 Backup Root 或修改 ACL；**禁止**將角色與固定 OS 帳號綁定於公開規範。清理授權**不得**擴張為刪除 Canonical Evidence／歷史 FAIL／正式資料／他專案。權威細節見 [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7 與 Workflow §1.1／§2.12（局部導入；**不**提高 `STANDARDS_VERSION`）。
 
 ## 衝突處理
 
@@ -68,6 +82,8 @@ Cursor Rules（`.cursor/rules/*.mdc`）僅為精簡指針。
 | 待驗證事項 | `docs/test/PENDING_DATA_VALIDATION.md` |
 | 財務／FIFO／報表契約 | `docs/spec/SPEC.md`（需求面輔以 PRD） |
 | 規範版本／工具採用 | `STANDARDS_VERSION.md` |
+| 備份／產物分類／證據封存／結案清理 | `docs/BACKUP_AND_ARTIFACT_POLICY.md` §7 |
+| 角色與證據移交 | `docs/DEVELOPMENT_WORKFLOW.md` §1.1／§2.7.1／§2.12 |
 | README 導覽 vs 權威文件 | 各權威文件（README 僅導覽） |
 
 發現規範衝突：回報衝突，**不得**採取較寬鬆的解釋。若因此導致**當前**驗證無法完成，該項標 **`PENDING`**；已證實不符合 → 必須 `FAIL`，**禁止**以 `PENDING` 掩蓋。已完成的歷史驗收結果**不得**擅自覆寫。README 純文字不一致先列**待確認事項**，不得擅自改正式狀態或覆寫歷史結果。
