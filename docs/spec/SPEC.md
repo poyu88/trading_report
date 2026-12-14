@@ -86,7 +86,7 @@ uv run ruff check .
 - 一般開發請用預設隔離庫（台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`）或明示其他 UAT 路徑；`workflow menu` 無 `--db` 時即走開發預設。
 - 僅在使用者明確授權、且已備份／知情時，才對正式 reserved 路徑執行 migration 或業務寫入；日後正式庫應為全新建立，不沿用舊庫。
 - Agent／文件示例**不**預設對正式 reserved 路徑執行 migration。
-- Owner 正式日常操作使用根參數 `--production`（置於子命令之前）。台股正式模式僅允許 `data/trading.db`；複委託正式模式僅允許 `data/complex_brokerage.db`。未加 `--production` 時，正式路徑寫入仍拒絕。台股與複委託不得跨產品讀寫。
+- Owner 正式日常操作使用根參數 `--production`（置於子命令之前），並設定環境變數 `TRADING_REPORT_PRIVATE_ROOT` 為可用正式資料外部根。台股正式模式僅允許該根下 `data/trading.db`；複委託僅允許該根下 `data/complex_brokerage.db`。外部根未設定／無效／不可用時**禁止**靜默回退開發工作區。未加 `--production` 時，正式路徑寫入仍拒絕。台股與複委託不得跨產品讀寫。
 
 **C. 隔離 UAT**
 
@@ -1045,7 +1045,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 > **狀態（2026-12-08）**：開發預設 DB 政策／CLI UX＝**CLOSED WITH NOTES**（Accepted **`8e10129`**；PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**；TDD_STATUS §1.103～1.106）。Incident **CLOSED WITH NOTES**；VP-TR-008＝**PASS**。正式 DB 新建 **另案**。
 
-開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式路徑：台股 `data/trading.db`（僅 `--production` 允許寫入）；複委託 `data/complex_brokerage.db`（僅 `--production` 允許寫入；開發模式閘門拒絕）。正式產品選單依所選產品檢查各自正式庫；台股正式庫缺失不阻止進入複委託。正式複委託選單預設輸出至 `output/`，且不提供私人測試 Sample 快捷匯入。台股選單的 `0` 離開程式；複委託選單的 `0` 返回產品選擇。
+開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式相對布局：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`、`input/`、`output/`、`data/backups/`（僅 `--production` 允許寫入正式庫；開發模式閘門拒絕）。**正式模式**須設定 `TRADING_REPORT_PRIVATE_ROOT`；上述相對路徑解析於該外部根之下；未設定／無效／不可用 → 失敗，禁止回退 repo 工作區。未設定外部根時，開發期 reserved 身分維持專案相對路徑。正式產品選單依所選產品檢查各自正式庫；台股正式庫缺失不阻止進入複委託。正式複委託選單預設輸出至外部根（或未設定時專案）`output/`，且不提供私人測試 Sample 快捷匯入。台股選單的 `0` 離開程式；複委託選單的 `0` 返回產品選擇。詳見 [`docs/SECURITY_POLICY.md`](../SECURITY_POLICY.md) §3。
 
 ```powershell
 # 互動選單（無 --db 即用開發預設）
@@ -1143,7 +1143,7 @@ uv run python -m backend.cli --db data/uat/example/target.db import trace --batc
 | 券商／帳戶 | Profile 契約 → 建議券商；帳戶＝各券商 `default_accounts`（已設定者不得靜默覆寫）；未設定時使用字面帳戶標籤 `default`（各券商獨立）；`--broker`+`--account` 僅覆寫該券商；混合券商禁止無範圍全域 `--account` |
 | 選檔 | 選單 `a`＝清單內全部檔案（不靜默排除未就緒項）；預覽／確認後才寫入 |
 | Preview／Apply | 先 Preview；確認 `YES` 後才寫入；`--yes` 仍執行 Preview 與安全閘門 |
-| DB 安全 | 拒絕正式 reserved `data/trading.db`；CLI 無 `--db`／無 `TRADING_DB_PATH` 時預設 `data/uat/tw_dev.db`；複委託預設 `data/uat/complex_brokerage/cb_dev.db`；UAT／歸檔建議另設 `TRADING_SOURCE_ARCHIVE_DIR` |
+| DB 安全 | 拒絕正式 reserved `data/trading.db`；CLI 無 `--db`／無 `TRADING_DB_PATH` 時預設 `data/uat/tw_dev.db`；複委託預設 `data/uat/complex_brokerage/cb_dev.db`；`--production` 須 `TRADING_REPORT_PRIVATE_ROOT`；UAT／歸檔建議另設 `TRADING_SOURCE_ARCHIVE_DIR` |
 | 選單 UX | 台股／複委託互動選單：執行結果、錯誤、取消、空資料訊息均須等待 Enter 後才返回上層（清屏前可閱讀）；自然繁體中文 |
 | 歸檔 | 使用者層：`imported`／`review`／`failed`；預設依券商、不依年月；移動前驗證 Archive 實體 SHA；不覆寫同名 |
 | Exit Code | 取消＝0；`auto_move_success=false`→`SKIPPED_BY_SETTING` 且可 Exit 0；真正 `move_error`／`error_count>0`／被跳過＝1；交易成功不因歸檔失敗回滾 |

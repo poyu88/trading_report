@@ -36,6 +36,7 @@
 | 備份與產物分類 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) | 通用政策；私人路徑不入 Git |
 | Temporary Artifact Lifecycle（**Local Extension**） | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7；Workflow §5.1；[`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) EB-TR-001 | **非**母版新版本；Upstream Integration **DEFERRED**；不提高本表 Adopted template tag |
 | Agent 入口 | [`AGENTS.md`](AGENTS.md) | 精簡入口，非第二套完整規範 |
+| 產品資安政策（**Local Extension**） | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md) | 母版＠`d890eba` **局部導入**；含 `TRADING_REPORT_PRIVATE_ROOT`；**不**全面 Adoption；**不**提高本表 Adopted template tag／standards version |
 
 ## 產品專屬規範（保留；母版不得覆蓋）
 

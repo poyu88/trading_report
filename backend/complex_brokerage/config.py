@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from backend.config import DEFAULT_DB_PATH, PROJECT_ROOT
+from backend.config import DEFAULT_DB_PATH, PROJECT_ROOT, formal_cb_db_path, formal_tw_db_path
 from backend.domain.exceptions import TradingReportError
 
-# 正式 reserved 路徑；開發模式寫入閘門拒絕，``--production`` 時僅允許此路徑。
+# 正式 reserved 路徑（外部根未設定時之 repo 相對）；開發模式寫入閘門拒絕。
 DEFAULT_CB_DB_PATH = PROJECT_ROOT / "data" / "complex_brokerage.db"
 # 開發／測試期 CLI／選單預設（隔離 uat；可持續重用）
 DEFAULT_DEV_CB_DB_PATH = (
@@ -33,13 +33,16 @@ def resolve_cb_db_path(cli_path: str | None = None) -> Path:
 
 
 def resolve_cb_production_db_path(cli_path: str | None = None) -> Path:
-    """正式複委託模式僅允許 ``data/complex_brokerage.db``。"""
-    formal = DEFAULT_CB_DB_PATH.resolve()
+    """正式複委託模式僅允許外部根下 ``data/complex_brokerage.db``。
+
+    須有效 ``TRADING_REPORT_PRIVATE_ROOT``；禁止回退開發工作區。
+    """
+    formal = formal_cb_db_path(production=True)
     if cli_path:
         resolved = Path(cli_path).expanduser().resolve()
         if resolved != formal:
             raise TradingReportError(
-                "正式複委託模式僅允許 data/complex_brokerage.db；"
+                "正式複委託模式僅允許外部根下的 data/complex_brokerage.db；"
                 "請勿以 --production 指向開發／測試庫或其他產品庫"
             )
         return resolved
@@ -74,6 +77,11 @@ def resolve_cb_source_archive_dir(cli_path: str | None = None) -> Path:
     env = os.environ.get("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR")
     if env:
         return Path(env).expanduser().resolve()
+    from backend.config import resolve_private_root
+
+    private = resolve_private_root(required=False)
+    if private is not None:
+        return (private / "data" / "cb_source_archive").resolve()
     return CB_SOURCE_ARCHIVE_DIR.resolve()
 
 
@@ -98,18 +106,22 @@ def is_cb_allowed_isolation_location(resolved: Path) -> bool:
 def assert_cb_isolated_db_path(db_path: Path) -> Path:
     """拒絕正式庫與非合法隔離路徑；不以裸 ``uat`` 子字串判定。
 
-    明示正式 CLI 模式時，僅放行複委託正式路徑 ``data/complex_brokerage.db``。
+    明示正式 CLI 模式時，僅放行複委託正式路徑（外部根或 repo 相對 reserved）。
     """
     from backend.services.batch_workflow_service import production_cli_mode
 
     resolved = db_path.expanduser().resolve()
-    if resolved == DEFAULT_DB_PATH.resolve():
+    tw_formal = formal_tw_db_path(production=False)
+    cb_formal = formal_cb_db_path(production=False)
+    if resolved == tw_formal or resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用台股正式 data/trading.db；複委託請使用隔離產品 DB"
         )
-    if production_cli_mode() and resolved == DEFAULT_CB_DB_PATH.resolve():
-        return resolved
-    if resolved == DEFAULT_CB_DB_PATH.resolve():
+    if production_cli_mode():
+        prod_cb = formal_cb_db_path(production=True)
+        if resolved == prod_cb:
+            return resolved
+    if resolved == cb_formal or resolved == DEFAULT_CB_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用正式 data/complex_brokerage.db；開發模式僅允許 disposable／UAT DB"
         )

@@ -191,7 +191,7 @@ trading_report/
 
 | 模式 | 旗標／路徑 | 說明 |
 |---|---|---|
-| **正式** | `--production`（置於子命令**之前**） | 台股只寫 `data/trading.db`；複委託只寫 `data/complex_brokerage.db` |
+| **正式** | `--production`（置於子命令**之前**）＋環境變數 `TRADING_REPORT_PRIVATE_ROOT` | 台股／複委託只寫外部根下 `data/trading.db`／`data/complex_brokerage.db`；未設定／無效外部根則失敗，禁止回退開發工作區 |
 | **開發** | 不加 `--production` | 預設台股 `data/uat/tw_dev.db`、複委託 `data/uat/complex_brokerage/cb_dev.db`；拒絕寫入正式 reserved |
 | **UAT／Agent** | 明示 `--db` 隔離副本 | 禁止對正式 DB 寫入；輸出至 `output/uat_<主題>/` |
 
@@ -526,9 +526,9 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 
 | 主題 | 操作原則 |
 |---|---|
-| Owner 與受限制開發環境 | Agent／開發應在受限制開發身分與授權工作區作業；Owner 正式營運須於**可信正式執行環境**使用**已驗收、可追溯版本**之正式程式；**不得**以 Agent 仍可任意修改之工作樹／Git Hooks／venv 作為正式入口（見 Workflow §2.10.1；正式部署具體實作另案／待辦）。 |
-| 測資三層 | **合成／公開安全 fixture**（日常 TDD／公開 CI）；**經授權私人隔離測資**（Private Fixture Gate；不上傳公開 Git／CI）；**正式資料**（現行 `data/*.db`／正式報表／原始對帳單，及未來外部正式資料區）—未授權不得讀寫。 |
-| 外部正式資料根 | 環境變數 `TRADING_REPORT_PRIVATE_ROOT` 為**規劃布局**；產品／CLI／SPEC 遷移與驗收完成前**不得**宣稱已支援（見 Workflow §2.8）。 |
+| Owner 與受限制開發環境 | Agent／開發應在受限制開發身分與授權工作區作業；Owner 正式營運須於**可信正式執行環境**使用**已驗收、可追溯版本**之正式程式；**不得**以 Agent 仍可任意修改之工作樹／Git Hooks／venv 作為正式入口（見 Workflow §2.10.1；資安見 [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)）。 |
+| 測資三層 | **合成／公開安全 fixture**（日常 TDD／公開 CI）；**經授權私人隔離測資**（Private Fixture Gate；不上傳公開 Git／CI）；**正式資料**（外部根或未設定時之 repo 相對 reserved／正式報表／原始對帳單）—未授權不得讀寫。 |
+| 外部正式資料根 | 環境變數 `TRADING_REPORT_PRIVATE_ROOT`：**程式路徑契約已實作**（`--production` 必用）；正式資料實際位置／遷移／可信部署驗收仍待 Owner 裁示（見 Workflow §2.8、SECURITY_POLICY §3）。 |
 | 專案限定 Git 憑證 | 禁止個人 Token／過寬寫入；僅 Owner 已配置之專案限定遠端存取，且**配置 ≠ 操作授權**；Ruleset **不取代** Independent CR／Final Acceptance／Merge 授權（見 Workflow §2.4／`AGENTS.md`）。 |
 
 ### 證據與歷史文件（選讀）
@@ -556,10 +556,11 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 - **不重新開啟**已結案 FR-12／13／14／15；新需求以 FR-16 起編號銜接（正式開發前須核對 PRD／SPEC 編號）。
 - **GOV-01**（隔離開發流程 Workflow）：工程結案 **CLOSED**（PR [#37](https://github.com/poyu88/trading_report/pull/37)）；永久封存／INDEX／結案清理仍 **PENDING**（不重開任務）。
 - **GOV-02**（備份與產物／角色與封存清理局部對齊）：工程結案 **CLOSED**（PR [#38](https://github.com/poyu88/trading_report/pull/38)；Accepted Candidate `6cd8793`；Merge `e2692e0`；master CI [49255734178](https://github.com/poyu88/trading_report/actions/runs/49255734178) **SUCCESS**＠`e2692e0`）；永久封存／INDEX／結案清理 **PENDING**；**不**提高 `STANDARDS_VERSION`（維持 `1.1.0-template`）；**不**全面母版 Adoption。
-- **GOV-03／04／05**（`AGENTS.md`／本 README／`docs/AGENT_INTEGRITY.md`）＋Workflow §2.9.1 純文件 Regression 例外：本輪文件修訂待 PR／Independent CR；**不**重開 GOV-01／02；**不**提高規範版本；新豁免條款**合併後**始生效。
+- **GOV-03／04／05**（`AGENTS.md`／本 README／`docs/AGENT_INTEGRITY.md`）＋Workflow §2.9.1 純文件 Regression 例外：工程結案 **CLOSED**（PR [#39](https://github.com/poyu88/trading_report/pull/39)；Accepted Candidate `296548b`；Merge `6a0e5ef`；master CI [49262886793](https://github.com/poyu88/trading_report/actions/runs/49262886793) **SUCCESS**＠`6a0e5ef`）；純文件例外**已生效**（合併後）；永久封存／INDEX／結案清理 **PENDING**；**不**重開 GOV-01／02；**不**提高規範版本。
 - **Owner Archive Agent**：制度保留、暫緩啟用；啟用前由 Owner 於可信執行環境集中封存／INDEX／清理。
-- **CR-N02**（PR #38 Note）：README 階段用語已於 GOV-02 Closeout 同步並納入本輪；Finding 歷史保留於 ICR 證據，不刪除。
-- **`TRADING_REPORT_PRIVATE_ROOT`／可信正式部署**：尚屬規劃／待辦；**尚未**完成產品實作與驗收，**不得**宣稱已支援。
+- **CR-N01**（PR #39）：**RESOLVED**（Lockfile 步驟恢復無條件驗證；歷史 Finding 保留於 ICR 證據）。
+- **CR-N02**（PR #38 Note）：**CLOSED**（隨 PR #39 Merge 正式關閉）；Finding 歷史保留於 ICR 證據，不刪除。
+- **`TRADING_REPORT_PRIVATE_ROOT`**：路徑解析／正式模式閘門**已實作**（合成測資）；正式資料實際位置、遷移與可信正式部署驗收仍待 Owner；**不得**宣稱已完成正式部署或資料遷移。
 
 ---
 
@@ -776,11 +777,13 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | FR-12／13／14／15 | **不重新開啟**（已結案；新需求另編號） |
 | GOV-01 永久封存／INDEX／結案清理 | **PENDING**（工程結案已 CLOSED；不重開） |
 | GOV-02 工程文件對齊（角色／§7／封存分界） | 工程結案 **CLOSED**（PR #38 MERGED；master CI 49255734178 SUCCESS）；永久封存／INDEX／結案清理 **PENDING** |
-| GOV-03／04／05 入口／README／Integrity 補齊 | 本輪文件修訂（含 Workflow §2.9.1）；待 Independent CR／Merge |
-| `TRADING_REPORT_PRIVATE_ROOT`／可信正式部署 | **待辦／尚未實作**（不得宣稱已支援） |
+| GOV-03／04／05 入口／README／Integrity 補齊 | 工程結案 **CLOSED**（PR #39 MERGED；master CI 49262886793 SUCCESS）；永久封存／INDEX／結案清理 **PENDING** |
+| `TRADING_REPORT_PRIVATE_ROOT` 路徑契約 | **本輪已實作**（合成 TDD；待 Independent CR／Owner Acceptance） |
+| 正式資料實際位置／遷移／可信部署 | **PENDING**（Owner 裁示；不得宣稱已部署） |
 | Owner Archive Agent 啟用 | **暫緩**（DEFERRED 啟用；制度已保留） |
-| CR-N02 README 階段用語 | Closeout 已同步並納入本輪；原始 Finding 保留於 ICR 證據 |
-| 純文件本機完整 Regression 例外 | 已寫入 Workflow §2.9.1（保留方案 A；有條件例外；**合併後生效**；本輪制度修訂本身仍依方案 A 隔離 Regression） |
+| CR-N01 Lockfile 步驟措辭 | **RESOLVED**（歷史 Finding 保留） |
+| CR-N02 README 階段用語 | **CLOSED**（隨 PR #39 Merge；歷史 Finding 保留） |
+| 純文件本機完整 Regression 例外 | **已生效**（Workflow §2.9.1；保留方案 A；Lockfile／Ruff／遠端 CI／ICR／Owner Acceptance 等適用門檻不變） |
 
 ---
 
@@ -789,22 +792,24 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | 項目 | 內容 |
 |---|---|
 | 歷史交接基準（紀錄當時） | `8c35108`（Production Readiness 結案時點；**非**最新正式整合基準） |
-| 正式整合基準 | 遠端 `origin/master`（GOV-02 合併後 tip：`e2692e0`） |
+| 正式整合基準 | 遠端 `origin/master`（GOV-03／04／05 合併後 tip：`6a0e5ef`） |
 | 開發前核對 | 本機 HEAD、目前分支、`origin/master`；**不**假定本機與遠端永遠一致 |
-| GOV-02 Accepted Candidate | `6cd8793`（Reviewed／CI Head 一致） |
-| GOV-02 Merge | `e2692e0`（parents：`d268291`＋`6cd8793`）；PR [#38](https://github.com/poyu88/trading_report/pull/38) |
-| GOV-02 master CI | [49255734178](https://github.com/poyu88/trading_report/actions/runs/49255734178) **SUCCESS**＠`e2692e0`（`ruff`／`pytest`） |
+| GOV-02 Accepted／Merge | Candidate `6cd8793`；Merge `e2692e0`；PR [#38](https://github.com/poyu88/trading_report/pull/38)；master CI 49255734178 |
+| GOV-03／04／05 Accepted Candidate | `296548b`（Reviewed／CI Head 一致；含 CR-N01 tip） |
+| GOV-03／04／05 Merge | `6a0e5ef`（parents：`e2692e0`＋`296548b`）；PR [#39](https://github.com/poyu88/trading_report/pull/39) |
+| GOV-03／04／05 master CI | [49262886793](https://github.com/poyu88/trading_report/actions/runs/49262886793) **SUCCESS**＠`6a0e5ef`（`ruff`／`pytest`） |
 | 母版參考 | `995413c`（PR #8／#9）；產品局部導入；STANDARDS 仍 `1.1.0-template` |
-| 已合併（治理） | PR [#36](https://github.com/poyu88/trading_report/pull/36)（中文／README）；PR [#37](https://github.com/poyu88/trading_report/pull/37)（GOV-01）；PR [#38](https://github.com/poyu88/trading_report/pull/38)（GOV-02） |
+| 已合併（治理） | PR [#36](https://github.com/poyu88/trading_report/pull/36)～[#39](https://github.com/poyu88/trading_report/pull/39)（中文／GOV-01／GOV-02／GOV-03～05） |
 | 已合併（產品） | PR #34／#35（Production Readiness；台股＋複委託） |
-| 正式入口 | `uv run python -m backend.cli --production workflow menu`（Owner 於可信環境執行已驗收程式） |
-| 正式 DB | TW：`data/trading.db`；CB：`data/complex_brokerage.db`（外部正式根 `TRADING_REPORT_PRIVATE_ROOT` **尚未實作**） |
-| 工程證據暫存 | 授權 Temp 專案子目錄（絕對路徑僅私人 INDEX／本機設定；不入公開 Git） |
-| 本輪修訂檔 | `AGENTS.md`／`README.md`／`docs/AGENT_INTEGRITY.md`／`docs/DEVELOPMENT_WORKFLOW.md`（GOV-03／04／05＋純文件 Regression 例外；含 GOV-02 Closeout README） |
-| 下一步（治理） | Independent CR（本輪制度修訂依現行方案 A 隔離 Regression）→ Owner Final Acceptance／Merge；永久封存／INDEX／結案清理由 Owner 於可信環境集中處理；Archive Agent 啟用另裁；GOV-06 私人 INDEX 另案 |
-| 下一步（產品） | 核對 FR-16～19 與 PRD／SPEC 編號；必要時擴充／新建 CLI／報表介面權威 MD |
+| 正式入口 | 設定 `TRADING_REPORT_PRIVATE_ROOT` 後：`uv run python -m backend.cli --production workflow menu`（Owner 於可信環境執行已驗收程式） |
+| 正式 DB | 外部根下 TW：`data/trading.db`；CB：`data/complex_brokerage.db`（相對布局；實際根目錄待 Owner） |
+| 資安政策 | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（母版＠`d890eba` 局部導入；STANDARDS 仍 `1.1.0-template`） |
+| 工程證據暫存 | 授權 Temp：`.../20261214_private_root_security/`（本輪）；GOV 集中交接見 Temp `GOV01_05_ARCHIVE_HANDOFF.md` |
+| Closeout README 本機同步 | 含 GOV-01～05 Closeout 與本輪 private root／資安 Diff（待 Owner 授權 Commit／CR） |
+| 下一步（治理） | Independent CR（本輪）→ Owner Acceptance；永久封存／INDEX／結案清理（PENDING）；Archive Agent 啟用另裁 |
+| 下一步（產品） | Owner 確認正式資料外部根實際路徑後再遷移；核對 FR-16～19；**不**重開 FR-12～15 |
 | 建議實作序 | FR-16 → FR-17 → FR-19（含 19.5）→ FR-18 → FUTURE |
 | 測資 | 日常僅合成／公開安全 fixture；經授權私人隔離測資另遵 Gate；不讀寫 Owner 正式 DB |
 | 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分；權威邊界見 §15 |
 
-**STOP — AWAITING INDEPENDENT CODE REVIEW（GOV-03／04／05＋純文件 Regression 例外；方案 A 仍適用本輪）。**
+**STOP — AWAITING OWNER IMPLEMENTATION REVIEW（PRIVATE_ROOT／SECURITY LOCAL ADOPTION；NO COMMIT／PR YET）。**

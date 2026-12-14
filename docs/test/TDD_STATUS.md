@@ -1828,6 +1828,23 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.130 TRADING_REPORT_PRIVATE_ROOT／產品資安局部導入
+
+| 項目 | 結果 |
+|---|---|
+| Base | `6a0e5ef`（`origin/master`）；母版資安參考 `d890eba` |
+| 角色 | Implementation Agent（`dev_agent`）；**非** Independent CR |
+| RED | `tests/test_private_root.py`：collection／行為失敗（缺 `formal_*`／正式模式無外部根須失敗） |
+| GREEN | `backend/config.py`：`resolve_private_root`／`formal_*`；正式模式禁止回退；CB／閘門／backup／settings 對齊；`docs/SECURITY_POLICY.md` 局部導入 |
+| Targeted | private_root＋production path／CLI／menu／dev_db → **52 passed**（先前輪次）；settings roundtrip 回歸修正後通過 |
+| REGRESSION（實作輪） | `uv run pytest -q` → **743 passed／9 skipped**／149.03s；Exit **0** |
+| 提交前缺口修正 | 正式模式 CLI 預設 `output`／`input` 會映至外部根（`resolve_cli_output_dir`／`resolve_cli_input_dir`）；補合成測 |
+| REGRESSION（提交前） | `uv run pytest -q` → **746 passed／9 skipped**／150.62s；Exit **0**；`ruff check .` Exit **0** |
+| 正式 DB／私人 Backup | **未**存取；**未**遷移；實際外部根路徑待 Owner |
+| STANDARDS_VERSION | 維持 `1.1.0-template`（不提高） |
+| VP-TR-010 | **PENDING**（正式部署／遷移未完成） |
+| Evidence Temp | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/` |
+
 ### 1.129 PR #35 — Final Acceptance／Merge／Closeout
 
 | 項目 | 結果 |

@@ -17,6 +17,9 @@ from tests.fr14_cb_fixtures import make_row, write_cb_xlsx
 
 
 def _patch_cb_formal(monkeypatch: pytest.MonkeyPatch, formal: Path) -> None:
+    """將正式複委託路徑指到合成根（``formal`` 須為 ``<root>/data/complex_brokerage.db``）。"""
+    root = formal.parent.parent
+    monkeypatch.setenv("TRADING_REPORT_PRIVATE_ROOT", str(root.resolve()))
     monkeypatch.setattr("backend.complex_brokerage.config.DEFAULT_CB_DB_PATH", formal)
 
 

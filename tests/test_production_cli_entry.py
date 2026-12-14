@@ -56,6 +56,9 @@ def _add_row(**kwargs: str) -> dict[str, str]:
 
 
 def _patch_formal(monkeypatch: pytest.MonkeyPatch, formal: Path) -> None:
+    """將正式台股路徑指到合成根（``formal`` 須為 ``<root>/data/trading.db``）。"""
+    root = formal.parent.parent
+    monkeypatch.setenv("TRADING_REPORT_PRIVATE_ROOT", str(root.resolve()))
     monkeypatch.setattr("backend.config.DEFAULT_DB_PATH", formal)
     monkeypatch.setattr("backend.services.batch_workflow_service.DEFAULT_DB_PATH", formal)
     monkeypatch.setattr("backend.cli.DEFAULT_DB_PATH", formal, raising=False)
@@ -63,20 +66,29 @@ def _patch_formal(monkeypatch: pytest.MonkeyPatch, formal: Path) -> None:
 
 def test_default_resolve_stays_on_dev_db(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TRADING_DB_PATH", raising=False)
+    monkeypatch.delenv("TRADING_REPORT_PRIVATE_ROOT", raising=False)
     resolved = resolve_db_path(None)
     assert resolved == DEFAULT_DEV_TW_DB_PATH.resolve()
     assert resolved != DEFAULT_DB_PATH.resolve()
 
 
 def test_production_resolve_defaults_to_formal_path(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    formal = tmp_path / "data" / "trading.db"
+    formal.parent.mkdir(parents=True)
+    _patch_formal(monkeypatch, formal)
     monkeypatch.delenv("TRADING_DB_PATH", raising=False)
     resolved = resolve_db_path(None, production=True)
-    assert resolved == DEFAULT_DB_PATH.resolve()
+    assert resolved == formal.resolve()
 
 
-def test_production_resolve_rejects_non_formal_db(tmp_path: Path) -> None:
+def test_production_resolve_rejects_non_formal_db(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    formal = tmp_path / "data" / "trading.db"
+    formal.parent.mkdir(parents=True)
+    _patch_formal(monkeypatch, formal)
     other = tmp_path / "uat" / "iso.db"
     with pytest.raises(TradingReportError, match="正式模式"):
         resolve_db_path(str(other), production=True)
@@ -335,6 +347,7 @@ def test_production_cb_rejects_isolated_path(
     formal.parent.mkdir(parents=True)
     iso = tmp_path / "uat" / "complex_brokerage" / "cb_iso.db"
     iso.parent.mkdir(parents=True)
+    monkeypatch.setenv("TRADING_REPORT_PRIVATE_ROOT", str(tmp_path.resolve()))
     monkeypatch.setattr("backend.complex_brokerage.config.DEFAULT_CB_DB_PATH", formal)
     code = main(["--production", "cb", "--cb-db", str(iso), "db", "init"])
     assert code != 0

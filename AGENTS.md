@@ -17,6 +17,7 @@
 | 產品使用手冊／架構導覽／工程交接入口 | [`README.md`](README.md)（導覽用；不取代上表權威文件） |
 | 待驗證登記（產品沿用擴充） | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
 | 備份／產物分類／暫存生命週期 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（§7 清理權威；Local Extension 對齊母版方案 B） |
+| 產品資安（局部導入） | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（正式外部根／REQ-P8a／匯出入；不提高 STANDARDS） |
 | 正式角色與證據移交 | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §1.1／§2.7.1／§2.12 |
 | 工程待辦／DEFERRED 整合 | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
 | 產品需求 | [`docs/prd/PRD.md`](docs/prd/PRD.md) |
@@ -60,7 +61,7 @@ Cursor Rules（`.cursor/rules/*.mdc`）僅為精簡指針。
 3. **禁止**未經 Owner 明確授權執行 Commit、Push、建立／合併 PR、Merge、Tag。個人 GitHub Token／過寬寫入權限**禁止**自行取得、索取或貼入對話；僅得使用 Owner 已配置且落在核准範圍之**專案限定**遠端存取，且**配置 ≠ 操作授權**（細節見 Workflow §2.4）。
 4. **禁止** Force Push 或改寫遠端 Git 歷史（**無例外**；Agent 永不執行）。GitHub Ruleset／分支保護**不取代** Independent CR、Owner Final Acceptance 或 Merge 授權（見 Workflow §2.4）。
 5. **禁止**在規範衝突時自行選擇較寬鬆的規則；必須回報並以較嚴格／權威文件為準。規範衝突導致**當前**驗證無法完成時，該項工程驗證結果標 `PENDING`；**禁止**藉此覆寫已完成的歷史驗收結果，也**禁止**以 `PENDING` 掩蓋已證實的 `FAIL`。
-6. **測資三層與正式資料保護**（細節見 Workflow §2.2.1／§2.8／§3／Integrity）：日常 TDD／公開 CI 僅合成或公開安全 fixture；經 Owner 授權之私人／Golden **隔離**驗收須符合 Private Fixture Gate、隔離路徑與獨立預期結果，且不上傳公開 Git／CI。**禁止**未授權讀寫**現行**正式路徑（如 `data/trading.db`／`data/complex_brokerage.db`／正式報表／原始對帳單）及**未來**經契約指定之外部正式資料區（規劃中之 `TRADING_REPORT_PRIVATE_ROOT` 等；**尚未實作前不得宣稱已支援**），或將其作為一般自動化測試可寫入目標。**正式營運資料**僅 **Owner** 於可信正式執行環境操作；**不得**將「禁止未授權存取」或一般任務授權誤解為 Agent 可經一般授權直接存取正式營運資料（見 Workflow §3）。
+6. **測資三層與正式資料保護**（細節見 Workflow §2.2.1／§2.8／§3／Integrity／[`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)）：日常 TDD／公開 CI 僅合成或公開安全 fixture；經 Owner 授權之私人／Golden **隔離**驗收須符合 Private Fixture Gate、隔離路徑與獨立預期結果，且不上傳公開 Git／CI。**禁止**未授權讀寫正式路徑（含外部根 `TRADING_REPORT_PRIVATE_ROOT` 下之 `data/trading.db`／`data/complex_brokerage.db`／正式報表／原始對帳單，以及未設定外部根時之 repo 相對 reserved），或將其作為一般自動化測試可寫入目標。**正式營運資料**僅 **Owner** 於可信正式執行環境操作；**不得**將「禁止未授權存取」或一般任務授權誤解為 Agent 可經一般授權直接存取正式營運資料（見 Workflow §3）。正式資料實際位置／遷移仍待 Owner 裁示，未授權不得遷移或宣稱已完成正式部署。
 7. **禁止**為滿足規格完整性而強行實作缺乏需求／契約／案例的驗證機制，或製造假性 PASS；**禁止**以 Pytest exit 0／CI 綠燈／測試數量替代個別需求驗收。
 8. **禁止**擅自將 `NOT_ADOPTED` 工具（Mypy／Coverage／Ruff Format CI／母版 Hooks）當作已採用或已驗收。
 9. **禁止**擅自建立其他工程永久備份根；產品 `data/backups` ≠ 第二 Backup Root（見 Backup Policy）。**禁止** Implementation／Independent CR 擅自執行結案後可重建 Temp 之例行清理；該清理僅 **Owner** 或 Owner 指定之 **Owner Archive Agent**，且須 Backup Policy **§7.3** 全部滿足。歷史 Temp 仍須 §7.5 清單授權。角色與授權 Temp／證據移交入口見上方「工程角色」與 Backup Policy §7（本檔不重抄全文）。
