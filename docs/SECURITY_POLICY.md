@@ -47,15 +47,18 @@
 
 | 規則 | 說明 |
 |---|---|
-| 環境變數 | `TRADING_REPORT_PRIVATE_ROOT`＝正式資料布局根（絕對路徑；由 Owner 本機設定） |
+| 環境變數 | `TRADING_REPORT_PRIVATE_ROOT`＝正式資料布局根（**必須為絕對路徑**；由 Owner 本機設定；相對路徑拒絕） |
 | 相對布局 | `{root}/data/trading.db`、`{root}/data/complex_brokerage.db`、`{root}/data/backups`、`{root}/input`、`{root}/output`、來源歸檔與私人 workflow 設定等 |
 | 正式模式（`--production`） | **必須**外部根已設定且為可讀目錄；未設定／無效／不可用 → **失敗**；**禁止**靜默回退開發工作區 |
-| 開發模式 | 未設定外部根時維持專案相對 reserved／UAT 預設；若已設定，正式 reserved **身分**改指向外部根，開發預設仍為專案內 UAT |
+| 開發模式 | 未設定外部根時維持專案相對 reserved／UAT 預設。已設定外部根時：`reserved_*` 僅作閘門身分（指向外部根）；`formal_*(production=False)` 與 CLI／backup／settings／歸檔**操作預設**仍固定專案內，**不得**因外部根已設定而改寫正式布局。開發模式不得取得正式資料操作權限 |
+| 反重疊 | 外部根**不得**等於或位於開發 Repository／工作區之下，亦不得包含工作區（重疊 → 失敗） |
+| 路徑 containment | 正式布局路徑解析後須仍位於外部根內（含 Junction／reparse 解析後檢查）；越界 → 失敗 |
+| 明示非 DB 路徑（F-04） | 正式模式明示 CLI `--output`／`--input` 仍允許外部根外目錄（DB 嚴格限制）；本輪不新增限制，待 Owner 裁示 |
 | 硬編碼 | **禁止**在程式或公開文件寫入私人絕對路徑或 OS 帳號 |
 | 兩產品獨立 | 台股／複委託 DB、Schema、Migration、財務契約仍獨立；禁止跨產品讀寫 |
 | 遷移 | 正式資料實際位置與遷移由 Owner 另裁；本政策不授權 Agent 遷移或存取現行正式庫 |
 
-實作權威：`backend/config.py`（`resolve_private_root`／`formal_*`）、CLI `--production`、SPEC／PRD。
+實作權威：`backend/config.py`（`resolve_private_root`／`reserved_*`／`formal_*`／`guard_dev_away_from_private`／`assert_path_contained`）、CLI `--production`、SPEC／PRD。
 
 ---
 

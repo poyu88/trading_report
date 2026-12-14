@@ -256,7 +256,7 @@ UAT 必須使用可追溯的資料與證據（隔離 DB／時間戳輸出／audi
 | 經授權的私人隔離驗收資料 | Owner 授權之 REAL_DERIVED／Golden／私人 UAT 副本；須 Private Fixture Gate | **已生效**（須個別授權） |
 | Owner 正式營運資料 | 正式交易事實與正式報表 | 相對布局見下表；**正式模式**經 `TRADING_REPORT_PRIVATE_ROOT` 解析至外部根（見下） |
 
-**正式資料外部根**：環境變數 `TRADING_REPORT_PRIVATE_ROOT`。`--production` 時必須為可用目錄；未設定／無效／不可用 → 失敗，**禁止**靜默回退開發工作區，**禁止**繞過 OS 存取控制。開發模式未設定時 reserved 身分維持 repo 相對路徑；已設定時正式 reserved 身分指向外部根，開發 UAT 預設仍在專案內。正式資料實際遷移位置由 Owner 裁示；未授權不得讀寫現行正式庫。契約見 [`SECURITY_POLICY.md`](SECURITY_POLICY.md) §3、SPEC／CLI。
+**正式資料外部根**：環境變數 `TRADING_REPORT_PRIVATE_ROOT`（須絕對路徑；不得與開發工作區重疊）。`--production` 時必須為可用目錄；未設定／無效／不可用 → 失敗，**禁止**靜默回退開發工作區，**禁止**繞過 OS 存取控制。開發模式：`reserved_*` 僅閘門身分（已設外部根時指向外部根）；`formal_*(production=False)` 與 CLI／backup／settings／歸檔操作預設固定專案內，不得因外部根已設定而改寫正式布局。正式資料實際遷移位置由 Owner 裁示；未授權不得讀寫現行正式庫。契約見 [`SECURITY_POLICY.md`](SECURITY_POLICY.md) §3、SPEC／CLI。
 
 **UAT 產出路徑與隔離（強制慣例）**：
 

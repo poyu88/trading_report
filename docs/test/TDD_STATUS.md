@@ -1828,6 +1828,25 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.131 PR #40 ICR F-01～F-05 修復（閘門身分／操作路徑切開）
+
+| 項目 | 結果 |
+|---|---|
+| Base Candidate | `5c12ae4`（PR #40）；ICR Findings `20261214_ICR_02_Findings.md` → **FAIL**（F-01 阻擋） |
+| 角色 | Implementation Agent（`dev_agent`）；**非** Independent CR／**非** Delta Review |
+| RED | `tests/test_private_root.py` 擴充：F-01（dev＋PRIVATE_ROOT 操作預設不得落外部根）、F-02（拒相對路徑）、F-03（拒與 PROJECT_ROOT 重疊）、F-05（containment／junction 越界失敗） |
+| GREEN | `backend/config.py`：`reserved_*`（閘門身分）vs `formal_*(production=False)`（專案內操作）；絕對根；反重疊；`assert_path_contained`；`guard_dev_away_from_private`；batch／CB config 對齊 |
+| F-04 | **維持允許**正式模式明示非 DB CLI 路徑在外部根外；POLICY／文件註記待 Owner 裁示；**未**新增限制 |
+| F-06 | **未改**（工程衛生；非 F-01～05 範圍） |
+| Targeted | `tests/test_private_root.py`＋production／dev_db／settings → **63 passed**；Exit **0** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| REGRESSION | `uv run pytest -q` → **753 passed／9 skipped**／148.74s；Exit **0** |
+| 正式 DB／私人 Backup | **未**存取；**未**遷移 |
+| VP-TR-010 | **PENDING** |
+| STANDARDS_VERSION | 維持 `1.1.0-template` |
+| Evidence Temp | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/`（`20261214_07_ICR_FIX_*`） |
+| 下一步 | 追加 Commit／Push PR #40 → 停待 Independent Delta Review；**不** Merge |
+
 ### 1.130 TRADING_REPORT_PRIVATE_ROOT／產品資安局部導入
 
 | 項目 | 結果 |
@@ -1844,6 +1863,7 @@
 | STANDARDS_VERSION | 維持 `1.1.0-template`（不提高） |
 | VP-TR-010 | **PENDING**（正式部署／遷移未完成） |
 | Evidence Temp | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/` |
+| 後續 | 見 §1.131（ICR F-01～F-05 修復；本節歷史數字不覆寫） |
 
 ### 1.129 PR #35 — Final Acceptance／Merge／Closeout
 

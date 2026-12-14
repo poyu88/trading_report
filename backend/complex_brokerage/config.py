@@ -5,7 +5,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from backend.config import DEFAULT_DB_PATH, PROJECT_ROOT, formal_cb_db_path, formal_tw_db_path
+from backend.config import (
+    DEFAULT_DB_PATH,
+    PROJECT_ROOT,
+    assert_path_contained,
+    formal_cb_db_path,
+    guard_dev_away_from_private,
+    reserved_cb_db_path,
+    reserved_tw_db_path,
+)
 from backend.domain.exceptions import TradingReportError
 
 # 正式 reserved 路徑（外部根未設定時之 repo 相對）；開發模式寫入閘門拒絕。
@@ -71,17 +79,31 @@ def ensure_dev_cb_db(db_path: Path | None = None) -> Path:
 
 
 def resolve_cb_source_archive_dir(cli_path: str | None = None) -> Path:
-    """複委託來源歸檔目錄。"""
+    """複委託來源歸檔目錄。
+
+    正式 CLI 模式預設外部根；開發模式預設專案路徑，且不得指向外部根。
+    """
+    from backend.config import resolve_private_root
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    production = production_cli_mode()
     if cli_path:
-        return Path(cli_path).expanduser().resolve()
+        return guard_dev_away_from_private(
+            Path(cli_path).expanduser().resolve(), production=production
+        )
     env = os.environ.get("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR")
     if env:
-        return Path(env).expanduser().resolve()
-    from backend.config import resolve_private_root
-
-    private = resolve_private_root(required=False)
-    if private is not None:
-        return (private / "data" / "cb_source_archive").resolve()
+        return guard_dev_away_from_private(
+            Path(env).expanduser().resolve(), production=production
+        )
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(
+            private / "data" / "cb_source_archive",
+            private,
+            label="正式複委託來源歸檔",
+        )
     return CB_SOURCE_ARCHIVE_DIR.resolve()
 
 
@@ -111,9 +133,7 @@ def assert_cb_isolated_db_path(db_path: Path) -> Path:
     from backend.services.batch_workflow_service import production_cli_mode
 
     resolved = db_path.expanduser().resolve()
-    tw_formal = formal_tw_db_path(production=False)
-    cb_formal = formal_cb_db_path(production=False)
-    if resolved == tw_formal or resolved == DEFAULT_DB_PATH.resolve():
+    if resolved == reserved_tw_db_path() or resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用台股正式 data/trading.db；複委託請使用隔離產品 DB"
         )
@@ -121,7 +141,7 @@ def assert_cb_isolated_db_path(db_path: Path) -> Path:
         prod_cb = formal_cb_db_path(production=True)
         if resolved == prod_cb:
             return resolved
-    if resolved == cb_formal or resolved == DEFAULT_CB_DB_PATH.resolve():
+    if resolved == reserved_cb_db_path() or resolved == DEFAULT_CB_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用正式 data/complex_brokerage.db；開發模式僅允許 disposable／UAT DB"
         )

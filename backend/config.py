@@ -23,6 +23,46 @@ REPORT_SCHEMA_VERSION = "detail_aw_v1"
 PRIVATE_ROOT_ENV = "TRADING_REPORT_PRIVATE_ROOT"
 
 
+def _is_under(path: Path, root: Path) -> bool:
+    """判斷 ``path``（已 resolve 為佳）是否位於 ``root`` 之內（含相等）。"""
+    try:
+        return path == root or path.is_relative_to(root)
+    except (OSError, ValueError):
+        return False
+
+
+def assert_path_contained(path: Path, root: Path, *, label: str) -> Path:
+    """確保路徑解析後仍位於外部根內（防 Junction／Symlink 越界）。"""
+    from backend.domain.exceptions import TradingReportError
+
+    resolved = path.expanduser().resolve()
+    root_res = root.expanduser().resolve()
+    if not _is_under(resolved, root_res):
+        raise TradingReportError(
+            f"{label}解析後越出正式資料外部根：{resolved}（根：{root_res}）"
+        )
+    return resolved
+
+
+def guard_dev_away_from_private(path: Path, *, production: bool) -> Path:
+    """開發模式禁止操作落在正式外部根內的路徑。"""
+    from backend.domain.exceptions import TradingReportError
+
+    resolved = path.expanduser().resolve()
+    if production:
+        return resolved
+    private = resolve_private_root(required=False)
+    if private is None:
+        return resolved
+    priv = private.resolve()
+    if _is_under(resolved, priv):
+        raise TradingReportError(
+            "開發模式不得讀寫正式資料外部根（TRADING_REPORT_PRIVATE_ROOT）內的路徑；"
+            "請使用專案內隔離路徑，或明示 --production"
+        )
+    return resolved
+
+
 def resolve_private_root(*, required: bool = False) -> Path | None:
     """解析正式資料外部根 ``TRADING_REPORT_PRIVATE_ROOT``。
 
@@ -30,11 +70,11 @@ def resolve_private_root(*, required: bool = False) -> Path | None:
         required: True 時未設定即失敗（正式模式用）。
 
     Returns:
-        可用的絕對目錄路徑；未設定且 ``required=False`` 時回傳 ``None``。
+        可用的**絕對**目錄路徑（已 resolve）；未設定且 ``required=False`` 時回傳 ``None``。
 
     Raises:
-        TradingReportError: 未設定（且 required）、路徑無效、非目錄或不可用。
-            設定了但不可用時**禁止**靜默回退開發工作區。
+        TradingReportError: 未設定（且 required）、非絕對路徑、無效、與開發工作區重疊、
+            非目錄或不可用。設定了但不可用時**禁止**靜默回退開發工作區。
     """
     from backend.domain.exceptions import TradingReportError
 
@@ -46,8 +86,13 @@ def resolve_private_root(*, required: bool = False) -> Path | None:
                 "正式資料外部根目錄；禁止回退至開發工作區"
             )
         return None
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        raise TradingReportError(
+            "TRADING_REPORT_PRIVATE_ROOT 須為絕對路徑（不得使用相對路徑）"
+        )
     try:
-        root = Path(raw).expanduser().resolve()
+        root = candidate.resolve()
     except OSError as exc:
         raise TradingReportError(
             f"TRADING_REPORT_PRIVATE_ROOT 無效或不可用：{raw}"
@@ -64,64 +109,119 @@ def resolve_private_root(*, required: bool = False) -> Path | None:
         raise TradingReportError(
             f"TRADING_REPORT_PRIVATE_ROOT 不可用（無法讀取）：{root}"
         )
+    proj = PROJECT_ROOT.resolve()
+    if root == proj or _is_under(root, proj) or _is_under(proj, root):
+        raise TradingReportError(
+            "TRADING_REPORT_PRIVATE_ROOT 不得與開發 Repository／工作區重疊"
+        )
     return root
 
 
-def formal_tw_db_path(*, production: bool = False) -> Path:
-    """正式台股 DB 路徑（相對布局根之 ``data/trading.db``）。"""
-    private = resolve_private_root(required=production)
+def reserved_tw_db_path() -> Path:
+    """台股正式 reserved **身分**（閘門比對用）。
+
+    已設定外部根時指向外部根 ``data/trading.db``；否則為專案相對 reserved。
+    **不是**開發模式操作預設路徑。
+    """
+    private = resolve_private_root(required=False)
     if private is not None:
-        return (private / "data" / "trading.db").resolve()
+        return assert_path_contained(
+            private / "data" / "trading.db", private, label="台股正式 DB"
+        )
+    return DEFAULT_DB_PATH.expanduser().resolve()
+
+
+def reserved_cb_db_path() -> Path:
+    """複委託正式 reserved **身分**（閘門比對用）。"""
+    private = resolve_private_root(required=False)
+    if private is not None:
+        return assert_path_contained(
+            private / "data" / "complex_brokerage.db", private, label="複委託正式 DB"
+        )
+    from backend.complex_brokerage.config import DEFAULT_CB_DB_PATH
+
+    return DEFAULT_CB_DB_PATH.expanduser().resolve()
+
+
+def formal_tw_db_path(*, production: bool = False) -> Path:
+    """台股正式 DB **操作**路徑。
+
+    ``production=True``：外部根下路徑（須有效外部根）。
+    ``production=False``：專案相對 reserved（開發操作／文件預設）；閘門比對請用
+    ``reserved_tw_db_path()``。
+    """
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(
+            private / "data" / "trading.db", private, label="台股正式 DB"
+        )
     return DEFAULT_DB_PATH.expanduser().resolve()
 
 
 def formal_cb_db_path(*, production: bool = False) -> Path:
-    """正式複委託 DB 路徑（相對布局根之 ``data/complex_brokerage.db``）。"""
-    private = resolve_private_root(required=production)
-    if private is not None:
-        return (private / "data" / "complex_brokerage.db").resolve()
+    """複委託正式 DB **操作**路徑（語意同 ``formal_tw_db_path``）。"""
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(
+            private / "data" / "complex_brokerage.db", private, label="複委託正式 DB"
+        )
     from backend.complex_brokerage.config import DEFAULT_CB_DB_PATH
 
     return DEFAULT_CB_DB_PATH.expanduser().resolve()
 
 
 def formal_backup_dir(*, production: bool = False) -> Path:
-    """正式產品備份目錄（``data/backups``）。"""
-    private = resolve_private_root(required=production)
-    if private is not None:
-        return (private / "data" / "backups").resolve()
+    """備份目錄：正式模式用外部根；開發模式固定專案 ``data/backups``。"""
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(
+            private / "data" / "backups", private, label="正式備份目錄"
+        )
     return BACKUP_DIR.expanduser().resolve()
 
 
 def formal_input_dir(*, production: bool = False) -> Path:
-    """正式／預設匯入根（``input``）。"""
-    private = resolve_private_root(required=production)
-    if private is not None:
-        return (private / "input").resolve()
+    """匯入根：正式模式用外部根；開發模式固定專案 ``input``。"""
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(private / "input", private, label="正式 input")
     return DEFAULT_INPUT_DIR.expanduser().resolve()
 
 
 def formal_output_dir(*, production: bool = False) -> Path:
-    """正式／預設輸出根（``output``）。"""
-    private = resolve_private_root(required=production)
-    if private is not None:
-        return (private / "output").resolve()
+    """輸出根：正式模式用外部根；開發模式固定專案 ``output``。"""
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(private / "output", private, label="正式 output")
     return DEFAULT_OUTPUT_DIR.expanduser().resolve()
 
 
 def formal_source_archive_dir(*, production: bool = False) -> Path:
-    """台股來源歸檔目錄預設。"""
-    private = resolve_private_root(required=production)
-    if private is not None:
-        return (private / "data" / "source_archive").resolve()
+    """台股來源歸檔預設：正式→外部根；開發→專案。"""
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(
+            private / "data" / "source_archive", private, label="正式來源歸檔"
+        )
     return SOURCE_ARCHIVE_DIR.expanduser().resolve()
 
 
 def formal_settings_path(*, production: bool = False) -> Path:
-    """私人 workflow 設定檔預設路徑。"""
-    private = resolve_private_root(required=production)
-    if private is not None:
-        return (private / "data" / "user_workflow_settings.json").resolve()
+    """workflow 設定檔預設：正式→外部根；開發→專案。"""
+    if production:
+        private = resolve_private_root(required=True)
+        assert private is not None
+        return assert_path_contained(
+            private / "data" / "user_workflow_settings.json",
+            private,
+            label="正式 workflow settings",
+        )
     return (PROJECT_ROOT / "data" / "user_workflow_settings.json").resolve()
 
 
@@ -132,15 +232,16 @@ def resolve_cli_output_dir(
 ) -> Path:
     """解析 CLI ``--output-dir``。
 
-    正式模式若未覆寫（``None`` 或仍為專案預設 ``output``），改用外部根下 ``output``，
-    避免正式報表靜默寫入開發工作區。
+    正式模式若未覆寫（``None`` 或仍為專案預設 ``output``），改用外部根下 ``output``。
+    開發模式預設為專案 ``output``；明示路徑若落在外部根內則拒絕。
+    正式模式明示路徑可在外部根外（保留既有匯出彈性；F-04 契約另裁）。
     """
     if cli_path is None or not str(cli_path).strip():
         return formal_output_dir(production=production)
     resolved = Path(cli_path).expanduser().resolve()
     if production and resolved == DEFAULT_OUTPUT_DIR.resolve():
         return formal_output_dir(production=True)
-    return resolved
+    return guard_dev_away_from_private(resolved, production=production)
 
 
 def resolve_cli_input_dir(
@@ -148,13 +249,13 @@ def resolve_cli_input_dir(
     *,
     production: bool = False,
 ) -> Path:
-    """解析 CLI ``--input-dir``；正式模式專案預設 ``input`` 改映至外部根。"""
+    """解析 CLI ``--input-dir``；語意對齊 ``resolve_cli_output_dir``。"""
     if cli_path is None or not str(cli_path).strip():
         return formal_input_dir(production=production)
     resolved = Path(cli_path).expanduser().resolve()
     if production and resolved == DEFAULT_INPUT_DIR.resolve():
         return formal_input_dir(production=True)
-    return resolved
+    return guard_dev_away_from_private(resolved, production=production)
 
 
 def resolve_db_path(cli_path: str | None = None, *, production: bool = False) -> Path:
@@ -243,12 +344,19 @@ def ensure_dev_tw_db(db_path: Path | None = None) -> Path:
 def resolve_source_archive_dir(cli_path: str | None = None) -> Path:
     """依 CLI 參數或 ``TRADING_SOURCE_ARCHIVE_DIR`` 解析來源歸檔目錄。
 
-    未覆寫時：若已設定外部根則用外部根下 ``data/source_archive``，
-    否則為專案 ``data/source_archive``。
+    未覆寫時：正式 CLI 模式用外部根；開發模式用專案 ``data/source_archive``。
+    開發模式明示／環境路徑若落在外部根內則拒絕。
     """
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    production = production_cli_mode()
     if cli_path:
-        return Path(cli_path).expanduser().resolve()
+        return guard_dev_away_from_private(
+            Path(cli_path).expanduser().resolve(), production=production
+        )
     env = os.environ.get("TRADING_SOURCE_ARCHIVE_DIR")
     if env:
-        return Path(env).expanduser().resolve()
-    return formal_source_archive_dir(production=False)
+        return guard_dev_away_from_private(
+            Path(env).expanduser().resolve(), production=production
+        )
+    return formal_source_archive_dir(production=production)
