@@ -174,7 +174,8 @@ def test_production_init_creates_empty_schema_on_monkeypatched_formal(
 def test_production_apply_writes_only_formal_and_preview_stays_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    formal = tmp_path / "data" / "trading.db"
+    # 正式根與開發預覽來源分離：開發 preview 不得讀正式根內檔案（F-07）。
+    formal = tmp_path / "private" / "data" / "trading.db"
     formal.parent.mkdir(parents=True)
     iso = tmp_path / "uat" / "iso.db"
     iso.parent.mkdir(parents=True)
@@ -182,7 +183,9 @@ def test_production_apply_writes_only_formal_and_preview_stays_json(
     monkeypatch.setenv("TRADING_SOURCE_ARCHIVE_DIR", str(tmp_path / "archive"))
     assert main(["--production", "db", "init"]) == 0
 
-    csv_path = _write_standard_csv(tmp_path / "synth_add.csv", [_add_row()])
+    csv_path = _write_standard_csv(
+        tmp_path / "external" / "synth_add.csv", [_add_row()]
+    )
     preview_code = main(
         [
             "import",

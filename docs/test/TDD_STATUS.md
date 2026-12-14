@@ -1828,6 +1828,21 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.134 PR #40 F-07／F-08 明示匯入／CSV 匯出跨根閘門
+
+| 項目 | 結果 |
+|---|---|
+| Base Candidate | `5273150`；R4 Independent Review **FAIL**（F-07-R4／F-08-R4） |
+| 角色 | Implementation Agent；**非** Independent CR |
+| RED | `tests/test_f07_f08_io_boundary.py`：**10 failed／4 passed**（讀寫未拒） |
+| GREEN | TW／CB `preview_*`／`apply_*`：sha256／parse 前 `guard_operational_path`；`_atomic_write_csv`：mkdir／mkstemp 前同 |
+| Targeted | f07_f08＋private_root＋standard export／production CLI → 通過 |
+| Lint | `uv run ruff check .` → Exit **0** |
+| REGRESSION | `uv run pytest -q` → **779 passed／9 skipped**／204.55s；Exit **0** |
+| 歷史 | F-01-R1／R2／R3、F-02／03／05、F-04 契約保留；F-06 PARTIAL；VP-TR-010 PENDING |
+| Evidence | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/20261214_10_F0708_*` |
+| 下一步 | Commit／Push → STOP AWAITING OWNER REVIEW |
+
 ### 1.133 PR #40 F-01-R3 最小修復（預設路徑 Junction／resolve 後閘門）
 
 | 項目 | 結果 |

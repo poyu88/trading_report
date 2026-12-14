@@ -106,6 +106,12 @@ def preview_cb_import(
     profile_id: str = PROFILE_SINOPAC_CB_XLSX_V1,
 ) -> CbImportPreview:
     """預覽複委託匯入（不寫 DB）。"""
+    from backend.config import guard_operational_path
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    path = guard_operational_path(
+        Path(path), production=production_cli_mode(), label="複委託匯入來源檔"
+    )
     assert_cb_import_profile_allowed(profile_id)
     file_hash = sha256_file(path)
     profile, processed = _process_cb_rows(path, profile_id)
@@ -163,6 +169,12 @@ def apply_cb_import(
     profile_id: str = PROFILE_SINOPAC_CB_XLSX_V1,
 ) -> CbImportResult:
     """入庫複委託交易（同雜湊冪等）；呼叫端 commit。"""
+    from backend.config import guard_operational_path
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    path = guard_operational_path(
+        Path(path), production=production_cli_mode(), label="複委託匯入來源檔"
+    )
     assert_cb_import_profile_allowed(profile_id)
     assert_cb_session_writable(session)
     file_hash = sha256_file(path)
