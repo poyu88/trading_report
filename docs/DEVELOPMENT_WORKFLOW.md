@@ -111,12 +111,17 @@ PRD / SPEC
 
 ### 2.4 Git Push
 
-- 原則上由**使用者親自執行**。
-- Agent **不得**擅自使用個人 GitHub Token，或要求過大的 Repository 寫入權限來完成 Push。
-- **Cursor Agent 禁止執行 Force Push**（含 `--force`／`--force-with-lease` 等改寫遠端歷史的推送）。
+- 原則上由**使用者親自執行**，或以任務內**明確授權**之方式執行。
+- **個人 GitHub Token／過寬寫入權限**：Agent **禁止**自行取得、索取、貼入對話，或要求發放過寬權限來完成 Push。
+- **Owner 已配置、且符合 Owner 核准範圍的專案限定遠端存取**（例如已登入之 `gh`、Owner 安置之專案限定憑證）：
+  - **配置 ≠ 操作授權**；僅可用於**該次任務已明確授權**的遠端動作；
+  - 必須落在 Owner 核准之 Repository／scope 內；**禁止**讀取、輸出、複製機密明文或自行擴大權限；
+  - **公開唯讀查核**（例如已授權之公開頁面／PR 狀態讀取）與**寫入類操作**分開；寫入仍須個別授權。
+- **Cursor Agent 禁止執行 Force Push**（含 `--force`／`--force-with-lease` 等改寫遠端歷史的推送）。**無例外。**
 - **不得**因一般工作授權（含「請 Push」「請同步遠端」）而解除 Force Push 禁令。
 - 如確實需要改寫遠端歷史，**須由使用者親自評估與操作**；Agent 可說明風險，但不得代為執行。
 - 一般（非 force）Push 仍依使用者明確授權執行；未授權時 Agent 停在本機變更／文件審查階段。
+- GitHub Ruleset／分支保護**不取代** Independent CR、Owner Final Acceptance 或 Merge 授權。
 
 ### 2.5 Pull Request
 
@@ -199,13 +204,23 @@ PRD / SPEC
 
 UAT 必須使用可追溯的資料與證據（隔離 DB／時間戳輸出／audit／exceptions），並可寫入 `TDD_STATUS.md` 或專案 RCA／驗收紀錄。
 
+#### 2.8.1 資料三類（強制區分；現行路徑表見下）
+
+| 類別 | 含義 | 狀態 |
+|---|---|---|
+| Agent 開發及測試資料 | 日常 TDD、合成／公開安全 fixture、開發預設 DB 與 `output/uat_*` 等 | **已生效**（路徑以下表及 SPEC／CLI 為準） |
+| 經授權的私人隔離驗收資料 | Owner 授權之 REAL_DERIVED／Golden／私人 UAT 副本；須 Private Fixture Gate | **已生效**（須個別授權） |
+| Owner 正式營運資料 | 正式交易事實與正式報表 | **現行**仍為 repo 約定之路徑（如下表正式列，含台股／複委託正式庫）；外部根**尚未實作** |
+
+**正式資料外部根（規劃；尚未實作）**：環境變數 `TRADING_REPORT_PRIVATE_ROOT` 為目標布局。未完成產品／CLI／SPEC 遷移與驗收前，**不得**描述為已可用功能；路徑或 NTFS 不可用 → 相關項 `PENDING`，**禁止**繞過 OS 存取控制。過渡期實作權威維持現行 repo 相對路徑，直至 Owner 另案宣告切換。
+
 **UAT 產出路徑與隔離（強制慣例）**：
 
 | 類型 | 路徑 | 說明 |
 |---|---|---|
 | Excel／稽核／例外／配對與守恆報表 | `output/uat_<主題>/` | **統一**寫入；含明細 xlsx、audit json、exceptions csv、FIFO 配對／未配對明細、價金費用守恆表等；勿寫到 `data/uat/**/results` 或其他散落目錄 |
 | SQLite 測試副本／Backup 快照 | `data/uat/<主題>/` 或既有規範之 `data/uat_<主題>.db` | 僅隔離資料庫；**不**放 Excel／報表 |
-| 正式 DB／正式報表 | `data/trading.db`、非 UAT 的 `output/` 子目錄 | **禁止**對正式資料庫執行 UAT 寫入（含 match／report／migrate／VACUUM）；不得覆寫歷史 UAT 時間戳檔 |
+| 正式 DB／正式報表 | `data/trading.db`、`data/complex_brokerage.db`、非 UAT 的 `output/` 子目錄 | **禁止**對正式資料庫執行 UAT 寫入（含 match／report／migrate／VACUUM）；不得覆寫歷史 UAT 時間戳檔 |
 
 **每次 UAT 最低產出（人工可檢查）**：
 
@@ -248,6 +263,13 @@ UAT **個別檢查項目**之工程驗收結果使用四態（`PASS`／`FAIL`／
 
 正式 Regression／Ruff／完整 Pytest **不應**直接在持有正式交易資料的工作目錄執行；應於獨立驗收環境進行（見 §2.10）。
 
+**獨立驗收環境取得順序（增補；不改方案 A）**
+
+1. **優先重用**已符合本輪風險之獨立驗收環境（正確 Candidate SHA、工作樹乾淨、未混入正式營運資料、適用鎖定依賴／venv）。
+2. 若無合格環境，**經任務授權後**，僅得於 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) 所定 **唯一 Temp Root** 下之 `trading_report` 專案子目錄建立 Worktree 或 Clean Clone；**不得**擅自另闢或擴張「授權工作區」。
+3. **禁止**以 Windows／NTFS 帳號隔離取代版本核對、測試執行證據或 Candidate 一致性驗證。
+4. **禁止**無必要每輪強制重建 Clean Clone。
+
 建議工作順序（後續執行指引；**不**表示當下已取得 Runtime／Commit／Push 授權）：
 
 1. Findings 文件修正（本輪）
@@ -267,12 +289,20 @@ Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執�
 依**風險**選擇隔離程度；**不**預設一律 Worktree／Clean Clone。
 產品 UAT 路徑細節見 §2.8；測資分層見 §2.2.1；備份／產物分類見 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md)。
 
+#### 2.10.1 三層隔離（增補；原情境表仍適用）
+
+| 層 | 含義 | 強制要點 |
+|---|---|---|
+| 1. Windows 獨立開發帳號及 NTFS | OS 身分與存取控制 | Agent **不得**繞過；不可用 → `PENDING` |
+| 2. Git 工作區／Worktree／Clean Clone | 工程驗收用版本與工作樹隔離 | ≠ OS 沙箱；Temp 僅限 Backup Policy 唯一 Temp Root／`trading_report` 專案子目錄 |
+| 3. Owner 可信正式程式與正式執行環境 | 正式作業入口 | **強制**：Owner 正式作業須使用**已經驗收、經核准、且具可追溯版本**的可信程式，以及 Agent **無權任意修改**的正式執行環境；**不得**以 Agent 仍可任意修改的工作樹、Git Hooks 或 venv 作為正式入口。**正式部署具體實作另案。** |
+
 | 情境 | 隔離選擇 |
 |---|---|
 | 日常 TDD | **不強制**每次建立獨立 Clone；可用工作區＋合成／公開 fixture／`tmp_path` |
 | CI（公開） | 遠端 Job 僅合成／公開安全資料；**不代表**本機已完成安全隔離 |
 | 平行開發 | Git Worktree 可用（仍 ≠ OS 沙箱） |
-| 正式版本驗收／正式 Regression（含持久化／敏感） | **優先 Clean Clone** 或其他適當隔離環境；**避免**在含正式交易資料之工作目錄直接執行 |
+| 正式版本驗收／正式 Regression（含持久化／敏感） | **優先重用**合格獨立環境；否則於授權 Temp（Backup Policy 唯一 Temp Root／專案子目錄）建 Worktree／Clean Clone；**避免**在含正式交易資料之工作目錄直接執行 |
 | 經授權私人資料驗收 | 隔離環境＋Private Fixture Gate＋§2.8 路徑；最小必要資料；不上傳公開 Git／CI |
 | 真實資料人工 UAT | 僅用**經授權**之必要測資＋隔離產出／資料路徑（§2.8）；**不得**直接操作正式資料 |
 | Database Migration 驗收 | 使用**獨立資料庫**、可重建測試庫，或**經核准**的 DB 副本；**禁止**未授權對正式 DB 執行 Migration；另案授權 |
@@ -293,19 +323,28 @@ Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執�
 
 | 動作 | 預設 | 例外 |
 |---|---|---|
-| 讀取規格／程式／測試結果 | 允許 | — |
+| 讀取規格／程式／測試結果 | 允許 | 不含未授權正式營運資料與機密明文 |
 | 修改業務程式／測試 | 僅在任務授權範圍內 | 財務契約不得擅自放寬 |
 | 本機 `git commit` | **禁止** | 使用者明確要求「請 commit」等 |
 | 一般 `git push`（非 force） | **禁止** | 使用者明確要求 Push（仍不得擴張為 Force Push／PR／Merge） |
 | Force Push／改寫遠端歷史 | **禁止** | **無例外**（僅使用者親自評估與操作；Agent 永不執行） |
 | 建立／合併 PR | **禁止** | 使用者明確要求 |
 | 取得／使用個人 GitHub Token 或擴大 repo 寫入權限 | **禁止** | 無例外（由使用者自行操作） |
+| 使用 Owner 已配置之專案限定遠端存取 | **禁止** | 僅限任務已授權且符合核准範圍之遠端動作；**禁止**讀取／輸出／複製機密或擴大權限（見 §2.4） |
 | 修改 `.github/workflows/*` | 僅在任務明確要求時 | 不得順便「加強」未要求的 CI 行為 |
-| 讀寫正式 DB／真實對帳單／覆寫歷史 UAT 輸出 | **禁止** | 使用者明確的本機手動驗收指示 |
+| Owner 正式營運資料操作（正式營運 DB／正式報表／原始對帳單） | **禁止**（Agent **不得**直接存取） | **僅 Owner** 於可信正式執行環境自行操作；**不得**將此解釋為授權 Agent 接觸正式營運資料 |
+| Agent 經授權的私人隔離驗收（REAL_DERIVED／Golden／私人 UAT 副本等） | **禁止** | Owner **明確授權本任務**，且須符合 Private Fixture Gate、§2.8 隔離路徑與獨立預期結果；**不得**與正式營運資料混用或指向正式路徑 |
+| Canonical Evidence 保護 | **禁止**刪除、刪改、覆寫、搬移冒充清理 | Backup Policy §7.1；**不得**放寬；**不存在**「一般 Owner 授權即可刪除 Canonical Evidence」之例外；僅可依 Backup Policy 授權更新 INDEX 狀態欄（非刪除本體） |
+| 歷史 FAIL 證據保護 | **禁止**刪除、刪改、覆寫、抹除或降級 | Backup Policy §7.1；**不得**放寬；**不得**以持續性清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
+| 私人 BACKUP_INDEX 保護 | **禁止**刪除或擅自改寫 | 僅可依 Backup Policy 及 Owner 授權更新適用狀態欄位，**不得**中斷證據追溯；操作細節留待 GOV-02／GOV-06 |
+| 歷史私人備份／歷史 UAT DB／歷史 UAT 輸出保護 | **禁止**刪改、覆寫或冒充清理 | Backup Policy §7.1；**不得**放寬；Owner **另行**明確授權 |
 | 啟動 DEFERRED／強制新增 NOT_ADOPTED 工具 | **禁止** | Owner 明確授權 |
 | 自行建立 Git Tag／冒充 Independent CR | **禁止** | Owner 明確授權（CR 另指派） |
-| 清理本輪自建可重建暫存（Backup Policy §7.1 持續性） | **允許／應執行** | Closeout 義務；見 §5.1 |
-| 清理歷史私人備份／歷史 UAT DB／他專案／Backup Root Canonical | **禁止** | Owner **另行**明確授權本任務 |
+| 以 Agent 可任意修改之工作樹／Git Hooks／venv 作為正式入口 | **禁止** | **無例外**（對齊 §2.10.1；正式部署另案） |
+| 繞過 OS／NTFS／Cursor 存取控制 | **禁止** | **無例外** |
+| 清理本輪自建可重建暫存（Backup Policy §7.1 持續性） | **允許／應執行** | Closeout 義務；見 §5.1；**僅**本輪自建可重建且無保存義務者 |
+| 清理他專案／越出授權 Temp 範圍 | **禁止** | Owner **另行**明確授權本任務（**不含**刪除 Canonical Evidence） |
+| 刪除 Backup Root Canonical Evidence | **禁止** | **無例外**（Agent 永不刪除；與一般 Owner 清理授權無關） |
 
 ---
 
@@ -367,6 +406,20 @@ Temporary Artifact Cleanup：
 無適用項目時標 **`N/A`**。有暫存但未清理須說明原因。**不得**未執行即宣稱已完成。
 
 授權提醒：Closeout 持續性清理僅限 Agent 本輪自建且符合 Backup Policy §7 者；歷史私人備份／UAT DB／Incident 資料須 **另行授權**。
+
+**清理分層（增補；權威細節見 Backup Policy §7.1；不得藉本節放寬）**
+
+| 類型 | 預設 |
+|---|---|
+| 本輪自建、可重建、無保存義務之暫存 | Closeout **應**清理（持續性授權）；與下列各列**分開** |
+| Backup Policy 唯一 Temp Root／`trading_report` 專案子目錄內、經授權且仍供後續重用之合格環境 | **不**因單次 Closeout 強制刪除整個工作區 |
+| Canonical Evidence | **禁止**刪除；不得以持續性清理或一般 Owner 清理授權刪除；**不存在**可刪除 Canonical Evidence 的 Agent 例外 |
+| 歷史 FAIL 證據 | **禁止**刪除、刪改、覆寫、抹除或降級；**不得**以持續性清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
+| 私人 BACKUP_INDEX | **禁止**刪除或擅自改寫；僅可依 Backup Policy 及 Owner 授權更新適用狀態欄位，**不得**中斷證據追溯；操作細節留待 GOV-02／GOV-06 |
+| 歷史私人備份／歷史 UAT DB／歷史 UAT 輸出 | **禁止**以持續性清理刪除；須 Owner 另行授權 |
+| 正式營運資料 | **禁止**清理或搬移冒充清理 |
+
+Temp 路徑**僅**得使用 Owner 指定的唯一 Temp Root 及其 `trading_report` 專案子目錄；實際絕對路徑留於本機配置及私人 BACKUP_INDEX，**不**納入公開 Repository。**不得**擅自擴張授權工作區。若 Cursor／OS／NTFS 要求額外核准：停止並回報，禁止繞過。
 
 ---
 
