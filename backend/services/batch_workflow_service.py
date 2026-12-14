@@ -133,8 +133,11 @@ def resolve_settings_path(path: Path | None = None) -> Path:
         )
     if production:
         return formal_settings_path(production=True)
-    # 開發模式固定專案設定路徑（可 monkeypatch DEFAULT_SETTINGS_PATH）
-    return DEFAULT_SETTINGS_PATH
+    # 開發模式固定專案設定路徑（可 monkeypatch DEFAULT_SETTINGS_PATH）；
+    # resolve 後檢查，避免 Junction 指向正式根。
+    return guard_operational_path(
+        DEFAULT_SETTINGS_PATH, production=False, label="settings"
+    )
 
 
 def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:

@@ -60,7 +60,30 @@ def _make_private_root(tmp_path: Path) -> Path:
     (root / "input").mkdir(parents=True)
     (root / "output").mkdir(parents=True)
     (root / "data" / "source_archive").mkdir(parents=True)
+    (root / "data" / "uat").mkdir(parents=True)
+    (root / "data" / "cb_source_archive").mkdir(parents=True)
     return root.resolve()
+
+
+def _make_dir_reparse(link: Path, target: Path) -> str:
+    """建立目錄 Junction／Symlink；失敗則 skip（不以普通路徑取代）。"""
+    import os
+
+    target.mkdir(parents=True, exist_ok=True)
+    if link.exists() or link.is_symlink():
+        raise AssertionError(f"連結路徑已存在：{link}")
+    link.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.symlink(str(target), str(link), target_is_directory=True)
+        return "symlink"
+    except OSError:
+        rc = os.system(f'cmd /c mklink /J "{link}" "{target}"')
+        if rc != 0:
+            pytest.skip(
+                "無法建立 symlink／junction（需 Windows 權限）；"
+                "不得以普通字串路徑測試取代 Reparse Point 驗證"
+            )
+        return "junction"
 
 
 def test_resolve_private_root_unset_returns_none(
@@ -546,3 +569,156 @@ def test_f04_production_settings_and_archive_defaults_under_private(
             resolve_source_archive_dir(str(PROJECT_ROOT / "data" / "source_archive"))
     finally:
         set_production_cli_mode(False)
+
+
+def test_f01_r3_output_junction_to_private_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R3 A：開發 output Junction→正式根；formal／resolve 預設須拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    link = tmp_path / "dev_layout" / "output"
+    kind = _make_dir_reparse(link, root / "output")
+    assert link.resolve() == (root / "output").resolve()
+    monkeypatch.setattr("backend.config.DEFAULT_OUTPUT_DIR", link)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        formal_output_dir(production=False)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_cli_output_dir(None, production=False)
+    assert kind in {"symlink", "junction"}
+
+
+def test_f01_r3_input_junction_to_private_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R3 B：預設 input resolver 同類 Junction 漏洞。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    link = tmp_path / "dev_layout" / "input"
+    _make_dir_reparse(link, root / "input")
+    monkeypatch.setattr("backend.config.DEFAULT_INPUT_DIR", link)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        formal_input_dir(production=False)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_cli_input_dir(None, production=False)
+
+
+def test_f01_r3_backup_default_junction_rejected_before_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R3 C：預設 backup 經 Junction 落入正式根 → formal／service 拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    link = tmp_path / "dev_layout" / "backups"
+    _make_dir_reparse(link, root / "data" / "backups")
+    monkeypatch.setattr("backend.config.BACKUP_DIR", link)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        formal_backup_dir(production=False)
+    src = _make_sqlite(tmp_path / "uat" / "src.db")
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        backup_database(src, output_dir=None, production=False)
+    assert list((root / "data" / "backups").glob("*.db")) == []
+
+
+def test_f01_r3_archive_and_settings_junction_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R3 D／E：archive／settings 預設經 Junction 落入正式根須拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    monkeypatch.delenv("TRADING_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("TRADING_WORKFLOW_SETTINGS_PATH", raising=False)
+    set_production_cli_mode(False)
+
+    arch_link = tmp_path / "dev_layout" / "source_archive"
+    _make_dir_reparse(arch_link, root / "data" / "source_archive")
+    monkeypatch.setattr("backend.config.SOURCE_ARCHIVE_DIR", arch_link)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        formal_source_archive_dir(production=False)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_source_archive_dir()
+
+    cb_arch_link = tmp_path / "dev_layout" / "cb_source_archive"
+    _make_dir_reparse(cb_arch_link, root / "data" / "cb_source_archive")
+    monkeypatch.setattr(
+        "backend.complex_brokerage.config.CB_SOURCE_ARCHIVE_DIR", cb_arch_link
+    )
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_cb_source_archive_dir()
+
+    settings_parent = tmp_path / "dev_layout" / "data"
+    _make_dir_reparse(settings_parent, root / "data")
+    settings_link = settings_parent / "user_workflow_settings.json"
+    monkeypatch.setattr(
+        "backend.services.batch_workflow_service.DEFAULT_SETTINGS_PATH",
+        settings_link,
+    )
+    monkeypatch.setattr(
+        "backend.config.PROJECT_ROOT",
+        tmp_path / "dev_layout",
+    )
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        formal_settings_path(production=False)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_settings_path()
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        save_workflow_settings(
+            WorkflowUserSettings(
+                input_dir=str(tmp_path / "uat_in"),
+                output_dir=str(tmp_path / "uat_out"),
+            )
+        )
+
+
+def test_f01_r3_dev_db_defaults_via_uat_junction_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R3 F：開發預設 TW／CB DB 父目錄 Junction 至正式根 → resolve 拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    monkeypatch.delenv("TRADING_DB_PATH", raising=False)
+    monkeypatch.delenv("COMPLEX_BROKERAGE_DB_PATH", raising=False)
+
+    tw_uat_link = tmp_path / "dev_layout" / "uat"
+    _make_dir_reparse(tw_uat_link, root / "data" / "uat")
+    tw_db = tw_uat_link / "tw_dev.db"
+    monkeypatch.setattr("backend.config.DEFAULT_DEV_TW_DB_PATH", tw_db)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_db_path(None, production=False)
+
+    cb_parent = tmp_path / "dev_layout" / "cb_uat"
+    _make_dir_reparse(cb_parent, root / "data" / "uat")
+    cb_db = cb_parent / "complex_brokerage" / "cb_dev.db"
+    monkeypatch.setattr(
+        "backend.complex_brokerage.config.DEFAULT_DEV_CB_DB_PATH", cb_db
+    )
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_cb_db_path(None)
+
+    # 正式根內 UAT 命名（R2 回歸）
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        assert_isolated_db_path(root / "data" / "uat" / "tw_dev.db")
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        assert_cb_isolated_db_path(
+            root / "data" / "uat" / "complex_brokerage" / "cb_dev.db"
+        )
+
+
+def test_f01_r3_f04_contract_still_allows_external_explicit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R3 G：F-04 合法明示外部路徑仍可；正式不得寫入開發工作區。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    external = tmp_path / "owner_ok"
+    external.mkdir()
+    assert resolve_cli_output_dir(str(external), production=True) == external.resolve()
+    assert resolve_cli_input_dir(str(external), production=True) == external.resolve()
+    src = _make_sqlite(root / "data" / "trading.db")
+    dest = backup_database(src, output_dir=external / "bak", production=True)
+    assert dest.is_file()
+    with pytest.raises(TradingReportError, match="開發工作區"):
+        backup_database(
+            src, output_dir=PROJECT_ROOT / "data" / "backups", production=True
+        )

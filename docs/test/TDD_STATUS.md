@@ -1828,6 +1828,23 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.133 PR #40 F-01-R3 最小修復（預設路徑 Junction／resolve 後閘門）
+
+| 項目 | 結果 |
+|---|---|
+| Base Candidate | `5a01d7d`；R3 Independent Review **FAIL**（F-01-R3 HIGH） |
+| 角色 | Implementation Agent；**非** Independent CR |
+| RED | `tests/test_private_root.py` `-k f01_r3`：**5 failed／1 passed**（Junction 已建立；formal／resolve 未拒） |
+| GREEN | `formal_*(production=False)`、`resolve_db_path(None)`、`resolve_cb_db_path(None)`、`resolve_cb_source_archive_dir` 預設、`resolve_settings_path` 開發預設：resolve 後 `guard_dev_away_from_private`／`guard_operational_path` |
+| R3 獨立測 | `-k f01_r3` → **6 passed**（含 F-04 契約回歸） |
+| 歷史 | F-01-R1／R2、F-02／03／05 維持；F-06 本輪不擴張 |
+| Targeted | private_root＋production／dev_db／cli isolation → **71 passed** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| REGRESSION | `uv run pytest -q` → **765 passed／9 skipped**／168.93s；Exit **0** |
+| 產物 | archive 34→34；backups 0→0；settings 既有未刪；無新增非預期持久檔 |
+| Evidence | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/20261214_09_R3FIX_*` |
+| 下一步 | Commit／Push → STOP AWAITING INDEPENDENT DELTA REVIEW R4 |
+
 ### 1.132 PR #40 Delta F-01-R1／R2／F-04／F-06 修復
 
 | 項目 | 結果 |

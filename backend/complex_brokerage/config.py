@@ -42,7 +42,9 @@ def resolve_cb_db_path(cli_path: str | None = None) -> Path:
         return guard_dev_away_from_private(
             Path(env).expanduser().resolve(), production=False
         )
-    return DEFAULT_DEV_CB_DB_PATH.resolve()
+    return guard_dev_away_from_private(
+        DEFAULT_DEV_CB_DB_PATH.expanduser().resolve(), production=False
+    )
 
 
 def resolve_cb_production_db_path(cli_path: str | None = None) -> Path:
@@ -113,7 +115,9 @@ def resolve_cb_source_archive_dir(cli_path: str | None = None) -> Path:
             private,
             label="正式複委託來源歸檔",
         )
-    return CB_SOURCE_ARCHIVE_DIR.resolve()
+    return guard_dev_away_from_private(
+        CB_SOURCE_ARCHIVE_DIR.expanduser().resolve(), production=False
+    )
 
 
 def _has_exact_uat_path_segment(resolved: Path) -> bool:

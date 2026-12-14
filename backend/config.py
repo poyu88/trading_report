@@ -180,7 +180,7 @@ def formal_tw_db_path(*, production: bool = False) -> Path:
 
     ``production=True``：外部根下路徑（須有效外部根）。
     ``production=False``：專案相對 reserved（開發操作／文件預設）；閘門比對請用
-    ``reserved_tw_db_path()``。
+    ``reserved_tw_db_path()``。開發預設於 resolve 後套用外部根拒絕（防 Junction）。
     """
     if production:
         private = resolve_private_root(required=True)
@@ -188,7 +188,9 @@ def formal_tw_db_path(*, production: bool = False) -> Path:
         return assert_path_contained(
             private / "data" / "trading.db", private, label="台股正式 DB"
         )
-    return DEFAULT_DB_PATH.expanduser().resolve()
+    return guard_dev_away_from_private(
+        DEFAULT_DB_PATH.expanduser().resolve(), production=False
+    )
 
 
 def formal_cb_db_path(*, production: bool = False) -> Path:
@@ -201,7 +203,9 @@ def formal_cb_db_path(*, production: bool = False) -> Path:
         )
     from backend.complex_brokerage.config import DEFAULT_CB_DB_PATH
 
-    return DEFAULT_CB_DB_PATH.expanduser().resolve()
+    return guard_dev_away_from_private(
+        DEFAULT_CB_DB_PATH.expanduser().resolve(), production=False
+    )
 
 
 def formal_backup_dir(*, production: bool = False) -> Path:
@@ -212,7 +216,9 @@ def formal_backup_dir(*, production: bool = False) -> Path:
         return assert_path_contained(
             private / "data" / "backups", private, label="正式備份目錄"
         )
-    return BACKUP_DIR.expanduser().resolve()
+    return guard_dev_away_from_private(
+        BACKUP_DIR.expanduser().resolve(), production=False
+    )
 
 
 def formal_input_dir(*, production: bool = False) -> Path:
@@ -221,7 +227,9 @@ def formal_input_dir(*, production: bool = False) -> Path:
         private = resolve_private_root(required=True)
         assert private is not None
         return assert_path_contained(private / "input", private, label="正式 input")
-    return DEFAULT_INPUT_DIR.expanduser().resolve()
+    return guard_dev_away_from_private(
+        DEFAULT_INPUT_DIR.expanduser().resolve(), production=False
+    )
 
 
 def formal_output_dir(*, production: bool = False) -> Path:
@@ -230,7 +238,9 @@ def formal_output_dir(*, production: bool = False) -> Path:
         private = resolve_private_root(required=True)
         assert private is not None
         return assert_path_contained(private / "output", private, label="正式 output")
-    return DEFAULT_OUTPUT_DIR.expanduser().resolve()
+    return guard_dev_away_from_private(
+        DEFAULT_OUTPUT_DIR.expanduser().resolve(), production=False
+    )
 
 
 def formal_source_archive_dir(*, production: bool = False) -> Path:
@@ -241,7 +251,9 @@ def formal_source_archive_dir(*, production: bool = False) -> Path:
         return assert_path_contained(
             private / "data" / "source_archive", private, label="正式來源歸檔"
         )
-    return SOURCE_ARCHIVE_DIR.expanduser().resolve()
+    return guard_dev_away_from_private(
+        SOURCE_ARCHIVE_DIR.expanduser().resolve(), production=False
+    )
 
 
 def formal_settings_path(*, production: bool = False) -> Path:
@@ -254,7 +266,10 @@ def formal_settings_path(*, production: bool = False) -> Path:
             private,
             label="正式 workflow settings",
         )
-    return (PROJECT_ROOT / "data" / "user_workflow_settings.json").resolve()
+    return guard_dev_away_from_private(
+        (PROJECT_ROOT / "data" / "user_workflow_settings.json").resolve(),
+        production=False,
+    )
 
 
 def resolve_cli_output_dir(
@@ -321,7 +336,9 @@ def resolve_db_path(cli_path: str | None = None, *, production: bool = False) ->
         return guard_dev_away_from_private(
             Path(env).expanduser().resolve(), production=False
         )
-    return DEFAULT_DEV_TW_DB_PATH.resolve()
+    return guard_dev_away_from_private(
+        DEFAULT_DEV_TW_DB_PATH.expanduser().resolve(), production=False
+    )
 
 
 def ensure_production_tw_db(db_path: Path | None = None) -> Path:
