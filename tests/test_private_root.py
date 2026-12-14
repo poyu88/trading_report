@@ -1,7 +1,7 @@
 """TRADING_REPORT_PRIVATE_ROOT：正式外部根路徑契約（合成測資）。
 
 SOURCE: SYNTHETIC_CONTRACT
-涵蓋 ICR F-01～F-05 修復驗證。
+涵蓋 ICR F-01～F-05 及 Delta F-01-R1／R2／F-04／F-06 修復驗證。
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from backend.cli import main
 from backend.complex_brokerage.config import (
     DEFAULT_CB_DB_PATH,
     DEFAULT_DEV_CB_DB_PATH,
+    assert_cb_isolated_db_path,
     resolve_cb_db_path,
     resolve_cb_production_db_path,
     resolve_cb_source_archive_dir,
@@ -42,6 +43,7 @@ from backend.domain.exceptions import TradingReportError
 from backend.services.backup_service import backup_database
 from backend.services.batch_workflow_service import (
     WorkflowUserSettings,
+    assert_cli_db_access,
     assert_isolated_db_path,
     load_workflow_settings,
     resolve_settings_path,
@@ -190,6 +192,9 @@ def test_f01_dev_with_private_root_keeps_project_io_defaults(
     root = _make_private_root(tmp_path)
     monkeypatch.setenv(ENV, str(root))
     monkeypatch.delenv("TRADING_DB_PATH", raising=False)
+    monkeypatch.delenv("TRADING_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("TRADING_WORKFLOW_SETTINGS_PATH", raising=False)
     set_production_cli_mode(False)
 
     assert resolve_db_path(None) == DEFAULT_DEV_TW_DB_PATH.resolve()
@@ -242,6 +247,7 @@ def test_f01_dev_settings_and_backup_stay_off_private_root(
 ) -> None:
     root = _make_private_root(tmp_path)
     monkeypatch.setenv(ENV, str(root))
+    monkeypatch.delenv("TRADING_WORKFLOW_SETTINGS_PATH", raising=False)
     set_production_cli_mode(False)
     settings_path = tmp_path / "uat" / "user_workflow_settings.json"
     settings_path.parent.mkdir(parents=True)
@@ -405,6 +411,8 @@ def test_tw_cb_reserved_remain_separated(
 ) -> None:
     root = _make_private_root(tmp_path)
     monkeypatch.setenv(ENV, str(root))
+    monkeypatch.delenv("TRADING_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR", raising=False)
     tw = formal_tw_db_path(production=True)
     cb = formal_cb_db_path(production=True)
     assert tw != cb
@@ -417,3 +425,124 @@ def test_tw_cb_reserved_remain_separated(
     assert tw_arch != cb_arch
     assert tw_arch.is_relative_to(root)
     assert cb_arch.is_relative_to(root)
+
+
+def _make_sqlite(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE t (id INTEGER)")
+        conn.commit()
+    return path
+
+
+def test_f01_r1_dev_backup_rejects_explicit_dest_under_private_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R1：開發 Backup 明示目的地在正式根內 → 寫入前拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    src = _make_sqlite(tmp_path / "uat" / "bak_src.db")
+    dest_dir = root / "data" / "backups"
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        backup_database(src, output_dir=dest_dir, production=False)
+    assert list(dest_dir.glob("*.db")) == []
+
+
+def test_f01_r1_dev_backup_rejects_source_under_private_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R1：開發 Backup 來源在正式根內 → 開啟 DB 前拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    src = _make_sqlite(root / "data" / "uat" / "src_under_private.db")
+    safe_dest = tmp_path / "safe_bak"
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        backup_database(src, output_dir=safe_dest, production=False)
+    assert list(safe_dest.glob("*.db")) == [] if safe_dest.exists() else True
+
+
+def test_f01_r1_dev_backup_default_dest_stays_off_private_and_works(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """合法隔離 Backup：來源與明示目的皆在專案外／tmp → 成功。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    src = _make_sqlite(tmp_path / "uat" / "ok_src.db")
+    dest_dir = tmp_path / "uat_backups"
+    dest = backup_database(src, output_dir=dest_dir, production=False)
+    assert dest.is_file()
+    assert dest.is_relative_to(dest_dir.resolve())
+    assert not dest.is_relative_to(root)
+
+
+def test_f01_r2_uat_named_db_under_private_root_rejected_tw_cb(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01-R2：外部根內 UAT 命名 DB 仍須被 TW／CB 閘門拒絕。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    set_production_cli_mode(False)
+    tw_uat = root / "data" / "uat" / "tw_dev.db"
+    cb_uat = root / "data" / "uat" / "complex_brokerage" / "cb_dev.db"
+    tw_uat.parent.mkdir(parents=True, exist_ok=True)
+    cb_uat.parent.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_db_path(str(tw_uat), production=False)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        resolve_cb_db_path(str(cb_uat))
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        assert_isolated_db_path(tw_uat)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        assert_cb_isolated_db_path(cb_uat)
+    with pytest.raises(TradingReportError, match="開發模式不得讀寫正式資料外部根"):
+        assert_cli_db_access(tw_uat, production=False)
+
+
+def test_f04_production_rejects_sensitive_dest_under_project_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-04：正式模式不得將敏感輸出指向開發工作區；外部根外合法目的地仍可。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    external = tmp_path / "owner_export"
+    external.mkdir()
+    assert resolve_cli_output_dir(str(external), production=True) == external.resolve()
+
+    project_out = PROJECT_ROOT / "output" / "prod_leak_probe"
+    with pytest.raises(TradingReportError, match="開發工作區"):
+        resolve_cli_output_dir(str(project_out), production=True)
+
+    src = _make_sqlite(root / "data" / "trading.db")
+    with pytest.raises(TradingReportError, match="開發工作區"):
+        backup_database(
+            src,
+            output_dir=PROJECT_ROOT / "data" / "backups",
+            production=True,
+        )
+    dest = backup_database(src, output_dir=external / "bak", production=True)
+    assert dest.is_file()
+    assert dest.is_relative_to(external.resolve())
+
+
+def test_f04_production_settings_and_archive_defaults_under_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-04：Settings／Archive 預設在正式根；明示外部合法覆寫可；指向專案工作區拒。"""
+    root = _make_private_root(tmp_path)
+    monkeypatch.setenv(ENV, str(root))
+    monkeypatch.delenv("TRADING_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("COMPLEX_BROKERAGE_SOURCE_ARCHIVE_DIR", raising=False)
+    monkeypatch.delenv("TRADING_WORKFLOW_SETTINGS_PATH", raising=False)
+    set_production_cli_mode(True)
+    try:
+        assert resolve_source_archive_dir().is_relative_to(root)
+        assert resolve_cb_source_archive_dir().is_relative_to(root)
+        assert resolve_settings_path().is_relative_to(root)
+        external = tmp_path / "owner_archive"
+        external.mkdir()
+        assert resolve_source_archive_dir(str(external)) == external.resolve()
+        with pytest.raises(TradingReportError, match="開發工作區"):
+            resolve_source_archive_dir(str(PROJECT_ROOT / "data" / "source_archive"))
+    finally:
+        set_production_cli_mode(False)

@@ -1045,7 +1045,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 > **狀態（2026-12-08）**：開發預設 DB 政策／CLI UX＝**CLOSED WITH NOTES**（Accepted **`8e10129`**；PR [#29](https://github.com/poyu88/trading_report/pull/29) Merge **`d5797d4`**；TDD_STATUS §1.103～1.106）。Incident **CLOSED WITH NOTES**；VP-TR-008＝**PASS**。正式 DB 新建 **另案**。
 
-開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式相對布局：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`、`input/`、`output/`、`data/backups/`（僅 `--production` 允許寫入正式庫；開發模式閘門拒絕）。**正式模式**須設定 `TRADING_REPORT_PRIVATE_ROOT`（絕對路徑；不得與開發工作區重疊）；上述相對路徑解析於該外部根之下；未設定／無效／不可用 → 失敗，禁止回退 repo 工作區。開發模式即使已設定外部根，操作預設（input／output／backups／source_archive／settings）仍固定專案內；`reserved_*` 僅供閘門身分比對。正式產品選單依所選產品檢查各自正式庫；台股正式庫缺失不阻止進入複委託。正式複委託選單預設輸出至外部根 `output/`，且不提供私人測試 Sample 快捷匯入。台股選單的 `0` 離開程式；複委託選單的 `0` 返回產品選擇。詳見 [`docs/SECURITY_POLICY.md`](../SECURITY_POLICY.md) §3。
+開發預設：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`。正式相對布局：台股 `data/trading.db`、複委託 `data/complex_brokerage.db`、`input/`、`output/`、`data/backups/`（僅 `--production` 允許寫入正式庫；開發模式閘門拒絕）。**正式模式**須設定 `TRADING_REPORT_PRIVATE_ROOT`（絕對路徑；不得與開發工作區重疊）；上述相對路徑解析於該外部根之下；未設定／無效／不可用 → 失敗，禁止回退 repo 工作區。開發模式即使已設定外部根，操作預設（input／output／backups／source_archive／settings）仍固定專案內；`reserved_*` 僅供閘門身分比對；開發模式不得操作正式根內任何路徑（含 Backup 來源／目的，以及位於正式根內之 UAT 命名 DB）。正式 DB 嚴格限定；Settings／Source Archive 預設在正式根，Owner 可明示合法覆寫（含外部根外），但不得指向開發 Repository 工作區。正式產品選單依所選產品檢查各自正式庫；台股正式庫缺失不阻止進入複委託。正式複委託選單預設輸出至外部根 `output/`，且不提供私人測試 Sample 快捷匯入。台股選單的 `0` 離開程式；複委託選單的 `0` 返回產品選擇。詳見 [`docs/SECURITY_POLICY.md`](../SECURITY_POLICY.md) §3。
 
 ```powershell
 # 互動選單（無 --db 即用開發預設）

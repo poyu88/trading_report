@@ -106,7 +106,7 @@
 ### FR-03：SQLite 交易儲存（P0）
 - 資料庫位於使用者本機；可由 CLI／環境變數指定路徑。
 - **開發期預設**：台股 `data/uat/tw_dev.db`；複委託 `data/uat/complex_brokerage/cb_dev.db`（可持續重用；缺檔時才建立 schema，不覆寫／刪除既有 DB）。
-- **正式 reserved 路徑**：相對布局為台股 `data/trading.db`、複委託 `data/complex_brokerage.db`（含 `input`／`output`／`data/backups` 等）。Owner 日常正式操作須明示 `--production`，並設定可用之環境變數 `TRADING_REPORT_PRIVATE_ROOT`（正式資料外部根；絕對路徑；不得與開發工作區重疊）；正式路徑解析於該根之下。未設定／無效／不可用時**禁止**靜默回退開發工作區。一般開發／測試寫入閘門仍拒絕正式路徑；開發模式即使已設定外部根，操作預設仍固定專案內（`reserved_*` 僅閘門身分）。兩產品不得跨庫讀寫。正式庫須全新建立，不沿用舊測試庫。不得在程式硬編碼私人絕對路徑或帳號。
+- **正式 reserved 路徑**：相對布局為台股 `data/trading.db`、複委託 `data/complex_brokerage.db`（含 `input`／`output`／`data/backups` 等）。Owner 日常正式操作須明示 `--production`，並設定可用之環境變數 `TRADING_REPORT_PRIVATE_ROOT`（正式資料外部根；絕對路徑；不得與開發工作區重疊）；正式路徑解析於該根之下。未設定／無效／不可用時**禁止**靜默回退開發工作區。一般開發／測試寫入閘門仍拒絕正式路徑；開發模式即使已設定外部根，操作預設仍固定專案內（`reserved_*` 僅閘門身分），且不得操作正式根內任何路徑。正式 DB 嚴格限定；Settings／歸檔預設在正式根，Owner 可明示合法覆寫，但不得把正式敏感資料指向開發工作區。兩產品不得跨庫讀寫。正式庫須全新建立，不沿用舊測試庫。不得在程式硬編碼私人絕對路徑或帳號。管理環境完整隔離見 VP-TR-010（PENDING）。
 - **開發 DB 政策／CLI UX（2026-12-08）**：**CLOSED WITH NOTES**。Accepted Candidate＠`8e10129`；PR [#29](https://github.com/poyu88/trading_report/pull/29) **MERGED**（Merge `d5797d4`）。Owner UAT **PASS WITH NOTES**；Final Acceptance **ACCEPTED**。Incident＝**CLOSED WITH NOTES**；VP-TR-008＝**PASS**。詳見 TDD_STATUS §1.103～1.106。正式 DB 新建 **另案**。
 - 保存交易原值（raw）、標準化交易（canonical）、帳戶、匯入批次、例外及配對、報表執行紀錄。
 - 匯入交易要採資料庫交易（transaction）：成功提交、失敗回滾；同一批重跑不重複新增。

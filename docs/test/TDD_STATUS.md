@@ -1828,6 +1828,24 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.132 PR #40 Delta F-01-R1／R2／F-04／F-06 修復
+
+| 項目 | 結果 |
+|---|---|
+| Base Candidate | `53c1512`；Delta Review **FAIL**（F-01-R1／R2 阻擋；F-06 OPEN） |
+| 角色 | Implementation Agent（`dev_agent`）；**非** Independent CR |
+| RED | `tests/test_private_root.py`：F-01-R1 Backup 來源／明示目的；F-01-R2 根內 UAT 命名 DB；F-04 正式拒開發工作區；**5 failed／24 passed**（見 `20261214_08_R2_RED_pytest.txt`） |
+| GREEN | `guard_operational_path`／`backup_database` 寫入前閘門；`resolve_db_path`／CB／`assert_*_isolated`／`assert_cli_db_access` 拒正式根內 DB；正式敏感路徑拒 `PROJECT_ROOT`；`tests/conftest.py` autouse 隔離 archive／settings |
+| F-04 契約 | SECURITY_POLICY／SPEC／PRD 同步；VP-TR-010 仍 **PENDING** |
+| F-06 | 測試副產物導向 `tmp_path`；盤點前後見 `20261214_08_R2_artifacts_*.json` |
+| F-02／03／05 | 既有修正保留（private_root 回歸涵蓋） |
+| Targeted | private_root＋production／dev_db／batch → **79 passed**；Exit **0** |
+| Lint | `uv run ruff check .` → Exit **0** |
+| REGRESSION | `uv run pytest -q` → **759 passed／9 skipped**／142.48s；Exit **0** |
+| 產物差異 | `data/source_archive` 34→34；`data/backups` 0→0；settings 仍存在（既有未刪）；本輪 pytest **未**新增非預期持久檔 |
+| Evidence Temp | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/`（`20261214_08_R2_*`） |
+| 下一步 | Commit／Push PR #40 → 停待 Independent Delta Review；**不** Merge |
+
 ### 1.131 PR #40 ICR F-01～F-05 修復（閘門身分／操作路徑切開）
 
 | 項目 | 結果 |

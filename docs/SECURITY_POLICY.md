@@ -53,12 +53,14 @@
 | 開發模式 | 未設定外部根時維持專案相對 reserved／UAT 預設。已設定外部根時：`reserved_*` 僅作閘門身分（指向外部根）；`formal_*(production=False)` 與 CLI／backup／settings／歸檔**操作預設**仍固定專案內，**不得**因外部根已設定而改寫正式布局。開發模式不得取得正式資料操作權限 |
 | 反重疊 | 外部根**不得**等於或位於開發 Repository／工作區之下，亦不得包含工作區（重疊 → 失敗） |
 | 路徑 containment | 正式布局路徑解析後須仍位於外部根內（含 Junction／reparse 解析後檢查）；越界 → 失敗 |
-| 明示非 DB 路徑（F-04） | 正式模式明示 CLI `--output`／`--input` 仍允許外部根外目錄（DB 嚴格限制）；本輪不新增限制，待 Owner 裁示 |
+| 正式 DB | **嚴格限定**外部根下 `data/trading.db`／`data/complex_brokerage.db`；禁止回退開發工作區 |
+| 正式非 DB 路徑（F-04） | Settings／Source Archive **預設**位於正式根。Owner 可明示合法 input／output／backup／archive／settings 覆寫（含外部根外路徑），以支援正常帳單匯入與報表匯出。**禁止**將正式敏感路徑指向開發 Repository 工作區（受限制開發身分可任意存取）。管理環境完整隔離條件見 VP-TR-010（**PENDING**），不得提前宣稱已完成正式隔離驗收 |
+| 開發模式 | **禁止**操作正式資料外部根內任何路徑（含 Backup 來源／目的、UAT 命名但仍位於正式根內之 DB） |
 | 硬編碼 | **禁止**在程式或公開文件寫入私人絕對路徑或 OS 帳號 |
 | 兩產品獨立 | 台股／複委託 DB、Schema、Migration、財務契約仍獨立；禁止跨產品讀寫 |
 | 遷移 | 正式資料實際位置與遷移由 Owner 另裁；本政策不授權 Agent 遷移或存取現行正式庫 |
 
-實作權威：`backend/config.py`（`resolve_private_root`／`reserved_*`／`formal_*`／`guard_dev_away_from_private`／`assert_path_contained`）、CLI `--production`、SPEC／PRD。
+實作權威：`backend/config.py`（`resolve_private_root`／`reserved_*`／`formal_*`／`guard_dev_away_from_private`／`guard_production_away_from_dev_workspace`／`guard_operational_path`／`assert_path_contained`）、CLI `--production`、SPEC／PRD。
 
 ---
 

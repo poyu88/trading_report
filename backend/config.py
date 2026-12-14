@@ -63,6 +63,38 @@ def guard_dev_away_from_private(path: Path, *, production: bool) -> Path:
     return resolved
 
 
+def guard_production_away_from_dev_workspace(
+    path: Path, *, production: bool, label: str = "路徑"
+) -> Path:
+    """正式模式禁止將敏感操作路徑指向開發 Repository 工作區。
+
+    Owner 仍可明示外部根外的合法匯入／匯出／備份目的地；不得把正式敏感資料
+    落到受限制開發身分可任意存取的專案工作區。管理環境完整隔離見 VP-TR-010。
+    """
+    from backend.domain.exceptions import TradingReportError
+
+    resolved = path.expanduser().resolve()
+    if not production:
+        return resolved
+    proj = PROJECT_ROOT.resolve()
+    if _is_under(resolved, proj):
+        raise TradingReportError(
+            f"正式模式不得將{label}指向開發工作區（受限制開發身分可存取）："
+            f"{resolved}"
+        )
+    return resolved
+
+
+def guard_operational_path(
+    path: Path, *, production: bool, label: str = "路徑"
+) -> Path:
+    """各入口共用：開發拒正式根；正式拒開發工作區。"""
+    resolved = guard_dev_away_from_private(path, production=production)
+    return guard_production_away_from_dev_workspace(
+        resolved, production=production, label=label
+    )
+
+
 def resolve_private_root(*, required: bool = False) -> Path | None:
     """解析正式資料外部根 ``TRADING_REPORT_PRIVATE_ROOT``。
 
@@ -241,7 +273,7 @@ def resolve_cli_output_dir(
     resolved = Path(cli_path).expanduser().resolve()
     if production and resolved == DEFAULT_OUTPUT_DIR.resolve():
         return formal_output_dir(production=True)
-    return guard_dev_away_from_private(resolved, production=production)
+    return guard_operational_path(resolved, production=production, label="output")
 
 
 def resolve_cli_input_dir(
@@ -255,7 +287,7 @@ def resolve_cli_input_dir(
     resolved = Path(cli_path).expanduser().resolve()
     if production and resolved == DEFAULT_INPUT_DIR.resolve():
         return formal_input_dir(production=True)
-    return guard_dev_away_from_private(resolved, production=production)
+    return guard_operational_path(resolved, production=production, label="input")
 
 
 def resolve_db_path(cli_path: str | None = None, *, production: bool = False) -> Path:
@@ -281,10 +313,14 @@ def resolve_db_path(cli_path: str | None = None, *, production: bool = False) ->
             return resolved
         return formal
     if cli_path:
-        return Path(cli_path).expanduser().resolve()
+        return guard_dev_away_from_private(
+            Path(cli_path).expanduser().resolve(), production=False
+        )
     env = os.environ.get("TRADING_DB_PATH")
     if env:
-        return Path(env).expanduser().resolve()
+        return guard_dev_away_from_private(
+            Path(env).expanduser().resolve(), production=False
+        )
     return DEFAULT_DEV_TW_DB_PATH.resolve()
 
 
@@ -351,12 +387,16 @@ def resolve_source_archive_dir(cli_path: str | None = None) -> Path:
 
     production = production_cli_mode()
     if cli_path:
-        return guard_dev_away_from_private(
-            Path(cli_path).expanduser().resolve(), production=production
+        return guard_operational_path(
+            Path(cli_path).expanduser().resolve(),
+            production=production,
+            label="來源歸檔",
         )
     env = os.environ.get("TRADING_SOURCE_ARCHIVE_DIR")
     if env:
-        return guard_dev_away_from_private(
-            Path(env).expanduser().resolve(), production=production
+        return guard_operational_path(
+            Path(env).expanduser().resolve(),
+            production=production,
+            label="來源歸檔",
         )
     return formal_source_archive_dir(production=production)
