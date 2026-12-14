@@ -2,8 +2,15 @@
 
 本機股票交易正規化、FIFO 配對與明細報表系統（Database-first）。
 
-> **交接基準**：`master`＠`8c35108`。PR #34／#35 已 MERGED；台股與複委託 Production Readiness 均已結案。  
-> 本 README 為額度恢復後的開發交接入口。Roadmap 為需求交接紀錄，**尚非**取代 PRD／SPEC 的正式實作契約。
+> **歷史交接基準（紀錄當時）**：`master`＠`8c35108`。PR #34／#35 已 MERGED；台股與複委託 Production Readiness 均已結案。
+>
+> **正式整合基準**：遠端 `origin/master`。開發前應核對本機 HEAD、目前分支及 `origin/master`；**不得**假定本機與遠端永遠一致，也**不得**將歷史交接 SHA 誤認為最新正式整合基準。
+>
+> **本輪文件修訂前基準**：`e20be31`（本機 `master` 當時 HEAD；僅供本輪追溯）。
+>
+> 本 README 為產品使用手冊／架構導覽／工程交接入口。Roadmap 為需求交接紀錄，**尚非**取代 PRD／SPEC 的正式實作契約。
+>
+> README 與權威來源的**文字不一致**時，先列待確認；**不得**擅自改寫正式驗收狀態或覆寫歷史結果。中文品質與維護原則見 §15 及 [`AGENTS.md`](AGENTS.md)。
 
 ## 目錄
 
@@ -474,23 +481,33 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 
 | 主題 | 權威文件 |
 |---|---|
-| Agent 入口／禁令 | [`AGENTS.md`](AGENTS.md) |
+| Agent 入口／禁令／中文與 README 長期要求 | [`AGENTS.md`](AGENTS.md) |
 | 規範版本／工具採用 | [`STANDARDS_VERSION.md`](STANDARDS_VERSION.md)（母版 `v1.1.0`／`1.1.0-template`） |
 | 需求 | [`docs/prd/PRD.md`](docs/prd/PRD.md) |
 | 技術／財務契約 | [`docs/spec/SPEC.md`](docs/spec/SPEC.md) |
 | TDD | [`docs/test/TDD.md`](docs/test/TDD.md)、[`docs/test/TDD_STATUS.md`](docs/test/TDD_STATUS.md) |
 | 風格 | [`docs/CODING_STANDARDS.md`](docs/CODING_STANDARDS.md) |
-| 驗收誠信／四態 | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
+| 測試與驗收結果的如實記錄原則／工程驗證結果的四種狀態 | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
 | 待驗證 | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
 | 工程 DEFERRED | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
 | 備份／暫存產物 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) |
 | CI | [`.github/workflows/pytest.yml`](.github/workflows/pytest.yml) |
 
+### 中文品質與 README 維護（索引）
+
+長期要求見 [`AGENTS.md`](AGENTS.md)「中文撰寫品質與 README 維護」（**Local Extension**；非全面母版 Adoption）。摘要：
+
+1. 使用自然、流暢、符合台灣用語的繁體中文；避免英文逐字直譯；必要時採「自然中文說明（English Term）」。
+2. 適用於 GUI、CLI、操作提示、確認／錯誤訊息、工程文件、測試報告、待辦及驗收指南；操作與錯誤訊息應讓使用者能採取下一步。
+3. 重要功能完成、正式結案、架構變更及階段交接時，核對並視實際變更更新本 README 的功能、進度、已知限制、待辦及接續位置。
+4. 本 README **不**取代 PRD／SPEC／Workflow／Integrity 等權威文件；文字不一致先列待確認，**不得**擅自變更正式驗收狀態或覆寫歷史結果。
+5. 中文可讀化**不得**改變既有技術契約、財務規則、程式識別名稱、機器可讀輸出、驗收狀態及歷史證據。
+
 ### 強制摘要
 
 - 僅 Owner 明確授權才可 Commit／Push／PR／Merge；Agent **禁止** Force Push。
 - 日常 TDD／公開 CI 僅合成或公開安全 fixture；禁止未授權讀寫正式 DB／正式報表／原始對帳單。
-- 工程四態僅：`PASS`｜`FAIL`｜`PENDING`｜`N/A`。`NOT_ADOPTED` ≠ `N/A`。
+- 工程驗證結果的四種狀態僅：`PASS`｜`FAIL`｜`PENDING`｜`N/A`（通過／未通過／尚待驗證／不適用）。`NOT_ADOPTED` ≠ `N/A`。
 - 不得弱化財務斷言；不得虛構 RED／GREEN／驗收證據。
 
 ### 證據與歷史文件（選讀）
@@ -737,13 +754,16 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 
 | 項目 | 內容 |
 |---|---|
-| Git 基準 | `master`＠`8c35108` |
+| 歷史交接基準（紀錄當時） | `8c35108`（Production Readiness 結案時點；**非**最新正式整合基準） |
+| 正式整合基準 | 遠端 `origin/master` |
+| 開發前核對 | 本機 HEAD、目前分支、`origin/master`；**不**假定本機與遠端永遠一致 |
+| 本輪文件修訂前基準 | `e20be31`（僅供本輪追溯） |
 | 已合併 | PR #34／#35（Production Readiness；台股＋複委託） |
 | 正式入口 | `uv run python -m backend.cli --production workflow menu` |
 | 正式 DB | TW：`data/trading.db`；CB：`data/complex_brokerage.db` |
 | 下一步授權前 | 核對 FR-16～19 與 PRD／SPEC 編號；必要時擴充／新建 CLI／報表介面權威 MD |
 | 建議實作序 | FR-16 → FR-17 → FR-19（含 19.5）→ FR-18 → FUTURE |
 | 測資 | 僅合成／公開安全 fixture；不讀寫 Owner 正式 DB |
-| 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分 |
+| 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分；權威邊界見 §15 |
 
 **STOP — DOCUMENTATION ONLY. IMPLEMENTATION DEFERRED. AWAITING OWNER NEXT AUTHORIZATION.**

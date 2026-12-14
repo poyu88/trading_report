@@ -1,7 +1,7 @@
-# Agent Integrity（驗收誠信唯一正式來源）
+# Agent Integrity（測試與驗收結果的如實記錄原則 — 唯一正式來源）
 
-本文件是 **trading_report** 專案 **Agent／開發者驗收誠信與 anti-gaming** 的唯一正式來源。
-流程細節見 [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md)；TDD 方法見 [`test/TDD.md`](test/TDD.md)；待驗證登記見 [`test/PENDING_DATA_VALIDATION.md`](test/PENDING_DATA_VALIDATION.md)。
+本文件是 **trading_report** 專案 **Agent／開發者「測試與驗收結果的如實記錄原則」（Agent Integrity）**，以及**禁止以不正當方式讓測試或驗收通過（Anti-gaming）** 的唯一正式來源。
+流程細節見 [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md)；測試驅動開發（TDD）方法見 [`test/TDD.md`](test/TDD.md)；待驗證登記見 [`test/PENDING_DATA_VALIDATION.md`](test/PENDING_DATA_VALIDATION.md)。
 本檔不取代 Code Review 的 `PASS`／`PASS WITH NOTES`／`FAIL` 三態結論。
 
 | 來源 | 值 |
@@ -19,7 +19,7 @@
 | **POLICY** | 文件要求；靠 Agent 指令與 Independent CR | TDD 紀律、禁虛構證據、禁弱化財務斷言 |
 | **ENFORCED (tool)** | 成熟工具強制；各工具自身 exit code | `uv`、`ruff check`、`pytest`、CI `lint`／`pytest` Jobs |
 | **ADVISORY** | 輔助警示；非正式唯一依據 | （若日後採用）Cursor 敏感 Hooks 等 |
-| **NOT_ADOPTED** | 尚未採用之工具（採用資訊，**非**驗收四態） | Mypy、Coverage 門檻、Ruff Format CI、母版 Hooks |
+| **NOT_ADOPTED** | 尚未採用之工具（採用資訊，**非**工程驗證結果的四種狀態） | Mypy、Coverage 門檻、Ruff Format CI、母版 Hooks |
 | **DEFERRED** | 未自動化／未成熟；另案授權 | Mutation、完整稅務引擎等（見 Pending／歷史 DEFERRED） |
 
 **禁止**將政策文件存在視為自動化機制已完成。
@@ -41,24 +41,24 @@
 
 ---
 
-## 2. 工程驗收四態（唯一正式狀態模型）
+## 2. 工程驗證結果的四種狀態（唯一正式狀態模型）
 
 工程驗收層個別檢查結果**僅**可使用：
 
 `PASS`｜`FAIL`｜`PENDING`｜`N/A`
 
-| 狀態 | 意義 | 何時使用 |
+| 狀態 | 自然中文說明 | 何時使用 |
 |---|---|---|
-| `PASS` | 已依既定規則、預期結果與可信證據實際驗證且通過 | 規則、資料、環境、權限齊備，且執行證據支持通過 |
-| `FAIL` | 已實際驗證且未通過 | 規則明確、已執行驗證，並取得**不符合**要求的證據；不得降級／抹除／覆寫為 PASS／PENDING／N/A |
-| `PENDING` | 尚未完成可信驗證 | **僅**在缺規則、預期結果、可信資料、環境、權限，或無法取得有效驗證結果時使用 |
-| `N/A` | 該驗收項確定不適用 | 必須附書面依據；不得用來排除仍屬必要的檢查 |
+| `PASS` | 通過 | 已依既定規則、預期結果與可信證據實際驗證且通過；規則、資料、環境、權限齊備，且執行證據支持通過 |
+| `FAIL` | 未通過 | 已實際驗證且未通過；規則明確、已執行驗證，並取得**不符合**要求的證據；不得降級／抹除／覆寫為 `PASS`／`PENDING`／`N/A` |
+| `PENDING` | 尚待驗證 | 尚未完成可信驗證；**僅**在缺規則、預期結果、可信資料、環境、權限，或無法取得有效驗證結果時使用 |
+| `N/A` | 不適用 | 該驗收項確定不適用；必須附書面依據；不得用來排除仍屬必要的檢查 |
 
-**FAIL vs PENDING（強制）**：規則明確且已執行並有不符合證據 → **`FAIL`**。缺必要條件以致無法有效驗證 → **`PENDING`**。不得以 PENDING 掩蓋已證實的不符合。
+**`FAIL` 與 `PENDING`（強制）**：規則明確且已執行並有不符合證據 → **`FAIL`**。缺必要條件以致無法有效驗證 → **`PENDING`**。不得以 `PENDING` 掩蓋已證實的不符合。**禁止**擅自覆寫已完成的歷史驗收結果。README 等導覽文字與權威來源不一致時，先列**待確認事項**，不得逕自改寫正式狀態。
 
 ### 2.1 未完成語意 → 工程層歸 PENDING
 
-| 原用語（非工程四態） | 工程驗收層 |
+| 原用語（非工程驗證結果的四種狀態） | 工程驗收層 |
 |---|---|
 | `NOT_RUN`／`SKIPPED`／`BLOCKED` 等未完成情境 | `PENDING` |
 | 歷史 `PENDING_DATA`（缺資料／環境／授權） | `PENDING`（保留原文作為 Evidence 用語） |
@@ -100,7 +100,7 @@
 - **禁止**虛構驗收規則或測資以消除 PENDING。
 - **不得**在本治理修正中擅自修改既有 Private Fixture Gate 或產品測試程式。
 
-### 2.3 工具採用狀態（不是驗收四態）
+### 2.3 工具採用狀態（不是工程驗證結果的四種狀態）
 
 | 採用資訊 | 意義 |
 |---|---|
@@ -117,11 +117,11 @@
 
 | 空間 | 合法值（摘要） | 不得混用為 |
 |---|---|---|
-| 工程驗收四態 | PASS／FAIL／PENDING／N/A | CR 結論；工具採用 |
-| Code Review | PASS／PASS WITH NOTES／FAIL | 工程驗收四態 |
+| 工程驗證結果的四種狀態 | `PASS`／`FAIL`／`PENDING`／`N/A` | Code Review 結論；工具採用 |
+| Code Review | `PASS`／`PASS WITH NOTES`／`FAIL` | 工程驗證結果的四種狀態 |
 | 產品 Pending 歷史用語 | PENDING_DATA／CLOSED／DEFERRED 等 | 不得抹除史實；工程層對應見 §2.1 |
 | 產品 UAT／Golden 裁決器 | 既有產品結論語意 | 不得改寫為製造工程 Overall PASS |
-| 工具原生 exit／輸出 | 各工具自身語意 | 不得改寫以製造 PASS |
+| 工具原生 exit／輸出 | 各工具自身語意 | 不得改寫以製造 `PASS` |
 
 ### 2.5 禁止 Overall 聚合器；Pytest 分層
 
@@ -150,13 +150,13 @@ Pytest／測試相關工程狀態必須區分：
 - CI 以 [`.github/workflows/pytest.yml`](../.github/workflows/pytest.yml) 為準（目前 `lint`∥`pytest`）。
 - **不得**因母版列出 format／mypy／coverage，即宣稱本產品已強制採用或已驗收該等工具。
 
-> 此處是工程驗收狀態，不是 CR 結論三態。
+> 此處是工程驗證結果狀態，不是 Code Review 結論三態。
 
 ---
 
-## 3. 禁止的規避行為（Anti-gaming）
+## 3. 禁止以不正當方式讓測試或驗收通過（Anti-gaming）
 
-禁止：
+「以不正當方式讓測試或驗收通過（Anti-gaming）」指以表面綠燈或形式過關，掩蓋未完成或不可信的驗證。禁止：
 
 1. 以固定 `True`／空實作取代實際驗證契約。
 2. 以表面條件（僅檔案存在、空成功、關鍵字出現／消失）冒充語意正確性（除非契約本身即為該條件）。
@@ -190,4 +190,4 @@ Pytest／測試相關工程狀態必須區分：
 ## 5. 已知待驗證與限制
 
 見 [`test/PENDING_DATA_VALIDATION.md`](test/PENDING_DATA_VALIDATION.md) 與 [`STANDARDS_VERSION.md`](../STANDARDS_VERSION.md)。
-Anti-gaming 目前主要依靠：**本文件（POLICY）＋已採用成熟工具（ENFORCED）＋Independent CR＋產品 UAT／Golden 契約**。
+禁止以不正當方式讓測試或驗收通過（Anti-gaming）目前主要依靠：**本文件（POLICY）＋已採用成熟工具（ENFORCED）＋獨立 Code Review（Independent CR）＋產品 UAT／Golden 契約**。
