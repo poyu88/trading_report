@@ -957,7 +957,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 |---|---|
 | 狀態 | **CLOSED WITH NOTES**（TDD_STATUS §1.101）；Owner Final Acceptance **ACCEPTED**；原 Candidate **`d5c036d`**／首次 UAT BLOCKED／Independent CR／Delta CR 史保留 |
 | 產品隔離 | 台股與複委託產品、DB、財務政策隔離；CLI／選單不得把 CB 寫入台股 `--db`／`trading.db`，亦不得把台股寫入 CB DB |
-| 產品選擇 | `workflow menu` 進入後先選產品線：`1` 台股、`2` 複委託、`0` 離開；台股子選單保留既有 0～10 行為與文案（不弱化） |
+| 產品選擇 | `workflow menu` 進入後先選產品線：`1` 台股、`2` 複委託、`0` 離開。**互動主選單編號以 FR-18（§10.7）為準**（Owner 核准重新編號；既有功能能力與非互動 CLI **不弱化**）。歷史「台股 0～10」文案僅作結案史，不再作為現行契約 |
 | 複委託 DB | 開發模式一律 `--cb-db` 或 `COMPLEX_BROKERAGE_DB_PATH`；經 `assert_cb_isolated_db_path`；**拒絕**正式 TW／CB DB。正式模式僅允許 `data/complex_brokerage.db`，並拒絕台股正式路徑。Stage 6 當時不授權正式 Migration；其後正式空庫啟用見 §9.3 現行說明 |
 | 非互動 CLI | 頂層 `cb`：`db init`、`import preview`／`apply`、`match fifo`、`report finance`／`annual`／`stock`；券商／帳戶以 `--broker`＋`--account`（或既有帳戶列表）正確傳至服務層 |
 | 匯入 | 預覽＝`preview_cb_import`（零 DB 寫入）；套用＝確認後 `apply_cb_import`；取消／拒絕確認不入庫；選單須提示格式／Profile，並支援手動路徑或本機私人 Sample Gate 選項 |
@@ -1267,14 +1267,14 @@ uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 
 uv run python -m backend.cli --db data/uat/example/copy.db report annual --year 2025 --all-accounts --allow-partial --output-dir output/uat_example
 ```
 
-**Stage 2（CLOSED WITH NOTES；見 §1.51）**：於既有 `workflow menu` 新增選項 8／9（保留既有 0～7 編號）；重用 `match_fifo_for_account`／`generate_annual_detail_report`；支援範圍 Preview＋嚴格 y/Y／n/N 確認、多年度批次、完整／Allow Partial、輸出資料夾與防覆寫。選單層**不**重實作投影／財務／FIFO／Writer。業務阻擋可續跑；全域／未知停止。不得靜默切換 Allow Partial；不得暗中執行 FIFO。
+**Stage 2（CLOSED WITH NOTES；見 §1.51）**：歷史曾於台股子選單新增選項 8／9；**現行**互動編號以 §10.7（FR-18）為準（FIFO＝5、年度＝9）。重用 `match_fifo_for_account`／`generate_annual_detail_report`；支援範圍 Preview＋嚴格 y/Y／n/N 確認、多年度批次、完整／Allow Partial、輸出資料夾與防覆寫。選單層**不**重實作投影／財務／FIFO／Writer。業務阻擋可續跑；全域／未知停止。不得靜默切換 Allow Partial；不得暗中執行 FIFO。
 
 ### 10.6 個股全歷史報表（FR-13 Stage 5；見 §9.2.7）
 
 | 項目 | 契約 |
 |---|---|
 | 指令 | `report stock`（隔離 DB）；參數見 §9.2.7 |
-| 選單 | `workflow menu` 選項 **10**；重用 Stage 4 匯出 API；不重實作財務／FIFO／Writer |
+| 選單 | `workflow menu` 共通編號 **10**（FR-18 §10.7；歷史曾為台股子選單 10）；重用 Stage 4 匯出 API；不重實作財務／FIFO／Writer |
 | 失敗 | 選股互斥／非法 layout／無效 as_of／名稱無命中或歧義（CLI）／隔離閘／完整模式 blocking → Exit ≠ 0 |
 | 成功 | 寫出 XLSX；stdout 列出路徑；Allow Partial 時可辨識 DRAFT；零 DB 寫入 |
 
@@ -1285,6 +1285,25 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --symbol
 uv run python -m backend.cli --db data/uat/example/copy.db report stock --name 台積 --allow-partial --output-dir output/uat_example
 uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-symbols --layout per_stock --output-dir output/uat_example
 ```
+
+### 10.7 統一 CLI Shell／單層主選單（FR-18 Stage 1）
+
+> **狀態（2026-12-15）**：Stage 1＝共用 Shell／Catalog／TW·CB Adapter（`fr18_stage1_unified_cli_shell`）。Stage 2＝CB 批次／UX 對齊（`fr18_stage2_cb_batch_ux`）。Stage 3＝D-04／D-05／D-09 契約落地＋Candidate Freeze（`fr18_stage3_contract_freeze`）。**不**改變非互動 CLI JSON／Exit；**不**重寫 FIFO／財務；**不**開發 VP-TR-009；**不**標 FR-18 Final Acceptance。
+
+| 項目 | 契約 |
+|---|---|
+| 架構 | 共用 CLI Shell＋共用選單定義＋產品 Adapter；**禁止**再維護兩套平行主選單 |
+| 權威選單定義 | `backend/cli_shell/menu_catalog.py`（編號／標題／區塊） |
+| 產品選擇 | `1` 台股、`2` 複委託、`0` **離開程式** |
+| 產品主選單 0 | **返回產品選擇**（TW／CB 相同；D-02） |
+| 呈現 | 單層；三大分類僅區塊標題／分隔／留白；直接輸入 0～13 |
+| 共通編號 | 1 批次匯入；2 單一預覽；3 交易模板；4 匯入來源；5 FIFO；6 財務投影；7 對帳異常；8 匯出交易；9 年度報表；10 個股報表；11 設定；12 完整路徑；13 備份；0 返回產品選擇 |
+| N/A | 僅無核准產品契約時明示（例：CB 模板／標準 CSV）；**不得**將尚待實作誤標 N/A；**不得**以 TW 模板冒充 CB |
+| CB Stage 2 | 批次掃描／多選／Preview／原件移置（`imported/<券商>/`）；內部 archive（copy）與移置（move）分列；移置失敗不回滾入帳；FIFO freshness＝current／stale／missing；多年年報共用 as_of；個股選股；對帳異常唯讀；完整路徑 |
+| Stage 3（D-04／05／09） | TW #6／#7＝重用 `project_margin_finance_for_account`／`build_audit` 唯讀入口；TW／CB #13＝`backup_database` 產品備份（明示 ≠ 工程永久封存／BACKUP_INDEX）；設定檔共用＋`cb.` 前綴＋未知鍵保留；TW 既有鍵語意不變 |
+| 匯出路徑 | `ensure_output_dir`：路徑安全閘**先於** mkdir（D-08）；保留 FR-19 雙簿安全契約 |
+| 非互動 | `workflow scan`／`apply-batch`、`cb import` 等 JSON stdout／Exit Code **凍結** |
+| 正式模式 | 不得提供私人 Sample／TEST_ONLY 快捷入口 |
 
 ## 11. ACID、備份與資料保護
 

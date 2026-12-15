@@ -115,6 +115,9 @@ def test_production_menu_allows_cb_when_tw_formal_db_missing(
     formal_cb.write_bytes(b"")
     _patch_formal_paths(monkeypatch, formal_tw, formal_cb)
     monkeypatch.setattr("backend.cli.clear_terminal_if_tty", lambda: None)
+    monkeypatch.setattr(
+        "backend.cli_shell.menu_shell.clear_terminal_if_tty", lambda: None
+    )
     monkeypatch.setattr("backend.cli._tw_wait_return", lambda *_a, **_k: None)
     monkeypatch.setattr("backend.cli._cb_wait_return", lambda *_a, **_k: None)
     answers = iter(["2", "0", "0"])
@@ -139,6 +142,9 @@ def test_production_menu_checks_tw_db_only_when_tw_selected(
     formal_cb.write_bytes(b"")
     _patch_formal_paths(monkeypatch, formal_tw, formal_cb)
     monkeypatch.setattr("backend.cli.clear_terminal_if_tty", lambda: None)
+    monkeypatch.setattr(
+        "backend.cli_shell.menu_shell.clear_terminal_if_tty", lambda: None
+    )
     monkeypatch.setattr("backend.cli._tw_wait_return", lambda *_a, **_k: None)
     monkeypatch.setattr("backend.cli._cb_wait_return", lambda *_a, **_k: None)
     answers = iter(["1", "0"])
@@ -161,6 +167,9 @@ def test_production_menu_checks_cb_db_only_when_cb_selected(
     formal_tw.write_bytes(b"")
     _patch_formal_paths(monkeypatch, formal_tw, formal_cb)
     monkeypatch.setattr("backend.cli.clear_terminal_if_tty", lambda: None)
+    monkeypatch.setattr(
+        "backend.cli_shell.menu_shell.clear_terminal_if_tty", lambda: None
+    )
     monkeypatch.setattr("backend.cli._tw_wait_return", lambda *_a, **_k: None)
     monkeypatch.setattr("backend.cli._cb_wait_return", lambda *_a, **_k: None)
     answers = iter(["2", "0"])

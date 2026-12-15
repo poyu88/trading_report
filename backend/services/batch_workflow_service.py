@@ -68,20 +68,39 @@ class ImportArchiveConfig:
     failed_dir_name: str = "failed"
 
 
+_KNOWN_SETTINGS_KEYS = frozenset(
+    {"input_dir", "output_dir", "default_accounts", "archive"}
+)
+_CB_SETTINGS_PREFIX = "cb."
+
+
 @dataclass
 class WorkflowUserSettings:
-    """私人本機預設（不得提交 Git）。"""
+    """私人本機預設（不得提交 Git）。
+
+    CB 專屬鍵以 ``cb.`` 前綴存於同一檔（D-09）；未知鍵寫回時原樣保留。
+    """
 
     input_dir: str = ""
     output_dir: str = ""
     default_accounts: dict[str, str] = field(default_factory=dict)
     archive: ImportArchiveConfig = field(default_factory=ImportArchiveConfig)
+    cb_keys: dict[str, Any] = field(default_factory=dict)
+    unknown_keys: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.input_dir:
             self.input_dir = str(formal_input_dir(production=False))
         if not self.output_dir:
             self.output_dir = str(formal_output_dir(production=False))
+
+    def cb_get(self, key: str) -> Any | None:
+        """讀取 CB 專屬鍵（不含 ``cb.`` 前綴）。"""
+        return self.cb_keys.get(key)
+
+    def cb_set(self, key: str, value: Any) -> None:
+        """寫入 CB 專屬鍵（不含 ``cb.`` 前綴；存檔時加前綴）。"""
+        self.cb_keys[str(key)] = value
 
 
 @dataclass(frozen=True)
@@ -149,6 +168,8 @@ def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:
             output_dir=str(formal_output_dir(production=production)),
         )
     data = json.loads(settings_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        data = {}
     archive_raw = data.get("archive") or {}
     archive = ImportArchiveConfig(
         auto_move_success=bool(archive_raw.get("auto_move_success", True)),
@@ -167,6 +188,15 @@ def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:
 
     raw_in = data.get("input_dir") or formal_input_dir(production=production)
     raw_out = data.get("output_dir") or formal_output_dir(production=production)
+    cb_keys: dict[str, Any] = {}
+    unknown_keys: dict[str, Any] = {}
+    for key, value in data.items():
+        if key in _KNOWN_SETTINGS_KEYS:
+            continue
+        if isinstance(key, str) and key.startswith(_CB_SETTINGS_PREFIX):
+            cb_keys[key[len(_CB_SETTINGS_PREFIX) :]] = value
+        else:
+            unknown_keys[str(key)] = value
     return WorkflowUserSettings(
         input_dir=str(
             guard_operational_path(
@@ -180,6 +210,8 @@ def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:
         ),
         default_accounts={str(k): str(v) for k, v in accounts.items()},
         archive=archive,
+        cb_keys=cb_keys,
+        unknown_keys=unknown_keys,
     )
 
 
@@ -200,12 +232,18 @@ def save_workflow_settings(
     )
     guard_operational_path(settings_path, production=production, label="settings")
     settings_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
+    payload: dict[str, Any] = {
         "input_dir": settings.input_dir,
         "output_dir": settings.output_dir,
         "default_accounts": settings.default_accounts,
         "archive": asdict(settings.archive),
     }
+    for key, value in settings.cb_keys.items():
+        payload[f"{_CB_SETTINGS_PREFIX}{key}"] = value
+    for key, value in settings.unknown_keys.items():
+        if key in _KNOWN_SETTINGS_KEYS or key.startswith(_CB_SETTINGS_PREFIX):
+            continue
+        payload[key] = value
     settings_path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

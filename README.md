@@ -293,7 +293,7 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 2. **FIFO**（`cb match fifo`）與 **財務預覽**（`cb report finance`）。
 3. **年度／個股 Excel**（`cb report annual`／`stock`）。
 4. **獨立 DB** init 與正式／開發路徑防護。
-5. 互動產品選單可進入複委託操作（能力範圍以現行選單與 `cb` 子命令為準；批次掃描／多檔選取等與台股對齊項見 FR-18，**尚未實作**）。
+5. 互動產品選單可進入複委託操作（FR-18：批次掃描／多檔選取／原件移置、財務／對帳、產品備份、`cb.` 設定鍵等；CB #3／#8 維持 N/A）。
 
 ### 7.3 Owner 正式使用觀察（2026-12-11；非本輪 Agent 重驗）
 
@@ -608,73 +608,35 @@ FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發
 
 ---
 
-### FR-17 — TW／CB 年度報表跨年度完整呈現（P1）｜Stage 2 Candidate Freeze
+### FR-17 — TW／CB 年度報表跨年度完整呈現（P1）｜CLOSED WITH NOTES
 
-權威：PRD FR-17、SPEC §9.6。Baseline master **`a100e4f`**；分支 `feat/fr17-cross-year-reports`。
+工程結案：PR [#43](https://github.com/poyu88/trading_report/pull/43) MERGED；master **`4935b12`**；CI SUCCESS。永久封存／私人 UAT＝**PENDING**。**不重開**。權威：PRD FR-17、SPEC §9.6。
 
 - 共同報表截止日（預設 today；多年度批次共用且只解析一次）；**不以**各買入年年底限制賣出。
 - CLI／選單可指定共同 as_of；完整投影後依**原始買入年**歸屬。
 - 僅最新有效**持久化** FIFO Run；報表不重跑 FIFO；CB 禁止記憶體重算替代。
 - 財務閘在年篩前；未歸屬例外標示且批次不重複計入；零 DB 寫入。
-- 合成樣本：`output/uat_fr17_stage2/`。**不**提前 FR-18／19。
+- 合成樣本：`output/uat_fr17_stage2/`。
 
 ---
 
-### FR-18 — 統一 CLI 架構與操作契約（P1）｜DEFERRED／NOT IMPLEMENTED
+### FR-18 — 統一 CLI 架構與操作契約（P1）｜Stage 3 Candidate Freeze（待 Independent CR）
 
-台股 CLI 較完整，複委託缺少多項共通操作。未來採**共用 CLI Shell／共用操作元件＋產品專屬 Adapter**，不再各自維護完整互動選單。
+台股／複委託採**共用 CLI Shell＋共用選單定義＋產品 Adapter**（`backend/cli_shell/`）；**不再**各自維護平行主選單。權威編號／標題見 `menu_catalog.py` 與 SPEC §10.7。
+
+**Baseline**：`0703031`（含 FR-19 Merge）。**Stage 1**：Shell／Adapter。**Stage 2**：CB 批次／原件移置／FIFO freshness／多年／選股。**Stage 3**：D-04／D-05／D-09 落地（TW #6／#7／#13、CB #13、`cb.` 設定）；Candidate Freeze（**非** Final Acceptance／CLOSED）。
 
 #### 18.1 統一介面權威規格
 
-正式開發前建立共通 CLI 介面權威 MD（暫定 `docs/CLI_INTERFACE_SPEC.md`）。  
-先核對既有文件架構；若已有適合權威文件則**優先擴充**，不重複建立。
+優先擴充 README／SPEC／PRD；**不**另立重複完整規範。選單定義集中於 `backend/cli_shell/menu_catalog.py`。
 
-規範：所有現有及未來交易產品的選單、操作流程、提示、範圍選擇、預覽、確認、結果及例外處理；共通功能重用相同元件，並建立共通契約測試。
+#### 18.2 單層主選單（Owner 裁示；D-01／D-02）
 
-#### 18.2 單層主選單（Owner 最新裁示；取代舊版分層子選單）
-
-台股、複委託及未來新增產品**統一採用單層主選單**（**不是**先選三大業務區塊再進入子選單）。
-
-呈現方式：
-
-- 使用**區塊標題、分隔線及適當留白**，在同一主選單上區分三大業務分類：
-  1. 交易資料匯入管理  
-  2. 交易資料匯出及報表管理  
-  3. 系統設定及維護  
-- **所有功能直接列於同一主選單**；使用者直接輸入功能編號，不必先選擇業務分類。
-- 各產品共通功能的**名稱、編號、排列順序、提示及操作流程應一致**。
-- 保留各業務功能必要的檔案、帳戶、年度、商品選擇及 Preview／確認流程。
-- 主選單 **0** → 返回產品選擇；最外層產品選單 **0** → 離開程式。
-- 產品不適用功能須明確說明，**不**任意改變共通選單編號。
-- 未來優先使用共用 CLI Shell、選單定義及呈現元件，避免各產品重複實作。
-- 將上述規則納入未來統一 CLI 介面權威 MD 及契約測試。
-- **不**改變非互動 CLI 指令、JSON stdout、財務契約及正式／測試隔離規則。
-
-功能清單（單層呈現；預留／評估項≠本輪已授權開發）：
-
-**交易資料匯入管理**
-
-- 批次匯入交易資料  
-- 單一檔案預覽  
-- 產生空白標準交易模板  
-- 查詢匯入來源及追溯  
-- 預留：交易更正、庫存補登  
-
-**交易資料匯出及報表管理**
-
-- FIFO 配對更新  
-- 財務投影與驗證  
-- 對帳異常查詢  
-- 匯出交易資料  
-- 年度 FIFO 交易報表  
-- 個股全歷史交易報表  
-
-**系統設定及維護**
-
-- 設定預設值  
-- 顯示完整路徑  
-- 資料庫備份  
-- 評估：資料庫資訊、完整性檢查、系統版本資訊  
+- 三大分類僅**視覺分組**（區塊標題／分隔／留白）；同一畫面直接列 1～13。
+- 產品主選單 **0** → 返回產品選擇；最外層 **0** → 離開程式。
+- 共通編號（核准）：1 批次匯入；2 單一預覽；3 交易模板；4 匯入來源；5 FIFO；6 財務投影；7 對帳異常；8 匯出交易；9 年度報表；10 個股報表；11 設定；12 完整路徑；13 備份。
+- 無契約功能明示不適用（CB 模板／標準 CSV＝N/A）；尚待實作**不得**誤標 N/A。
+- **不**改變非互動 CLI、JSON stdout、財務／FIFO 契約及正式／測試隔離。
 
 #### 18.3 複委託匯入比照台股｜DEFERRED／NOT IMPLEMENTED
 
@@ -711,13 +673,14 @@ FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發
 
 ---
 
-### FR-19 — TW／CB Excel 報表規格整合（P1）｜Stage 2 Candidate Freeze
+### FR-19 — TW／CB Excel 報表規格整合（P1）｜CLOSED WITH NOTES
 
 交易明細吸收複委託優點；統計摘要以台股為基準擴充。
-Stage 0 契約（含四項 Owner 裁決）**已核准**（2026-12-15）；Stage 1／2 見 SPEC §9.7。
 CLI／選單：`--report-version legacy|v2`（預設 legacy）。權威欄序：`backend/reports/field_schema_v2.py`／CB 對應模組。
 
-**前案**：FR-17 **CLOSED WITH NOTES**（PR #43／`4935b12`）；不重開 FR-16／17。
+**工程結案（2026-12-15）**：PR [#44](https://github.com/poyu88/trading_report/pull/44) MERGED；Merge／master tip **`0703031`**；PR CI `49492895699`／master CI `49493803959` SUCCESS（859 passed／10 skipped）。Accepted tip `7a27078`；Candidate `dfb5587`。N-01 ACCEPTED NOTE（共通匯出 mkdir；見 FR-18 D-08）。私人／正式 UAT、永久封存／INDEX＝**PENDING**。**不重新開啟** FR-16／17／19。
+
+**前案**：FR-17 **CLOSED WITH NOTES**（PR #43／`4935b12`）。
 
 #### 19.1 台股交易明細
 

@@ -76,37 +76,32 @@ def _seed_unmatched_sell(tmp_path: Path) -> Path:
 
 
 def test_s6_main_menu_option_numbers_right_aligned_width_2() -> None:
-    """主選單 0～9 兩字元寬靠右（前方一空格），與 10 對齊；名稱不變。"""
+    """FR-18：共用編號靠右對齊；單層選單定義於 catalog（能力不弱化）。"""
     from backend import cli as cli_mod
     from backend.cli import _menu_option_label
+    from backend.cli_shell.menu_catalog import product_menu_titles
+    from backend.cli_shell.menu_render import render_unified_main_menu_lines
 
     assert _menu_option_label(1, "批次匯入交易資料") == " 1. 批次匯入交易資料"
-    assert _menu_option_label(9, "年度 FIFO 交易報表") == " 9. 年度 FIFO 交易報表"
-    assert _menu_option_label(10, "個股全歷史交易報表") == "10. 個股全歷史交易報表"
-    assert _menu_option_label(0, "離開程式") == " 0. 離開程式"
+    assert _menu_option_label(9, "年度交易報表") == " 9. 年度交易報表"
+    assert _menu_option_label(10, "個股全歷史報表") == "10. 個股全歷史報表"
+    assert _menu_option_label(0, "返回產品選擇") == " 0. 返回產品選擇"
 
-    src = inspect.getsource(cli_mod._run_tw_workflow_menu)
-    expected_titles = [
-        (1, "批次匯入交易資料"),
-        (2, "單一檔案預覽（不入帳）"),
-        (3, "匯出交易資料"),
-        (4, "產生空白標準交易模板"),
-        (5, "查詢匯入來源追溯"),
-        (6, "設定預設值"),
-        (7, "顯示完整路徑"),
-        (8, "FIFO 配對更新"),
-        (9, "年度 FIFO 交易報表"),
-        (10, "個股全歷史交易報表"),
-        (0, "離開程式"),
-    ]
-    for num, title in expected_titles:
-        assert f'_menu_option_label({num}, "{title}")' in src
-    # 不得再使用未對齊的舊主選單字面量
-    assert 'print("1. 批次匯入交易資料")' not in src
-    assert 'print("10. 個股全歷史交易報表")' not in src
-    # FR-14：產品選擇層仍存在
+    titles = product_menu_titles(product="TW")
+    assert titles[1] == "批次匯入交易資料"
+    assert titles[5] == "FIFO 配對更新"
+    assert titles[9] == "年度交易報表"
+    assert titles[10] == "個股全歷史報表"
+    assert titles[0] == "返回產品選擇"
+    text = "\n".join(render_unified_main_menu_lines())
+    assert " 1. 批次匯入交易資料" in text
+    assert "10. 個股全歷史報表" in text
+    tw = inspect.getsource(cli_mod._run_tw_workflow_menu)
+    assert "run_product_main_menu" in tw
+    # FR-14：產品選擇層仍存在；最外層 0＝離開
     root = inspect.getsource(cli_mod._run_workflow_menu)
     assert "台股" in root and "複委託" in root
+    assert "離開程式" in root
 
 
 def test_s6_stock_mode_prompts_clarify_fifo_not_settlement() -> None:
