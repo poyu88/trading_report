@@ -3169,3 +3169,15 @@ uv run pytest -v --tb=line
 | §2.9.1 | Owner 明確同意申請純文件例外；Independent Delta Review 核對後始得裁決 N/A；此前本機完整 Regression **PENDING** |
 | Candidate Freeze | 本機 Commit 後登錄 tip；未授權 Push／PR／Merge |
 | 下一步 | Independent Delta Review（ENG-GOV-DELTA-02） |
+
+### 1.144 README Release Lifecycle（§6.6；純文件）
+
+| 欄位 | 內容 |
+|---|---|
+| 日期 | 2026-12-15 |
+| Base | `b45ecc4`（origin/master） |
+| 範圍 | 純文件；不改產品碼／測試／腳本入庫／依賴／CI／Schema／Release Tag |
+| 變更 | README §6.2 變數說明、§6.3 安全路徑範例、§6.6 Stage A～E；SECURITY／Workflow／AGENTS 交叉引用；帳號用語去綁定 |
+| §2.9.1 | Owner 同意申請；Independent Delta Review 前本機完整 Regression **PENDING** |
+| 啟動模板 | 僅授權 Workspace 交付；不入 Repository |
+| 下一步 | Candidate Freeze → Independent Delta Review |

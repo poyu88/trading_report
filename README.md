@@ -6,7 +6,7 @@
 >
 > **正式整合基準**：遠端 `origin/master`。開發前應核對本機 HEAD、目前分支及 `origin/master`；**不得**假定本機與遠端永遠一致，也**不得**將歷史交接 SHA 誤認為最新正式整合基準。
 >
-> **最後已驗收基準**：`9a4e7fe`（`origin/master`）。本輪 ENG-GOV-DELTA-02 為純文件治理增量。
+> **最後已驗收基準**：`b45ecc4`（`origin/master`；含 ENG-GOV-DELTA-02）。本輪為 README Release Lifecycle 純文件增量。
 >
 > 本 README 為產品使用手冊／架構導覽／工程交接入口。Roadmap 為需求交接紀錄，**尚非**取代 PRD／SPEC 的正式實作契約。
 >
@@ -19,7 +19,7 @@
 3. [技術架構、模組與資料流](#3-技術架構模組與資料流)
 4. [系統需求與環境安裝](#4-系統需求與環境安裝)
 5. [專案目錄與正式／開發區分](#5-專案目錄與正式開發區分)
-6. [正式 CLI 啟動與日常使用](#6-正式-cli-啟動與日常使用)
+6. [正式 CLI 啟動與日常使用](#6-正式-cli-啟動與日常使用)（含 [§6.6 Release 更新](#66-release-版本更新啟動腳本切換與回復)）
 7. [現有功能與操作流程（Current Features）](#7-現有功能與操作流程current-features)
 8. [支援券商、帳單格式與標準模板](#8-支援券商帳單格式與標準模板)
 9. [券商辨識、帳戶解析與跨產品隔離](#9-券商辨識帳戶解析與跨產品隔離)
@@ -208,7 +208,7 @@ trading_report/
 | 層 | 含義 | 公開文件寫法 |
 |---|---|---|
 | **正式資料根** | `TRADING_REPORT_PRIVATE_ROOT`；含 `data/`／`input/`／`output/` 等契約布局 | **僅**環境變數名稱或相對布局；**禁止**寫入實體絕對路徑 |
-| **Release 執行根** | 已驗收程式樹與 venv（與資料根分離） | `%USERPROFILE%\PrivateData\trading_report_release`（正式環境等價：`C:\Users\billh\PrivateData\trading_report_release`） |
+| **Release 執行根** | 已驗收程式樹與 venv（與資料根分離） | `%USERPROFILE%\PrivateData\trading_report_release`（通用寫法；**不**綁定特定 OS 帳號） |
 | Repository／授權 Workspace | 開發與工程證據 | 依 Workflow／Backup Policy；**不是**正式營運資料根 |
 
 現行 Release 部署資訊（Owner 已確認；**非**完整業務驗收）：
@@ -227,14 +227,34 @@ trading_report/
 
 ### 6.2 正式啟動腳本（建議日常入口）
 
-啟動模板由 **Release 部署作業**交付（工程證據可暫存於授權 Workspace）；**不**納入本 Repository Candidate，本輪**不**新增任何可執行腳本。Owner 既有正式資料根之 `launch.ps1`／既有模板**不得**由 Agent 刪除或改寫。
+啟動模板由 **Release 部署作業**交付（工程證據可暫存於授權 Workspace）；**不**納入本 Repository；Agent **不**新增可執行腳本至 Git。Owner 既有正式資料根之 `launch.ps1`／既有模板**不得**由 Agent 讀取、刪除或改寫。完整版本更新流程見 [§6.6](#66-release-版本更新啟動腳本切換與回復)。
 
 Owner 已核准操作契約：
 
-1. 將部署作業交付之啟動範本置於**正式資料根**（可命名為 `launch.ps1`；正式複本勿提交 Git）。
-2. 腳本以 `$PSScriptRoot` 自動作為 `TRADING_REPORT_PRIVATE_ROOT`。
+1. 將部署作業交付之啟動範本置於**正式資料根**（可命名為 `launch.ps1` 或版本專屬檔名；正式複本勿提交 Git）。
+2. 腳本以 `$PSScriptRoot` 自動作為 `TRADING_REPORT_PRIVATE_ROOT`（**永遠**不寫入正式資料實體路徑）。
 3. **僅** Process 層注入環境變數；**不**設定 User／Machine 層；**不**需要額外 `.env`。
 4. Release 版本更新採**並存**目錄，不覆蓋舊版。
+
+#### 啟動腳本頂部設定（Owner 可編輯）
+
+通用文件建議寫法（不綁定特定 OS 帳號）：
+
+```powershell
+$ReleaseRoot = Join-Path $env:USERPROFILE "PrivateData\trading_report_release"
+$AppDirName = "9a4e7fe"   # 每次 Release 改為新版目錄名
+$VenvRel = "legacy_venv_e20be31\Scripts\python.exe"  # 依已核驗環境調整
+$PrivateRoot = $PSScriptRoot  # 永遠自動取得；勿改成正式資料絕對路徑
+```
+
+| 變數 | 含義 | 何時修改 |
+|---|---|---|
+| `$ReleaseRoot` | Release 執行根；預設固定於 `%USERPROFILE%\PrivateData\trading_report_release` | 僅當 Owner **另行選址**時修改 |
+| `$AppDirName` | 該次 Release 對應之程式目錄名（例：`9a4e7fe`） | **每次**更新至新版目錄 |
+| `$VenvRel` | 相對 `$ReleaseRoot` 之 Python 路徑 | 依新版依賴／已核驗 Python 環境調整；必要時另建新 venv |
+| `$PrivateRoot` | 正式資料根 | **永遠** `$PSScriptRoot`；禁止寫入正式資料實體路徑 |
+
+腳本典型行為：Process 層設定 `$env:TRADING_REPORT_PRIVATE_ROOT = $PrivateRoot`，將工作目錄切至 `$ReleaseRoot\$AppDirName` 後執行 `--production` CLI。**不得**要求 Owner 向 Agent 提供 `-ShowContext` 的完整私人路徑輸出。
 
 #### 步驟 1：確認啟動脈絡
 
@@ -310,43 +330,55 @@ powershell.exe -NoProfile -File .\launch.ps1
 
 ### 6.3 非互動正式 CLI（進階；仍須已設定外部根）
 
-若 Owner 已在**當前行程**設定 `TRADING_REPORT_PRIVATE_ROOT`，亦可在 Release 執行目錄以 venv Python 呼叫（日常仍建議 `launch.ps1`）：
+日常仍建議以正式資料根之 `launch.ps1` 進入選單。若 Owner 在**當前行程**已設定 `TRADING_REPORT_PRIVATE_ROOT`，亦可呼叫 Release 目錄內已核驗之 Python（**勿**使用受限制開發帳號之 Python／開發 venv）。
+
+**相對路徑注意（契約行為）：**
+
+- `--input-dir input`／`--output-dir output`：工作目錄位於 Release 程式樹且解析結果等於該樹預設 `input`／`output` 時，正式模式會**改映射**到外部根下相對布局。
+- `--file`／多數單一檔與部分 `--output` 參數：相對路徑依**目前工作目錄**解析，**不會**自動改映射到正式資料根。若工作目錄在 Release 執行樹，裸寫 `input\…`／`output\…` 可能指到錯誤位置。
+- 安全寫法：以環境變數組出相對布局（**不**在文件、Diff 或對話中展開正式資料實體路徑）：
 
 ```powershell
-python -m backend.cli --production workflow menu
+# 假設目前行程已有 TRADING_REPORT_PRIVATE_ROOT（例如經 launch.ps1 Process 注入）
+$root = $env:TRADING_REPORT_PRIVATE_ROOT
+if (-not $root) { throw "TRADING_REPORT_PRIVATE_ROOT is not set in this process." }
+$file = Join-Path $root "input\statement.xls"
+$outCsv = Join-Path $root "output\trades.csv"
+$outDir = Join-Path $root "output"
+$backupDir = Join-Path $root "data\backups"
 ```
 
-#### 台股正式常用指令
+#### 台股正式常用指令（示意）
 
-正式庫：`data/trading.db`。來源：`input/`。輸出：`output/`（皆相對正式資料根）。
-正式空庫已存在時，日常不必重跑 `db init`（僅庫缺失或需升級 schema 時使用；升級須另案授權）。
+正式庫相對布局：`data/trading.db`。日常空庫已存在時不必重跑 `db init`（升級須另案授權）。
 
 ```powershell
 python -m backend.cli --production db init
-python -m backend.cli --production import preview --file "input\statement.xls" --profile statement_html_v1
-python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "default" --profile statement_html_v1
+python -m backend.cli --production import preview --file $file --profile statement_html_v1
+python -m backend.cli --production import apply --file $file --broker "群益" --account "default" --profile statement_html_v1
 python -m backend.cli --production workflow apply-batch --input-dir input
 python -m backend.cli --production match fifo --account "default"
-python -m backend.cli --production export trades --account "default" --output "output\trades.csv"
-python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir output
-python -m backend.cli --production report stock --all-symbols --output-dir output
-python -m backend.cli --production report detail --account "default" --output-dir output
-python -m backend.cli --production db backup --output-dir data/backups
+python -m backend.cli --production export trades --account "default" --output $outCsv
+python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir $outDir
+python -m backend.cli --production report stock --all-symbols --output-dir $outDir
+python -m backend.cli --production report detail --account "default" --output-dir $outDir
+python -m backend.cli --production db backup --output-dir $backupDir
 python -m backend.cli --production audit --account "default"
 ```
 
-#### 複委託正式常用指令
+#### 複委託正式常用指令（示意）
 
-正式庫：`data/complex_brokerage.db`。帳戶未另行指定時使用字面標籤 `default`。
+正式庫相對布局：`data/complex_brokerage.db`。帳戶未另行指定時使用字面標籤 `default`。
 
 ```powershell
+$cbFile = Join-Path $root "input\statement.xlsx"
 python -m backend.cli --production cb db init
-python -m backend.cli --production cb import preview --file "input\statement.xlsx"
-python -m backend.cli --production cb import apply --file "input\statement.xlsx" --broker "永豐複委託" --account "default"
+python -m backend.cli --production cb import preview --file $cbFile
+python -m backend.cli --production cb import apply --file $cbFile --broker "永豐複委託" --account "default"
 python -m backend.cli --production cb match fifo --broker "永豐複委託" --account "default"
 python -m backend.cli --production cb report finance --broker "永豐複委託" --account "default"
-python -m backend.cli --production cb report annual --year 2021 --broker "永豐複委託" --account "default" --output-dir output
-python -m backend.cli --production cb report stock --broker "永豐複委託" --account "default" --output-dir output
+python -m backend.cli --production cb report annual --year 2021 --broker "永豐複委託" --account "default" --output-dir $outDir
+python -m backend.cli --production cb report stock --broker "永豐複委託" --account "default" --output-dir $outDir
 ```
 
 ### 6.4 開發模式（摘要）
@@ -374,6 +406,65 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 - 備份後建議 `PRAGMA integrity_check`。
 
 ---
+
+### 6.6 Release 版本更新、啟動腳本切換與回復
+
+本節供未來更換 Implementation Agent／聊天室後，**單憑現行文件**完成部署；不依賴歷史對話。沿用 L0～L4（見 [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md) §2），不另建平行制度。
+
+角色用語（通用文件；**不**綁定固定 OS 帳號）：**Owner**、**Implementation Agent**、**Independent CR Agent**、**Owner Archive Agent**、**受限制的開發帳號**、**具備必要管理權限的可信執行帳號**。管理員權限 **≠** Agent 任務授權（仍須 L0～L4、正式資料隔離、P8／P8a）。
+
+#### 永久資料保護（新 Agent 必讀）
+
+- 正式環境公開文件**僅**明示 Release 執行根（`%USERPROFILE%\PrivateData\trading_report_release`）。
+- **不需要**知道正式資料實體位置即可完成程式部署與啟動模板交付。
+- **禁止**搜尋、探測、列舉、推測或解析正式資料位置；**禁止**列舉 Release 執行根之父目錄。
+- **禁止**要求 Owner 提供正式資料實體路徑；**禁止**讀取既有正式啟動腳本、正式設定或正式 DB。
+- 正式資料根僅以 `TRADING_REPORT_PRIVATE_ROOT` 與相對布局表示；`$PSScriptRoot` 僅供 Owner 正式執行時解析。
+- `-ShowContext` 若含私人位置，完整輸出**僅供 Owner 本機檢查**，不得要求提供給 Agent。
+- 不因更換聊天室、Agent 或 Windows 帳號而放寬上述規範。
+
+#### Stage A — Release 發布
+
+1. 核對已驗收版本、Release Tag、Peeled SHA 與 CI。
+2. **不**移動或覆蓋歷史 Tag。
+
+#### Stage B — 建置正式執行環境
+
+由**經 Owner 授權且具備必要管理與部署權限的可信執行帳號**建置正式環境（**不**綁定特定 OS 帳號名稱）：
+
+1. 在既有 Release 執行根新增**版本專屬**目錄。
+2. **不**覆蓋或刪除舊版。
+3. 核對 Python 及鎖定依賴。
+4. 既有可信 venv 經相容性確認後可重用；需更新依賴時**另建**新版 venv，避免破壞舊版回復能力。
+5. **不**使用受限制開發帳號之 Python 或開發工作區 venv。
+6. 使用**合成資料**完成必要煙測（不碰正式資料）。
+
+#### Stage C — 交付新版啟動模板
+
+1. Implementation Agent 將 `launch.example.ps1` 交付至**授權 Workspace**（**不**提交進 Repository；**不**寫入正式資料根）。
+2. 模板含新版 `$ReleaseRoot`／`$AppDirName`／`$VenvRel`（Release 根優先 `%USERPROFILE%\…` 寫法）。
+3. 正式資料根固定 `$PrivateRoot = $PSScriptRoot`；**不**含正式資料實體路徑。
+4. **不**讀取或修改既有正式啟動腳本；**不**設定 User／Machine 環境變數；**不**另建正式 `.env`。
+
+#### Stage D — Owner 正式切換
+
+1. Owner 親自在正式資料根**保留**舊啟動腳本。
+2. 將新版模板複製至**同一**正式資料根；可先使用版本專屬檔名。
+3. 所有啟動腳本須留在正式資料根，**不得**移至子目錄（以免 `$PSScriptRoot` 語意改變）。
+4. 使用 `-ShowContext` 核對 AppRoot、Python、正式資料根（完整輸出勿回傳 Agent）。
+5. 確認新版與正式 DB 相容性（未確認前勿共用）。
+6. 確認後才切換日常使用的 `launch.ps1`。
+7. 分別進入台股及複委託，以選項 **11／12** 核對正式 input、output 與 DB 路徑。
+8. 重新啟動，確認設定持久保存（證據齊備前維持 PENDING 登記）。
+
+#### Stage E — 回復舊版
+
+1. 保留各版本 Release、venv 及啟動腳本。
+2. 由 Owner 將啟動器切回經核准的舊版本。
+3. 回復前確認 DB 相容性及 Migration 影響。
+4. **不**假設新舊版本可直接共用正式 DB。
+5. 正式資料位置**不**隨程式版本更新而搬移。
+
 
 ## 7. 現有功能與操作流程（Current Features）
 
@@ -564,7 +655,8 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 | 現象 | 可能原因與處理方向 |
 |---|---|
 | 正式庫寫入被拒絕 | 未走 `launch.ps1`／未加 `--production`，或 `TRADING_REPORT_PRIVATE_ROOT` 未設／無效；或路徑不是該產品 reserved DB |
-| `-ShowContext` 的 `resolve` 失敗 | 腳本未放在正式資料根、或 Release／venv 路徑不符；核對 §6.2 步驟 1，勿把資料根指回開發工作區 |
+| `-ShowContext` 的 `resolve` 失敗 | 腳本未放在正式資料根、或 Release／venv 路徑不符；核對 §6.2；勿把資料根指回開發工作區；完整私人輸出勿回傳 Agent |
+| 非互動 `--file` 找不到帳單 | 相對路徑可能解析到 Release 工作目錄；改用 `$env:TRADING_REPORT_PRIVATE_ROOT`＋`Join-Path`（見 §6.3） |
 | input／output 指向開發工作區 | 選單 **12** 確認後以 **11** 改回正式資料根相對路徑；兩產品分開核對 |
 | 報表變 DRAFT／被擋 | 存在 blocking（如賣出早於可沖買進／缺期初）；補核准期初或暫時 `--allow-partial`（不得冒充完整正式檔） |
 | FIFO stale | 匯入或補登後未重跑配對；執行 match 更新 missing／stale |
@@ -869,17 +961,18 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | 項目 | 內容 |
 |---|---|
 | 歷史交接基準（紀錄當時） | `8c35108`（Production Readiness 結案時點；**非**最新正式整合基準） |
-| 最後已驗收基準（本輪文件前） | `9a4e7fe`（`origin/master`；含工作區治理／FR-18 結案） |
+| 最後已驗收基準（本輪文件前） | `b45ecc4`（`origin/master`；ENG-GOV-DELTA-02 已結案） |
 | 開發前核對 | 本機 HEAD、目前分支、`origin/master`；**不**假定本機與遠端永遠一致 |
 | Release | `v0.1.0` Pre-release；執行目錄 `9a4e7fe`；venv `legacy_venv_e20be31`；舊版 `e20be31` 保留 |
-| FR-16～19 | 工程結案 **CLOSED WITH NOTES**（**不重開**）；私人／正式 UAT／永久封存多為 **PENDING** |
-| 正式入口 | Owner：正式資料根之 `launch.ps1`（由 Release 部署作業交付範本；**非** Repository 檔）；見 §6 |
+| FR-16～19／ENG-GOV-DELTA-02 | 工程結案 **CLOSED WITH NOTES**（**不重開** PR #47）；私人／正式 UAT／永久封存多為 **PENDING** |
+| 正式入口 | Owner：正式資料根之 `launch.ps1`（Release 部署交付；見 §6／§6.6） |
+| Release 更新 | §6.6 Stage A～E；啟動變數見 §6.2；角色不綁定 OS 帳號 |
 | 正式 DB 相對布局 | 外部根下 TW：`data/trading.db`；CB：`data/complex_brokerage.db`（實體根僅以環境變數表示） |
-| 資安政策 | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（L0～L4；§3.1 路徑揭露；STANDARDS 仍 `1.1.0-template`） |
+| 資安政策 | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（L0～L4；§3.1；STANDARDS 仍 `1.1.0-template`） |
 | 母版／STANDARDS | 維持 `v1.1.0`／`1.1.0-template`；**不**宣稱全面 Adoption |
-| 下一步（治理） | Independent Delta Review（ENG-GOV-DELTA-02）→ Owner Acceptance；永久封存／INDEX／結案清理（PENDING） |
-| 下一步（產品） | 重新啟動持久化驗證；正式業務 UAT（VP-TR-010 剩餘）；FUTURE 需求另案；**不**重開 FR-12～19 |
-| 測資 | 日常僅合成／公開安全 fixture；經授權私人隔離測資另遵 Gate；Agent 不讀寫 Owner 正式 DB（L3） |
-| 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分；權威邊界見 §15 |
+| 下一步（本輪） | Independent Delta Review（README Release Lifecycle）→ Owner Acceptance |
+| 下一步（產品） | 重新啟動持久化驗證；正式業務 UAT（VP-TR-010）；FUTURE 另案；**不**重開 FR-12～19 |
+| 測資 | 日常僅合成／公開安全 fixture；Agent 不讀寫 Owner 正式 DB（L3） |
+| 本 README | §6 含 Release Lifecycle；權威邊界見 §15 |
 
-**STOP — AWAITING OWNER GOVERNANCE REVIEW（ENG-GOV-DELTA-02；NO COMMIT／PR／MERGE YET）。**
+**STOP — AWAITING README RELEASE LIFECYCLE INDEPENDENT DELTA REVIEW**

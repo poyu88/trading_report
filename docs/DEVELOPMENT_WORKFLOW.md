@@ -424,7 +424,9 @@ Closeout **必須**明確記錄永久封存及暫存清理狀態。尚未完成�
 | 使用 Owner 已配置之專案限定遠端存取 | **禁止** | 僅限任務已授權且符合核准範圍之遠端動作；**禁止**讀取／輸出／複製機密或擴大權限（見 §2.4） |
 | 修改 `.github/workflows/*` | 僅在任務明確要求時 | 不得順便「加強」未要求的 CI 行為 |
 | Owner 正式營運資料操作（正式營運 DB／正式報表／原始對帳單；含 L3 實體路徑） | **禁止**（Agent **不得**直接存取） | **僅 Owner** 於可信正式執行環境自行操作；**不得**將此解釋為授權 Agent 接觸正式營運資料；L0～L4 見 SECURITY_POLICY §2 |
-| 於公開文件／回報揭露正式資料實體路徑 | **禁止** | 僅 `TRADING_REPORT_PRIVATE_ROOT` 或相對布局；Release 執行根依 SECURITY_POLICY §3.1 |
+| 於公開文件／回報揭露正式資料實體路徑 | **禁止** | 僅 `TRADING_REPORT_PRIVATE_ROOT` 或相對布局；Release 執行根依 SECURITY_POLICY §3.1／README §6.6 |
+| 搜尋／探測／列舉／推測正式資料位置，或要求 Owner 提供實體路徑 | **禁止** | 部署僅需 Release 執行根＋啟動模板契約；正式根由 Owner 以 `$PSScriptRoot` 解析 |
+| 讀取既有正式啟動腳本／正式設定／正式 DB（含為「核對路徑」） | **禁止**（Agent） | 僅 Owner 於可信正式執行環境操作；管理員權限 ≠ 任務授權 |
 | Agent 經授權的私人隔離驗收（REAL_DERIVED／Golden／私人 UAT 副本等） | **禁止** | Owner **明確授權本任務**，且須符合 Private Fixture Gate、§2.8 隔離路徑與獨立預期結果；**不得**與正式營運資料混用或指向正式路徑 |
 | Canonical Evidence 保護 | **禁止**刪除、刪改、覆寫、搬移冒充清理 | Backup Policy §7.1；**不得**放寬；**不存在**「一般 Owner 授權即可刪除 Canonical Evidence」之例外；INDEX 狀態欄僅 **Owner**／**Owner Archive Agent** 依 Backup Policy 更新（非刪除本體） |
 | 歷史 FAIL 證據保護 | **禁止**刪除、刪改、覆寫、抹除或降級 | Backup Policy §7.1；**不得**放寬；**不得**以結案清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |
