@@ -961,9 +961,11 @@ def test_ann_09_19_20_multicurrency_empty_year_illegal_asof(
     with pytest.raises(TradingReportError):
         resolve_annual_as_of(2027, None, today=date(2026, 12, 1))
     with pytest.raises(TradingReportError):
-        resolve_annual_as_of(2025, date(2025, 12, 31), today=date(2025, 6, 1))  # as_of 晚於預設今天
-    with pytest.raises(TradingReportError):
-        resolve_annual_as_of(2025, date(2026, 1, 1), today=date(2026, 6, 1))  # 跨年
+        resolve_annual_as_of(2025, date(2025, 12, 31), today=date(2025, 6, 1))  # as_of 晚於今天
+    # FR-17：跨年共同 as_of 允許（不再綁定買入年年底）
+    assert resolve_annual_as_of(2025, date(2026, 1, 1), today=date(2026, 6, 1)) == date(
+        2026, 1, 1
+    )
 
 
 def test_ann_14_source_does_not_call_fifo_engine() -> None:

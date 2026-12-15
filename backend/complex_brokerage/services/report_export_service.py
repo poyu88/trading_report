@@ -159,8 +159,7 @@ def build_cb_detail_rows(
                 }
             )
         elif f.kind == "UNMATCHED_SELL":
-            if report_year is not None and f.trade_date.year != report_year:
-                continue
+            # FR-17：無買入年 → 未歸屬；不得因賣出年／報表年篩選而遺失
             fees = _fees_dict(f.fees)
             rows.append(
                 {
@@ -182,7 +181,7 @@ def build_cb_detail_rows(
                     "sell_income": f.sell_income,
                     "pnl": None,
                     "row_kind": "未配對賣出",
-                    "note": "",
+                    "note": "【未歸屬買入年度】",
                 }
             )
 
@@ -304,10 +303,20 @@ def export_cb_annual_xlsx(
     as_of: date | None = None,
     allow_partial: bool = False,
     when: datetime | None = None,
+    today: date | None = None,
 ) -> Path:
-    """匯出複委託年度交易報表。"""
-    cutoff = as_of or date(report_year, 12, 31)
-    proj = project_cb_finance_for_account(session, account_id, as_of=cutoff)
+    """匯出複委託年度交易報表（FR-17：共同 as_of；僅持久化有效 Run）。"""
+    from backend.services.annual_report_service import (
+        resolve_annual_as_of,
+        resolve_shared_report_as_of,
+    )
+
+    today_d = today or date.today()
+    resolve_annual_as_of(report_year, as_of, today=today_d)  # 禁止未來報表年
+    cutoff = resolve_shared_report_as_of(as_of, today=today_d)
+    proj = project_cb_finance_for_account(
+        session, account_id, as_of=cutoff, require_persisted_run=True
+    )
     assert_cb_export_allowed(proj.overall_verdict, allow_partial=allow_partial)
     broker, label = _account_meta(session, account_id)
     names = _trade_name_map(session, account_id)
@@ -344,7 +353,9 @@ def export_cb_stock_xlsx(
     when: datetime | None = None,
 ) -> list[Path]:
     """匯出複委託個股全歷史報表（``per_stock`` 或 ``merged``）。"""
-    proj = project_cb_finance_for_account(session, account_id, as_of=as_of)
+    proj = project_cb_finance_for_account(
+        session, account_id, as_of=as_of, require_persisted_run=True
+    )
     assert_cb_export_allowed(proj.overall_verdict, allow_partial=allow_partial)
     broker, label = _account_meta(session, account_id)
     names = _trade_name_map(session, account_id)

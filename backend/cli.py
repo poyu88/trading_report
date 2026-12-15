@@ -1676,6 +1676,18 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         if output_dir is None:
             return
 
+        from datetime import date as date_cls
+
+        as_of_raw = input("共同截止日 as-of（YYYY-MM-DD；Enter＝今天）：").strip()
+        as_of = None
+        if as_of_raw:
+            try:
+                as_of = date_cls.fromisoformat(as_of_raw)
+            except ValueError:
+                print(f"無效截止日：{as_of_raw}")
+                _tw_wait_return()
+                return
+
         scope_txt = (
             "全部券商及帳戶"
             if all_accounts
@@ -1686,6 +1698,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         print()
         print(f"年度：{', '.join(str(y) for y in chosen_years)}")
         print(f"帳戶範圍：{scope_txt}")
+        print(f"共同截止日：{as_of.isoformat() if as_of else '（今天）'}")
         print(f"模式：{'Allow Partial（DRAFT）' if allow_partial else '完整'}")
         print(f"輸出資料夾：{output_dir.resolve()}")
         print("報表不會執行 FIFO；完全零 DB 寫入。")
@@ -1703,6 +1716,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             broker_name=broker_name,
             all_accounts=all_accounts,
             allow_partial=allow_partial,
+            as_of=as_of,
         )
 
         # 完整模式被 blocking 擋住時，可明確改選 Allow Partial（不得靜默切換）
@@ -1729,6 +1743,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
                         broker_name=broker_name,
                         all_accounts=all_accounts,
                         allow_partial=True,
+                        as_of=as_of,
                     )
                     retried.extend(one)
                     if one_stop == "global_blocker":
@@ -3113,8 +3128,20 @@ def _menu_cb_annual_report(cb_db: Path, settings) -> None:
                 _cb_wait_return()
                 return
             year = int(year_raw)
-            proj = project_cb_finance_cli(session, ref.account_id)
+            from datetime import date as date_cls
+
+            as_of_raw = input("共同截止日 as-of（YYYY-MM-DD；Enter＝今天）：").strip()
+            as_of = None
+            if as_of_raw:
+                try:
+                    as_of = date_cls.fromisoformat(as_of_raw)
+                except ValueError:
+                    print(f"無效截止日：{as_of_raw}")
+                    _cb_wait_return()
+                    return
+            proj = project_cb_finance_cli(session, ref.account_id, as_of=as_of)
             print(f"目前 overall_verdict={proj.overall_verdict}")
+            print(f"共同截止日：{as_of.isoformat() if as_of else '（今天）'}")
             if proj.overall_verdict in ("REVIEW_REQUIRED", "BLOCKING"):
                 print("REVIEW REQUIRED／BLOCKING 不得匯出（Allow Partial 不可繞過）。")
                 _cb_wait_return()
@@ -3133,6 +3160,7 @@ def _menu_cb_annual_report(cb_db: Path, settings) -> None:
                 account_id=ref.account_id,
                 report_year=year,
                 output_dir=out,
+                as_of=as_of,
             )
         _print_cb_export_paths([path])
     except TradingReportError as exc:

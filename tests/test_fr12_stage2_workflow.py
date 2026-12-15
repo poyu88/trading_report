@@ -812,6 +812,7 @@ def test_cr_n03_n07_annual_cancel_no_xlsx(tmp_path: Path, monkeypatch) -> None:
             "",  # continue year selection (all preselected)
             "1",  # complete mode
             "",  # default output dir
+            "",  # as-of Enter＝今天
             "n",  # cancel export
             "",  # enter
         ],
@@ -874,6 +875,7 @@ def test_cr_n07_annual_allow_partial_offer_accept(
             "",  # years continue
             "1",  # complete
             "",  # out dir
+            "",  # as-of Enter＝今天
             "y",  # confirm export
             "y",  # switch allow-partial
             "n",  # don't open folder
@@ -903,6 +905,7 @@ def test_cr_n07_annual_allow_partial_offer_reject(
             "",
             "1",
             "",
+            "",  # as-of Enter＝今天
             "y",
             "n",  # refuse allow-partial
             "",

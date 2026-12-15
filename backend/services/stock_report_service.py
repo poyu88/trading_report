@@ -350,6 +350,7 @@ def _project_account_stock_lines(
         run=run,
         trades=trades,
         allocations=allocations,
+        opening_rows=opening_rows,
         deferred=deferred,
     )
     # 僅保留與請求代號相關之例外

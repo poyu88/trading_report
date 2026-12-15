@@ -181,11 +181,15 @@ def project_cb_finance_for_account(
     account_id: str,
     *,
     as_of: date | None = None,
+    require_persisted_run: bool = False,
 ) -> CbFinanceProjection:
     """唯讀財務投影（不寫 DB、不呼叫 match 持久化）。
 
-    若無有效 run 則以記憶體 ``run_fifo`` 計算配對視圖（仍不持久化）。
+    預設：若無有效 run 則以記憶體 ``run_fifo`` 計算配對視圖（仍不持久化；非報表路徑）。
+    報表路徑請設 ``require_persisted_run=True``：缺／過期 Run 明確阻擋，禁止記憶體重算。
     """
+    from backend.domain.exceptions import TradingReportError
+
     _assert_cb_read_session(session)
 
     trades = list(
@@ -200,6 +204,18 @@ def project_cb_finance_for_account(
     run = latest_cb_allocation_run(session, account_id)
     run_current = cb_allocation_run_is_current(session, account_id, run) if run else False
 
+    if require_persisted_run:
+        if run is None:
+            raise TradingReportError(
+                "缺少有效複委託 AllocationRun（FIFO 配對結果）；"
+                "請先執行複委託 FIFO 更新後再產生報表"
+            )
+        if not run_current:
+            raise TradingReportError(
+                "複委託 AllocationRun 已過期或無效（與目前交易不一致）；"
+                "請先重新執行複委託 FIFO 更新後再產生報表"
+            )
+
     if run is not None:
         allocs = list(
             session.scalars(
@@ -210,7 +226,7 @@ def project_cb_finance_for_account(
         )
         run_id = run.id
     else:
-        # 無 run：純記憶體配對供投影（不寫入）
+        # 無 run：純記憶體配對供投影（不寫入；僅非報表路徑）
         from backend.complex_brokerage.services.match_service import load_cb_match_inputs
 
         inputs = load_cb_match_inputs(session, account_id)
