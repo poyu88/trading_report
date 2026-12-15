@@ -346,6 +346,47 @@
 - 費稅及利息沿用第一片段承接；缺資料／未配對／超額／不一致時不自行假設。
 - 財務金額遵守既有精確數值契約（Decimal；禁止 float）。
 
+### FR-16：同日融資 FIFO 順序自動解析（P0；分階段）
+
+產品目的：同日 MARGIN 缺少明確成交時間／序號時，避免僅依來源列序造成「股數配對成功、融資本金／財務投影失敗」；在**不放寬 FR-15 財務驗證**、**不修改原始成交欄位**之前提下，以財務契約推定可動交易之虛擬排序。
+
+**不重開 FR-15**。財務公式、Allow Partial 閘門、本金禁止比例／固定成數等契約全部延用。
+
+**Stage 1 — Contract／純函式 Resolver＝已交付（合成 TDD）**
+
+- Stage ID＝`fr16_stage1_margin_order_resolver`；技術契約見 SPEC §9.5。
+- 純函式解析模組；重用既有 `run_fifo` 與 `project_margin_finance`。
+- **不**做 Schema／Migration；**不**引入新本金分配公式。
+
+**Stage 2 — FIFO Run Integration＝已交付（合成 TDD）**
+
+- Stage ID＝`fr16_stage2_fifo_run_integration`；見 SPEC §9.5.1。
+- 接入 `match_fifo_for_account`；記憶體虛擬序；`config_json` 稽核；fingerprint extra 使舊 Run 過期。
+- 多解／無解／超限 → blocking；不得供正式融資報表；Allow Partial 不可繞過。
+
+**Stage 3 — CLI Integration & Candidate Freeze（本輪）**
+
+- Stage ID＝`fr16_stage3_cli_candidate_freeze`；見 SPEC §9.5.2。
+- 非互動 CLI：stdout 維持 JSON（含 `fr16_order_status`／`fr16_issue_codes`）；繁中診斷／推定說明僅 stderr。
+- 互動選單：結果列摘要＋必要 follow-up 區塊；未涉及推定之帳戶不顯示多餘訊息。
+- 三種 Blocking 診斷（`AMBIGUOUS`／`UNRESOLVED`／`SEARCH_LIMIT`）：股票／交易日、原因、可取得之本金差額、下一步；**不得**要求使用者直接改 SQL。
+- 報表閘：含 FR-16 Blocking 之 Run（含 `completed_with_issues`）不得為有效報表來源；Allow Partial 不可繞過；不重寫 Excel 規格。
+- **不**提前實作 FR-17／18／19。
+
+**Owner 裁示（2026-12-15）**
+
+1. **保留跨日 FIFO Pass1**：不得將同日買入優先於前日庫存。
+2. **虛擬排序鍵**：不修改原始 `trade_time`／`trade_sequence`／`source_order`／價金／本金／費稅息／淨收付。
+3. 錯誤碼：`MARGIN_SAME_DAY_ORDER_AMBIGUOUS`｜`MARGIN_SAME_DAY_ORDER_UNRESOLVED`｜`MARGIN_SAME_DAY_ORDER_SEARCH_LIMIT`。
+4. 搜尋上限：單一同日群組最多 **8** 筆可動交易；完整相依搜尋最多 **10000** 組候選；任一超限即停止，**不**採用部分搜尋結果；**不得**以尚未搜尋完成宣稱唯一解。
+5. 唯一性須同時核對：買賣配對關係及股數多重集、融資本金分配與剩餘本金、相關財務投影結果。排列不同但完整財務結果相同 → 同一經濟解。
+6. 明確成交時間／序號**不得**被推定覆寫；明確序與財務衝突時維持 Blocking。
+7. 即使原始列序通過財務驗證，對存在實質配對歧義之群組仍須完成候選唯一性判斷；不得直接認定為唯一解。
+8. 多個交易日期具財務相依性時，**不得**分日提前選定局部解。
+9. 帳戶／標的／幣別隔離；候選搜尋不得寫入 DB 或產生持久副作用。
+10. 推定結果須標示為**財務契約推定**，不得宣稱為已證實之真實成交順序。
+11. Stage 3：接受 Stage 2 成果；授權 CLI／選單揭露＋本機 Candidate Freeze；不重開 Stage 1／2；不另排階段性 Independent Review（整段 Candidate 待 Independent CR）。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |
@@ -427,7 +468,8 @@
 - **P0 / Milestone 3c — 個股全歷史交易（FR-13）**：Stage 1 唯讀查詢（本輪）；Stage 2 股票主檔／關聯；Stage 3 報表核心；Stage 4 Excel；Stage 5 CLI；Stage 6 整合交付。後續 Stage 另案授權。K 線／逐日損益／視覺化＝Future／DEFERRED。
 - **P0 / Milestone 3d — 複委託交易管理（FR-14）**：**CLOSED WITH NOTES**（Accepted＠`6e41b15`；Merge `c844a13`／PR #28；§1.102）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。正式 Migration／正式 CB DB 啟用 **另案**。與台股 DB／契約隔離。
 - **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：**CLOSED WITH NOTES**。Stage 1～4＝**CLOSED WITH NOTES**（Accepted＠`12b350b`／`e17fefa`／`71484e8`／`02f5dfe`；Merge `332803c`／`241d485`／`ba30456`／`99ab467`；§1.110／§1.114／§1.119／§1.122～1.123）。正式 Migration／VP-TR-009／永豐未知縮寫／融券＝另案。
-- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14／FR-15 ≠ P1 統計報表；≠ 獨立庫存報表。**
+- **P0 / Milestone 3f — 同日融資順序（FR-16）**：Stage 1～3 Candidate Freeze（見 SPEC §9.5／§9.5.1／§9.5.2）；待 Independent CR。**不重開 FR-15**；**不**提前 FR-17／18／19。
+- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12／FR-13／FR-14／FR-15／FR-16 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 
 ## 11. 未確認的業務決策（Agent 不得自行假定）

@@ -1828,6 +1828,58 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.138 FR-16 Stage 3 — CLI Integration & Candidate Freeze（合成 TDD）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-15：接受 Stage 2；授權 Stage 3 實作＋本機 Candidate Freeze；沿用 `feat/fr16-margin-order`；**不** Push／PR／Merge；不重開 Stage 1／2；不另排階段性 Independent Review |
+| Baseline | `master` **`7f00afe`** |
+| Stage ID | `fr16_stage3_cli_candidate_freeze` |
+| Contract Delta | PRD FR-16 Stage 3；SPEC §9.5.2；README Roadmap；**不重開 FR-15**；**不**提前 FR-17／18／19 |
+| 實作 | `margin_same_day_order_presentation.py`；`cli.match fifo` JSON＋stderr；選單 follow-up；既有報表閘核對（`completed_with_issues`／Allow Partial 不可繞過） |
+| RED／GREEN | 新增 `tests/test_fr16_stage3_cli_presentation.py`（8）；既有 Stage1 16＋Stage2 11 保留 |
+| Targeted | Stage1＋2＋3 **35 passed**；Ruff `uv run --locked ruff check .` Exit **0** |
+| REGRESSION | `uv run --locked pytest -q -ra` → **814 passed／9 skipped**／618.52s；Exit **0** |
+| Skip（`-ra` 實錄） | 4×`original_rows_2236.json`＋5×`sinopac_complex_brokerage_2021_sample.xlsx`＝`PRIVATE_FIXTURE_UNAVAILABLE` |
+| `git diff --check` | Exit **0**（無空白錯誤） |
+| Candidate Freeze | 本機 Commit（見本節 Commit SHA）；**STOP — AWAITING FR-16 INDEPENDENT CR** |
+| 非範圍 | Push／PR／Merge；Schema／Migration；正式 DB／私人驗收；FR-17／18／19 |
+
+### 1.137 FR-16 Stage 2 — FIFO Run Integration（合成 TDD）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-15：核准 Stage 2；沿用 `feat/fr16-margin-order`；**不** Commit／Push／PR；**不**進 Stage 3 |
+| Baseline | `master` **`7f00afe`** |
+| Stage 1 核對 | 唯一性鍵含配對／本金／剩餘／合計投影；多解不採原始序；相依日聯合搜尋；上限符合 — **PASS**（無契約缺口修正） |
+| 接入 | `match_fifo_for_account` → Resolver → 記憶體虛擬序 → `run_fifo`；失敗 blocking＋`completed_with_issues` |
+| Fingerprint | `input_fingerprint(..., extra=FR-16)`；`ALGORITHM_VERSION` 不變；舊 Run 無 extra → stale |
+| 稽核 | `config_json.fr16_margin_same_day_order` |
+| RED／GREEN | 新增 `tests/test_fr16_stage2_fifo_run_integration.py`（11）；既有 Stage1 16 保留；FR-15 fingerprint 測試改用 `compute_account_input_fingerprint`（不斷言放寬） |
+| Targeted | Stage1＋Stage2 **27 passed**；Ruff Exit **0** |
+| REGRESSION | `uv run --locked pytest -q -ra` → **806 passed／9 skipped**／309.94s；Exit **0** |
+| Skip（`-ra` 實錄） | 4×`original_rows_2236.json`＋5×`sinopac_complex_brokerage_2021_sample.xlsx`＝`PRIVATE_FIXTURE_UNAVAILABLE` |
+| 附帶修正 | `test_cr_n06_private_helper_coupling_documented` 改主張 `compute_account_input_fingerprint` 耦合（對齊 Stage 2） |
+| 非範圍 | CLI UX（Stage 3）；Schema／Migration；正式 DB／私人驗收；Commit |
+
+### 1.136 FR-16 Stage 1 — Contract／純函式 Resolver（合成 TDD）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-15：Stage 0 核准＋裁決修正；授權契約更新與 Stage 1 實作；**不** Commit／Push／PR；**不**進 Stage 2 |
+| Baseline | `master` **`7f00afe`**；分支 **`feat/fr16-margin-order`** |
+| Stage ID | `fr16_stage1_margin_order_resolver` |
+| Contract Delta | PRD FR-16；SPEC §9.5／MO-01～MO-08；README Roadmap 狀態更新；**不重開 FR-15** |
+| 實作 | `backend/services/margin_same_day_order.py`（純函式；虛擬 `source_order`；重用 `run_fifo`＋`project_margin_finance`） |
+| 測試 | `tests/test_fr16_stage1_margin_same_day_order.py`（16 cases；合成） |
+| RED | 測試先寫定契約行為；實作過程中 targeted 曾 **2 failed／14 passed**（隔離 `amounts` 鍵錯；多買一賣費用落點 vs 經濟解鍵）→ 修正後轉綠（非削弱 FR-15 斷言） |
+| GREEN | Resolver：可動定義／相依笛卡兒積／上限 8 與 10000／`AMBIGUOUS`／`UNRESOLVED`／`SEARCH_LIMIT`／推定聲明；經濟解鍵＝配對＋本金＋剩餘＋合計損益 |
+| Targeted | `uv run --locked pytest tests/test_fr16_stage1_margin_same_day_order.py -q` → **16 passed**；Exit **0** |
+| Ruff | `uv run --locked ruff check backend/services/margin_same_day_order.py tests/test_fr16_stage1_margin_same_day_order.py` → Exit **0** |
+| REGRESSION | `uv run --locked pytest -q` → **795 passed／9 skipped**／156.40s；Exit **0**。Skipped＝既有 `PRIVATE_FIXTURE_UNAVAILABLE` 等（未改 FR-15 斷言） |
+| 非範圍（本 Stage） | FIFO Run／CLI／報表接入；Schema／Migration；正式 DB／私人驗收；Commit／Push／PR |
+| 工程狀態 | Stage 1 實作完成待 Review；**尚未** Owner Final Acceptance／Merge |
+
 ### 1.135 PR #40 — Final Acceptance／Merge／Closeout
 
 | 項目 | 結果 |

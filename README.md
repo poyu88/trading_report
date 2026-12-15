@@ -581,22 +581,28 @@ FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發
 
 ---
 
-### FR-16 — 同日融資 FIFO 順序自動解析（P0）｜DEFERRED／NOT IMPLEMENTED
+### FR-16 — 同日融資 FIFO 順序自動解析（P0）｜Stage 1～3 Candidate Freeze（待 Independent CR）
 
 正式使用發現：同日融資缺少明確成交時間／序號時，現行 FIFO 可能**股數配對成功**但融資本金不一致。
 
-錯誤例：`MARGIN_CROSS_VALIDATE_FAIL`、`MARGIN_PRINCIPAL_OVERSHOOT`。
+錯誤例：`MARGIN_CROSS_VALIDATE_FAIL`、`MARGIN_PRINCIPAL_OVERSHOOT`；解析結果碼：`MARGIN_SAME_DAY_ORDER_AMBIGUOUS`／`UNRESOLVED`／`SEARCH_LIMIT`。
+
+權威契約：PRD FR-16、SPEC §9.5／§9.5.1／§9.5.2。**不重開 FR-15**。**不**提前 FR-17／18／19。
+
+- Stage 1：契約＋純函式 Resolver（合成 TDD）。
+- Stage 2：接入 `match_fifo_for_account`／Run 稽核／fingerprint。
+- Stage 3（本輪）：CLI／互動選單繁中診斷與推定說明；報表入口拒絕 FR-16 Blocking Run；Candidate Freeze。
 
 需求要點：
 
-- 保留跨日期 FIFO 及明確成交順序。
-- 同日順序不明時，依股數、融資本金及既有財務守恆契約解析候選順序。
-- 唯一有效排列可自動採用並保留推定依據；多解／無解／逾搜尋上限 → 明確提示，不任意選擇。
-- **不**修改原始成交時間、交易序號、價金、費用、利息或淨收付。
-- 支援部分賣出、不同融資成數及整數本金分配。
+- 保留跨日期 FIFO Pass1 及明確成交順序（不得覆寫明確 time／seq）。
+- 同日可動交易以虛擬排序鍵搜尋；唯一經濟解可推定（財務契約推定，≠ 真實成交序）。
+- 多解／無解／逾搜尋上限（單日可動 ≤8；相依候選 ≤10000）→ 明確提示，不任意選擇、不採用部分搜尋。
+- **不**修改原始成交時間、交易序號、來源順序、價金、費用、利息或淨收付。
+- 支援部分賣出、不同融資成數及整數本金分配；不引入新本金公式。
 - **不**放寬 FR-15 財務驗證；**不**允許 Allow Partial 繞過無效融資投影。
-- 錯誤診斷應直接顯示股票、交易日期、本金差額及原因。
-- **不得**要求 Owner 反覆以 SQL 人工修改同日排序。
+- **不得**要求使用者直接以 SQL 修改同日排序；診斷須給可執行下一步（補時間／序號後重匯入重跑）。
+- 非互動 CLI：stdout JSON；繁中說明僅 stderr。無推定交易不顯示多餘訊息。
 
 ---
 

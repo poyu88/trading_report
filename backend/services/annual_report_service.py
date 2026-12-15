@@ -32,7 +32,6 @@ from backend.reports.detail_projector import (
     project_detail_rows,
 )
 from backend.services.allocation_service import quantity_conservation
-from backend.services.fifo_matcher import input_fingerprint
 from backend.services.report_service import _compute_unsold
 
 ScopeMode = Literal["accounts", "broker", "all"]
@@ -147,28 +146,13 @@ def _opening_lot_rows(session: Session, account_id: str) -> list[OpeningLotRow]:
 
 
 def _fingerprint_inputs(
-    trade_pairs: list[tuple[TradeRow, int]],
-    opening_rows: list[OpeningLotRow],
+    session: Session,
+    account_id: str,
 ) -> str:
-    from backend.services.allocation_service import _row_to_input
+    """與 ``match_fifo_for_account`` 相同指紋（含 FR-16 extra）。"""
+    from backend.services.allocation_service import compute_account_input_fingerprint
 
-    # 與 match_fifo_for_account 一致：source_order＝RawRow.row_index（非 enumerate）
-    inputs = [_row_to_input(r, source_order=row_index) for r, row_index in trade_pairs]
-    lots = [
-        OpeningLot(
-            lot_id=r.id,
-            account_id=r.account_id,
-            symbol=r.symbol,
-            currency=r.currency,
-            buy_date=date.fromisoformat(r.buy_date),
-            quantity=r.quantity,
-            unit_cost=txt_to_decimal(r.unit_cost_txt),
-            approval_note=r.approval_note,
-            source_reference=r.source_reference,
-        )
-        for r in opening_rows
-    ]
-    return input_fingerprint(inputs, lots)
+    return compute_account_input_fingerprint(session, account_id)
 
 
 def _issue_applies_to_asof(
@@ -251,7 +235,7 @@ def load_valid_allocation_snapshot(
             "請重新執行 match fifo"
         )
 
-    expected_fp = _fingerprint_inputs(trade_pairs, opening_rows)
+    expected_fp = _fingerprint_inputs(session, account_id)
     if run.input_fingerprint != expected_fp:
         raise TradingReportError(
             "AllocationRun 已過期（input_fingerprint 與目前 trades／opening lots 不一致）；"

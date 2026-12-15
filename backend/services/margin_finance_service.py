@@ -12,8 +12,6 @@ from backend.config import ALGORITHM_VERSION
 from backend.db.models import (
     AllocationRun,
     FifoAllocation,
-    OpeningLotRow,
-    RawRow,
     ReconciliationIssueRow,
     TradeRow,
 )
@@ -24,11 +22,7 @@ from backend.domain.models import (
     ReconciliationIssue,
     txt_to_decimal,
 )
-from backend.services.allocation_service import _row_to_input
-from backend.services.fifo_matcher import (
-    ISSUE_MARGIN_EXCLUDED_FROM_FIFO,
-    input_fingerprint,
-)
+from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
 from backend.services.margin_finance import (
     ISSUE_MARGIN_STAGE1_EXCLUSION_RUN,
     MarginFinanceProjection,
@@ -61,36 +55,10 @@ def _trade_to_amounts(row: TradeRow) -> MarginTradeAmounts:
 def _load_fingerprint_inputs(
     session: Session, account_id: str
 ) -> tuple[list, list[OpeningLot]]:
-    """與 match_fifo_for_account／annual_report 一致：source_order＝RawRow.row_index。"""
-    trade_rows = list(
-        session.execute(
-            select(TradeRow, RawRow.row_index)
-            .join(RawRow, TradeRow.raw_row_id == RawRow.id)
-            .where(TradeRow.account_id == account_id)
-            .order_by(TradeRow.trade_date, RawRow.row_index, TradeRow.id)
-        ).all()
-    )
-    # 與 allocation_service.match_fifo_for_account 相同：source_order 為 row_index
-    inputs = [_row_to_input(r, source_order=row_index) for r, row_index in trade_rows]
-    lots = [
-        OpeningLot(
-            lot_id=o.id,
-            account_id=o.account_id,
-            symbol=o.symbol,
-            currency=o.currency,
-            buy_date=date.fromisoformat(o.buy_date),
-            quantity=o.quantity,
-            unit_cost=txt_to_decimal(o.unit_cost_txt),
-            approval_note=o.approval_note,
-            source_reference=o.source_reference,
-        )
-        for o in session.scalars(
-            select(OpeningLotRow).where(
-                OpeningLotRow.account_id == account_id,
-                OpeningLotRow.status == "approved",
-            )
-        )
-    ]
+    """與 match_fifo 一致之 trades／lots（原始 source_order）；供既有測試重用。"""
+    from backend.services.allocation_service import load_match_inputs_for_account
+
+    inputs, lots, _amounts = load_match_inputs_for_account(session, account_id)
     return inputs, lots
 
 
@@ -143,8 +111,9 @@ def assert_run_usable_for_margin_finance(
                 "message": "請重新執行 FIFO 配對",
             },
         )
-    inputs, lots = _load_fingerprint_inputs(session, account_id)
-    expected = input_fingerprint(inputs, lots)
+    from backend.services.allocation_service import compute_account_input_fingerprint
+
+    expected = compute_account_input_fingerprint(session, account_id)
     if run.input_fingerprint != expected:
         return ReconciliationIssue(
             issue_code="MARGIN_RUN_STALE_FINGERPRINT",

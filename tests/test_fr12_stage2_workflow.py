@@ -917,8 +917,8 @@ def test_cr_n06_private_helper_coupling_documented() -> None:
     import backend.services.workflow_stage2_service as mod
 
     src = inspect.getsource(mod)
-    assert "_fingerprint_inputs" in src
-    assert "_load_trade_rows_ordered" in src
-    assert "_opening_lot_rows" in src
-    # 非阻擋 Note：耦合存在但未重開 Stage 1 公開介面
+    # FR-16 Stage 2：指紋改經 allocation_service.compute_account_input_fingerprint
+    # （含 FR-16 extra）；不再直接耦合 annual 私有 _fingerprint_inputs。
+    assert "compute_account_input_fingerprint" in src
     assert "generate_annual_detail_report" in src
+    assert "match_fifo_for_account" in src

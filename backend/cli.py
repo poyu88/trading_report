@@ -69,6 +69,7 @@ from backend.services.workflow_stage2_service import (
     execute_annual_reports_for_years,
     execute_fifo_match_for_accounts,
     format_fifo_match_account_line,
+    format_fifo_match_fr16_followup_blocks,
     list_brokers_and_accounts,
     preview_fifo_match_scope,
     resolve_stage2_accounts,
@@ -567,9 +568,19 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
         run, result = match_fifo_for_account(session, account_id)
         session.commit()
         from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+        from backend.services.margin_safety import count_margin_trades
+        from backend.services.margin_same_day_order_presentation import (
+            format_fr16_stderr_messages,
+            parse_fr16_config,
+            summarize_fr16_json_fields,
+        )
 
         margin_excluded = sum(
             1 for i in result.issues if i.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+        )
+        fr16_cfg = parse_fr16_config(run.config_json)
+        fr16_json = summarize_fr16_json_fields(
+            fr16_config=fr16_cfg, issues=result.issues
         )
         # 非互動契約：stdout 僅完整 JSON（可直接 json.loads）；中文說明僅 stderr。
         print(
@@ -582,25 +593,20 @@ def _cmd_match(args: argparse.Namespace, db_path: Path) -> int:
                     "blocking": result.blocking,
                     "margin_excluded_count": margin_excluded,
                     "unsold_lots": len(result.unsold),
+                    **fr16_json,
                 },
                 ensure_ascii=False,
                 indent=2,
             )
         )
-        from backend.services.margin_safety import count_margin_trades
-
         margin_trade_count = count_margin_trades(session, account_id)
-        if margin_excluded > 0:
-            print(
-                "說明：偵測到歷史 Stage1 融資排除 Warning；"
-                "現行融資應重配後參與 FIFO（非配對失敗）。",
-                file=sys.stderr,
-            )
-        elif margin_trade_count > 0:
-            print(
-                "說明：本帳戶融資交易已納入本次 FIFO 配對（未排除）。",
-                file=sys.stderr,
-            )
+        for msg in format_fr16_stderr_messages(
+            fr16_config=fr16_cfg,
+            issues=result.issues,
+            margin_trade_count=margin_trade_count,
+            margin_excluded_count=margin_excluded,
+        ):
+            print(msg, file=sys.stderr)
         return 0
     except Exception:
         session.rollback()
@@ -1524,6 +1530,8 @@ def _menu_fifo_match_update(db_path: Path, settings) -> None:
         for row in results:
             print(format_fifo_match_account_line(row))
         print()
+        for block_line in format_fifo_match_fr16_followup_blocks(results):
+            print(block_line)
         margin_total = sum(row.margin_excluded_count for row in results)
         print(
             "摘要："

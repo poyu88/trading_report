@@ -1037,6 +1037,55 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 **後續另案**：正式 Migration、VP-TR-009、永豐 `資買`／`資賣` GAP、融券；成數僅輔助分析。
 
+### 9.5 同日融資 FIFO 順序自動解析（FR-16）
+
+> **狀態（2026-12-15）**：Stage 1＝契約＋純函式 Resolver（`fr16_stage1_margin_order_resolver`）。Stage 2＝FIFO Run 接入（`fr16_stage2_fifo_run_integration`）。Stage 3＝CLI／選單診斷＋報表閘核對＋Candidate Freeze（`fr16_stage3_cli_candidate_freeze`）。**不重開 FR-15**。無 Schema／Migration。**不**提前 FR-17／18／19。
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr16_stage1_margin_order_resolver`（Stage 2 接入見下表） |
+| 目的 | 同日 MARGIN 缺明確 `trade_time`／`trade_sequence` 時，依股數配對＋FR-15 財務守恆解析可動交易之**虛擬排序**；避免僅依 `source_order`（列號）造成本金失敗 |
+| 可動交易 | 同帳戶／標的／幣別／`MARGIN`／同日，且 `trade_time` 與 `trade_sequence` **皆缺** |
+| 固定交易 | 具明確 `trade_time` 或 `trade_sequence` → **不得**推定覆寫；其相對序保留於既有 `_cash_day_sort_key` |
+| 跨日 | **保留** FIFO Pass1（開盤前／前日庫存優先）；**禁止**將同日買入優先於前日庫存 |
+| 虛擬序 | 僅以記憶體中之虛擬 `source_order`（或等價排序鍵）評估候選；**禁止**修改持久化之 time／seq／source_order／價金／費稅息／淨收付 |
+| 相依搜尋 | 同一隔離鍵 `(account_id, symbol, currency)` 之 MARGIN 序列視為庫存相依；多日可動時取各日排列之笛卡兒積；**禁止**分日提前鎖定局部解 |
+| 實質歧義 | 相依元件內至少一日之可動筆數 ≥ 2 時，即使原始列序財務 valid，仍須完成候選唯一性判斷 |
+| 唯一性 | 同時核對：(1) 買賣配對 `(buy_id, sell_id, qty)` 多重集；(2) 片段融資本金／交割本金；(3) 剩餘本金；(4) 逐片段財務投影（含投入／回收／損益等）。完整財務結果相同 → 同一經濟解 |
+| 上限 | 單日可動 ≤ **8**；相依搜尋候選 ≤ **10000**。超限 → `MARGIN_SAME_DAY_ORDER_SEARCH_LIMIT`；停止且**不**採用部分結果；**不得**未搜完即稱唯一解 |
+| 結果碼 | 唯一經濟解 → 可回傳虛擬序（須附財務契約推定聲明）；多解 → `MARGIN_SAME_DAY_ORDER_AMBIGUOUS`；搜完零解 → `MARGIN_SAME_DAY_ORDER_UNRESOLVED`；明確序與財務衝突 → 維持既有 FR-15 blocking（不覆寫明確序） |
+| 重用 | `fifo_matcher.run_fifo`＋`margin_finance.project_margin_finance`；**不**新本金公式 |
+| 副作用 | 搜尋過程**禁止** DB 寫入與持久副作用 |
+| Stage 1 非範圍 | 接入 `match_fifo_for_account`／CLI／報表、Schema／Migration、CASH／DAY_TRADE 同日政策變更、融券、正式私人資料驗收 |
+| 模組 | `backend/services/margin_same_day_order.py`（純函式） |
+
+#### 9.5.1 Stage 2 — FIFO Run Integration
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr16_stage2_fifo_run_integration` |
+| 接入點 | `allocation_service.match_fifo_for_account`：載入後先 `resolve_margin_same_day_orders`，再 `run_fifo` |
+| 套用 | 僅 MARGIN；唯一解以**記憶體**虛擬 `source_order` 配對；CASH／DAY_TRADE 行為不變；跨日 Pass1 不變 |
+| 失敗 | `AMBIGUOUS`／`UNRESOLVED`／`SEARCH_LIMIT` → blocking issue；Run `completed_with_issues`；**不**套用虛擬序；**不得**供正式融資報表；Allow Partial 不可繞過 |
+| 稽核 | `AllocationRun.config_json.fr16_margin_same_day_order`：version／disclaimer／groups（status、候選數、虛擬序） |
+| Fingerprint | `input_fingerprint(..., extra=FR-16 金額＋解析摘要)`；`ALGORITHM_VERSION` **不變**；無 extra 之舊 Run → `MARGIN_RUN_STALE_FINGERPRINT` |
+| 持久化 | **禁止**改 trades 之 time／seq／價金／費稅息／淨收付；**無** Schema／Migration |
+| Stage 2 非範圍 | CLI 使用者文案／完整 UX（Stage 3）、正式私人驗收 |
+
+#### 9.5.2 Stage 3 — CLI Integration & Candidate Freeze
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr16_stage3_cli_candidate_freeze` |
+| 呈現模組 | `backend/services/margin_same_day_order_presentation.py`（僅格式化；不重算財務） |
+| 非互動 `match fifo` | stdout＝既有 JSON＋`fr16_order_status`／`fr16_issue_codes`（英文鍵）；繁中診斷／推定說明僅 stderr；Exit Code 語意不變 |
+| 互動選單 | `format_fifo_match_account_line` 摘要＋`format_fifo_match_fr16_followup_blocks`；無推定／無 FR-16 issue 不輸出多餘區塊 |
+| 成功推定文案 | 股票代號、交易日、財務推定結果、候選搜尋摘要、推定依據與限制；明確為財務契約推定、**非**已證實真實成交時間順序 |
+| Blocking 診斷 | `AMBIGUOUS`＝多組不同有效經濟解；`UNRESOLVED`＝找不到符合財務契約之配對；`SEARCH_LIMIT`＝超過核准搜尋上限未完成唯一性判定。須含股票／交易日、本金差額（可取得時）、原因、下一步；**禁止**要求使用者直接改 SQL |
+| 報表閘 | 年度／個股／財務投影／CLI／選單／Service：含 FR-16 Blocking 之 Run（含 `completed_with_issues`）**不得**為有效報表來源；Allow Partial 不可繞過；不得自動退回舊 Run 掩蓋；不得將無效配對計入正式財務；不放寬 FR-15；不重寫 Excel 規格 |
+| Candidate Freeze | Stage 1～3 合成品質閘通過後本機 Commit 凍結；待 Independent CR |
+| Stage 3 非範圍 | FR-17／18／19、Schema／Migration、正式私人驗收、Push／PR／Merge |
+
 ## 10. CLI 介面約定
 
 以下為**現行已實作**之 CLI 契約（參數細節以 `uv run python -m backend.cli --help` 為準）。財務／配對規則仍見本檔 §6–§8；本節不變更業務契約。
@@ -1237,6 +1286,14 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 | FIFO-06 | 不同帳戶、股票、幣別 | 絕不跨組配對 |
 | FIFO-07 | 同日無序 DAY_TRADE（含先賣後買） | 當日相互 FIFO 配平；股數守恆；不標 ORDER_AMBIGUITY |
 | FIFO-08 | DAY_TRADE 與跨日／同日 CASH 並存 | 現沖不消耗 CASH lot；CASH 不消耗 DAY_TRADE lot |
+| MO-01 | 同日兩買兩賣不同融資本金；列序錯 | 股數可配；財務失敗之列序經 Resolver 得唯一經濟解（虛擬序）；附推定聲明 |
+| MO-02 | 同日同成數兩買兩賣 | `MARGIN_SAME_DAY_ORDER_AMBIGUOUS`（原始列序亦可能 valid） |
+| MO-03 | repay 無匹配 | `MARGIN_SAME_DAY_ORDER_UNRESOLVED` |
+| MO-04 | 單日可動 >8 或相依候選 >10000 | `MARGIN_SAME_DAY_ORDER_SEARCH_LIMIT`；無部分解 |
+| MO-05 | 明確 seq／time 與財務衝突 | 不覆寫明確序；維持 FR-15 blocking |
+| MO-06 | 跨日 Pass1 前日庫存 | 不將同日買優先於前日 lot |
+| MO-07 | 跨日可動相依 | 不得分日提前鎖定局部解；聯合搜尋 |
+| MO-08 | 帳戶／標的／幣別 | 互不交叉；搜尋無 DB 寫入 |
 | FEE-01 | 一筆 BUY 被拆 3 段 | 該 BUY 的費用只在第一段 |
 | FEE-02 | 一筆 SELL 配對 2 個 BUY | 該 SELL 手續費與交易稅只出現一次 |
 | FEE-03 | source gross 與 price×qty 有合法尾差（`|diff|≤1`） | 各片段先 `TRUNC(qty×unit_price)`；容許內調最後片段後合計＝來源總額；不動費用；禁止比例／餘額法 |

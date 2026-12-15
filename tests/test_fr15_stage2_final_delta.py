@@ -14,7 +14,7 @@ from backend.db.models import AllocationRun, TradeRow
 from backend.db.session import init_db, make_session_factory
 from backend.domain.models import Allocation, LotRemaining
 from backend.services.allocation_service import match_fifo_for_account
-from backend.services.fifo_matcher import MatchInputTrade, input_fingerprint, run_fifo
+from backend.services.fifo_matcher import MatchInputTrade, run_fifo
 from backend.services.import_service import apply_import
 from backend.services.margin_finance import (
     ISSUE_MARGIN_NEGATIVE_PRINCIPAL,
@@ -24,10 +24,7 @@ from backend.services.margin_finance import (
     compute_sell_repay,
     project_margin_finance,
 )
-from backend.services.margin_finance_service import (
-    _load_fingerprint_inputs,
-    project_margin_finance_for_account,
-)
+from backend.services.margin_finance_service import project_margin_finance_for_account
 from tests.test_standard_trade_export_import import _add_row, _write_standard_csv
 
 
@@ -365,8 +362,9 @@ def test_illegal_allocation_run_status_rejected(tmp_path: Path, monkeypatch) -> 
     good_run, good_proj = project_margin_finance_for_account(session, acct)
     assert good_run is not None and good_proj.valid is True
 
-    inputs, lots = _load_fingerprint_inputs(session, acct)
-    fp = input_fingerprint(inputs, lots)
+    from backend.services.allocation_service import compute_account_input_fingerprint
+
+    fp = compute_account_input_fingerprint(session, acct)
     bad_id = str(uuid.uuid4())
     session.add(
         AllocationRun(
