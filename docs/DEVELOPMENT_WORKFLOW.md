@@ -10,7 +10,7 @@
 | `docs/DEVELOPMENT_WORKFLOW.md`（本檔） | PRD→TDD→Commit→Push→PR→CI→Review→UAT→Merge；風險導向隔離驗收 |
 | `docs/AGENT_INTEGRITY.md` | 驗收誠信、四態、anti-gaming、反過度工程 |
 | `docs/test/PENDING_DATA_VALIDATION.md` | 持久化待驗證事項（產品沿用擴充；含資料與工程治理 PENDING） |
-| `docs/BACKUP_AND_ARTIFACT_POLICY.md` | 永久備份／暫存產物分類與 INDEX；§7 Temp 生命週期與例行清理（Local Extension；對齊母版方案 B） |
+| `docs/BACKUP_AND_ARTIFACT_POLICY.md` | 永久備份／暫存產物分類與 INDEX；§1.1 產品路徑；§1.2 證據移交；**§1.3 工作區辨識／存取確認**（Local Extension；對齊母版 PR #19）；§7 Temp Lifecycle 方案 B |
 | `docs/ENGINEERING_BACKLOG.md` | 工程 DEFERRED／跨專案整合待辦（非產品需求清單） |
 | `docs/CODING_STANDARDS.md` | Python 風格、Docstring、Type Hints、Ruff 策略（唯一風格權威） |
 | `docs/prd/PRD.md` | 產品需求、業務規則、驗收案例 |
@@ -345,6 +345,20 @@ UAT **個別檢查項目**之工程驗收結果使用四態（`PASS`／`FAIL`／
 
 Stage F 中獨立環境、Lockfile、Ruff、Pytest 可依上述順序提前執行。
 **Migration 副本**及**正式資料庫升級**仍為**另外授權**事項（見 `VP-TR-005`／`VP-TR-006`）；不得因本輪未執行 Runtime 而將其標為 `N/A`。
+
+### 2.9.2 執行階段工作區與路徑確認
+
+建立目錄、寫入工程產物、隔離驗證、複製證據、封存移交或清理前，應依當次風險確認實際目標路徑屬於 Owner 授權範圍，且必要存取條件足夠。完整原則（用途分界、優先重用授權 Workspace、Access Denied 處置、非指定暫存邊界、避免形式化檢查、技術中立）以 [`BACKUP_AND_ARTIFACT_POLICY.md`](BACKUP_AND_ARTIFACT_POLICY.md) **§1.3** 為權威；存取證據分層見 [`AGENT_INTEGRITY.md`](AGENT_INTEGRITY.md) §2.5。
+
+執行要點（不重抄 §1.3 全文）：
+
+1. 核對實際執行身分、Repository、工作區與資料夾用途；**不得**僅依目錄名稱、慣例或目前路徑推測操作位置。
+2. **先確認**既有 Owner 授權專案 Workspace，再操作；**Temp Root ≠** 可寫入工作區；父目錄拒絕列舉 ≠ 授權子目錄不可存取。
+3. ACL 配置 ≠ 運行時存取 ≠ 整體隔離驗收 ≠ 封存完整性 ≠ 實際復原驗證；依任務需要驗證讀寫／列舉，不做無關探測；**不得**自行改 ACL／提權／另建永久儲存根。
+4. 工程證據與跨角色交接**優先**使用 Owner 指定且交接角色可存取之既有 Workspace；工具私有暫存（含 AgentStore）**不是**唯一交付位置或永久備份。
+5. 優先重用合格環境與仍有效之路徑／存取資訊；避免不必要的帳號切換、重複驗證、重複文件及多餘資料夾。
+
+本節**不**修改 §2.9.1 方案 A 或純文件 Regression 例外條款。
 
 ### 2.10 風險導向獨立驗收環境（Isolated Verification）
 

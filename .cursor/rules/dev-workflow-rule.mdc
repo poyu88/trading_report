@@ -30,6 +30,7 @@ docs/DEVELOPMENT_WORKFLOW.md
 10. 不得因 PR CLEAN 或 CI 綠燈就自行 Merge。
 11. 規範版本與工具採用見 `STANDARDS_VERSION.md`／`AGENTS.md`；不得宣稱未採用工具已驗收。
 12. 產品 `data/backups` ≠ 工程永久 Backup Root（見 `docs/BACKUP_AND_ARTIFACT_POLICY.md`）。
+13. 工作區辨識／用途分界／存取確認：Backup Policy **§1.3**；執行階段路徑確認：Workflow **§2.9.2**。Temp Root ≠ 可寫入工作區；工具暫存（含 AgentStore）≠ 正式證據移交；Access Denied 不得逕自等同隔離驗收通過／失敗，亦不得自行改 ACL／提權。
 
 詳細階段、UAT 清單與檢查表見 `docs/DEVELOPMENT_WORKFLOW.md`。
 若該檔不存在或與本規則衝突，先報告問題，不得自行假定。
