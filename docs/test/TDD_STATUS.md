@@ -31,6 +31,7 @@
 | Skip | 私人 fixture×9（2236×4＋永豐 CB×5）；對應需求 PENDING |
 | `git diff --check` | Exit **0** |
 | Note | `test_ann_11` 偶發失敗史維持 NOTE；本輪全量未再現，不宣稱已根治 |
+| Candidate Freeze | 產品碼／tip **`742592b`**（`742592b1cbd7faad06e112a2c070655e6c301322`）；Base **`0703031`**；**STOP — AWAITING FR-18 INDEPENDENT CR** |
 | 未做 | Push／PR／Merge／Independent CR；VP-TR-009；正式 DB 備份；永久封存；母版 WS Adoption |
 
 ### 1.FR18-S2 FR-18 Stage 2 CB Batch／UX Alignment（階段性完成）
