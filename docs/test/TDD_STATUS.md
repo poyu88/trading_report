@@ -1828,6 +1828,24 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.135 PR #40 — Final Acceptance／Merge／Closeout
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁決 | **PASS WITH NOTES**；核准 Candidate **`d2367d6`**；正式授權 Merge |
+| Independent R5 | **PASS WITH NOTES**；F-07／F-08 通過（見 Temp `20261215_R5_*`） |
+| Accepted Candidate | **`d2367d6`**（`d2367d612ba08e888be02775304aa4a6d13fc37b`） |
+| PR CI（Merge 前） | SUCCESS — [run 49338392690](https://github.com/poyu88/trading_report/actions/runs/49338392690)；Head＝Candidate |
+| Merge | GitHub **merge commit** **`1e99bfb`**（`1e99bfb6c0554f63e298ba5e58e7cca84bf11da1`）；PR [#40](https://github.com/poyu88/trading_report/pull/40) **MERGED**；parents `6a0e5ef`＋`d2367d6` |
+| master tip | **`1e99bfb`** |
+| GitHub CI（master／Merge） | **PASS** — [run 49427321081](https://github.com/poyu88/trading_report/actions/runs/49427321081)；ruff／pytest SUCCESS；log：**778 passed／10 skipped**／45.70s；head `1e99bfb` |
+| Findings | F-01／02／03／04／05／07／08 **CLOSED**；F-06 **PARTIAL**；VP-TR-010 **PENDING**；CI／本機 Skip 差異 **NOTE 保留**（不臆測） |
+| 正式 DB／backup | 本機 `PRIVATE_ROOT` 未設；repo reserved DB **不存在**；archive 34→34；**未**寫入正式庫 |
+| 永久封存 | **PENDING**（Owner Archive 暫緩；Temp 證據保留） |
+| 分支／Temp | **暫不刪除** |
+| Evidence Temp | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/20261215_12_MERGE_*` |
+| 禁止 | 覆寫歷史 FAIL；自行 Revert；Force Push；未授權清理 |
+
 ### 1.134 PR #40 F-07／F-08 明示匯入／CSV 匯出跨根閘門
 
 | 項目 | 結果 |
@@ -1841,7 +1859,7 @@
 | REGRESSION | `uv run pytest -q` → **779 passed／9 skipped**／204.55s；Exit **0** |
 | 歷史 | F-01-R1／R2／R3、F-02／03／05、F-04 契約保留；F-06 PARTIAL；VP-TR-010 PENDING |
 | Evidence | `C:/Users/billh/python_test/_temp/agent_workspace/trading_report/20261214_private_root_security/20261214_10_F0708_*` |
-| 下一步 | Commit／Push → STOP AWAITING OWNER REVIEW |
+| 後續 | 見 §1.135 Merge／Closeout（本節歷史數字不覆寫） |
 
 ### 1.133 PR #40 F-01-R3 最小修復（預設路徑 Junction／resolve 後閘門）
 
