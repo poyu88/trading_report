@@ -21,7 +21,8 @@
 |---|---|
 | Baseline | `4935b12` |
 | Branch | `feat/fr19-excel-report-integration` |
-| Candidate／tip | `dfb5587` |
+| Candidate | `dfb5587` |
+| Freeze tip | `e413dbd` |
 | Stage ID | `fr19_stage2_integration_candidate_freeze` |
 | 入口 | TW／CB 年度／個股選單 `prompt_report_version`；CLI `--report-version`（預設 legacy） |
 | 測試 | Stage1 12＋Stage2 9；既有選單 input 序列已補版本提示 |
@@ -32,22 +33,16 @@
 | 文件 | PRD／SPEC §9.7 Stage2；README；本節 |
 | 未做 | Push／PR／Merge；FR-18；正式 DB；永久封存 |
 
-### 1.FR19-S1 FR-19 Stage 1 Excel Report Implementation（進行中；未 Commit）
+### 1.FR19-S1 FR-19 Stage 1 Excel Report Implementation（已併入 Stage 2 Freeze）
 
 | 項目 | 內容 |
 |---|---|
 | Baseline | `4935b12`（FR-17 Merge／PR #43） |
-| Branch | `feat/fr19-excel-report-integration` |
-| Candidate／tip | `dfb5587` |
 | Stage ID | `fr19_stage1_excel_report_implementation` |
+| 狀態 | 已納入 Candidate `dfb5587`／tip `e413dbd`（見 §1.FR19-S2） |
 | Owner 裁決 | L2 legacy／v2；實際報酬率＝§9.4.3；merged 雙簿；CB 手續費未區分欄 |
-| RED／GREEN | `tests/test_fr19_stage1_excel_report_v2.py`（12）；Writer／schema／CLI `--report-version` |
-| Targeted | FR-19＋report／annual 相關 **33 passed** |
-| Ruff | 變更模組 Exit 0；全庫 `ruff check .` Exit 0 |
-| REGRESSION | `uv run pytest -q` → **851 passed／9 skipped**；Exit 0；約 187s |
+| RED／GREEN | `tests/test_fr19_stage1_excel_report_v2.py`（12） |
 | 樣本 | Temp `fr19_stage1_20261215/excel_samples` A–F（v2） |
-| 文件 | PRD FR-19＋FR-17 結案補登；SPEC §9.7；README Roadmap |
-| 未做 | Commit／Push／PR；FR-18；正式 DB；永久封存 |
 
 
 ### 1.1 回歸基準（歷史）
