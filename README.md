@@ -6,7 +6,7 @@
 >
 > **正式整合基準**：遠端 `origin/master`。開發前應核對本機 HEAD、目前分支及 `origin/master`；**不得**假定本機與遠端永遠一致，也**不得**將歷史交接 SHA 誤認為最新正式整合基準。
 >
-> **本輪文件修訂前基準**：`e20be31`（本機 `master` 當時 HEAD；僅供本輪追溯）。
+> **最後已驗收基準**：`9a4e7fe`（`origin/master`）。本輪 ENG-GOV-DELTA-02 為純文件治理增量。
 >
 > 本 README 為產品使用手冊／架構導覽／工程交接入口。Roadmap 為需求交接紀錄，**尚非**取代 PRD／SPEC 的正式實作契約。
 >
@@ -201,51 +201,155 @@ trading_report/
 
 ## 6. 正式 CLI 啟動與日常使用
 
-### 正式入口（Owner）
+> **範圍聲明：** 路徑核對／啟動腳本就緒 **≠** 正式業務 UAT 完成。重新啟動後設定持久化、正式業務 UAT 仍為 **PENDING**（見 §16／Pending）。Agent **不得**代為開啟正式 DB 或寫入正式資料根。
+
+### 6.1 正式環境分層（勿混用）
+
+| 層 | 含義 | 公開文件寫法 |
+|---|---|---|
+| **正式資料根** | `TRADING_REPORT_PRIVATE_ROOT`；含 `data/`／`input/`／`output/` 等契約布局 | **僅**環境變數名稱或相對布局；**禁止**寫入實體絕對路徑 |
+| **Release 執行根** | 已驗收程式樹與 venv（與資料根分離） | `%USERPROFILE%\PrivateData\trading_report_release`（正式環境等價：`C:\Users\billh\PrivateData\trading_report_release`） |
+| Repository／授權 Workspace | 開發與工程證據 | 依 Workflow／Backup Policy；**不是**正式營運資料根 |
+
+現行 Release 部署資訊（Owner 已確認；**非**完整業務驗收）：
+
+| 項目 | 結果 |
+|---|---|
+| Release | `v0.1.0`（Pre-release） |
+| 新版執行目錄 | `9a4e7fe`（位於上述 Release 執行根之下） |
+| Python | 3.11.18 |
+| venv | `legacy_venv_e20be31`（位於 Release 執行根） |
+| 舊版 `e20be31` | **保留**（並存；不覆蓋） |
+| 正式 CLI 啟動 | Owner 已完成 |
+| 台股／複委託 DB・input／output（及 CB archive）相對布局 | Owner 已確認正確 |
+| 重新啟動後設定持久化 | **PENDING** |
+| 正式業務 UAT | **PENDING** |
+
+### 6.2 正式啟動腳本（建議日常入口）
+
+啟動模板由 **Release 部署作業**交付（工程證據可暫存於授權 Workspace）；**不**納入本 Repository Candidate，本輪**不**新增任何可執行腳本。Owner 既有正式資料根之 `launch.ps1`／既有模板**不得**由 Agent 刪除或改寫。
+
+Owner 已核准操作契約：
+
+1. 將部署作業交付之啟動範本置於**正式資料根**（可命名為 `launch.ps1`；正式複本勿提交 Git）。
+2. 腳本以 `$PSScriptRoot` 自動作為 `TRADING_REPORT_PRIVATE_ROOT`。
+3. **僅** Process 層注入環境變數；**不**設定 User／Machine 層；**不**需要額外 `.env`。
+4. Release 版本更新採**並存**目錄，不覆蓋舊版。
+
+#### 步驟 1：確認啟動脈絡
+
+在**正式資料根**（`launch.ps1` 所在目錄）執行：
 
 ```powershell
-uv run python -m backend.cli --production workflow menu
+.\launch.ps1 -ShowContext
 ```
 
+建議日常使用獨立 PowerShell 子程序，避免環境變數殘留於既有終端：
+
+```powershell
+powershell.exe -NoProfile -File .\launch.ps1 -ShowContext
+```
+
+應逐項核對：
+
+| 欄位 | 含義 |
+|---|---|
+| `TRADING_REPORT_PRIVATE_ROOT` | 應等於腳本所在正式資料根 |
+| `AppRoot` | 應指向 Release 執行根下之 `9a4e7fe` |
+| `Python` | 應為 Release 執行根下 `legacy_venv_e20be31\Scripts\python.exe` |
+| `Python` 版本列 | 應為 3.11.x（已確認 3.11.18） |
+| `PRIVATE_ROOT_ENV` | 應為字面 `TRADING_REPORT_PRIVATE_ROOT` |
+| `resolve` | 解析成功且指向同一正式資料根 |
+
+#### 步驟 2：啟動正式 CLI
+
+```powershell
+.\launch.ps1
+```
+
+或：
+
+```powershell
+powershell.exe -NoProfile -File .\launch.ps1
+```
+
+- 預設進入 `workflow menu`（已含 `--production`）。
 - 產品選單：正式台股選 **1**；正式複委託選 **2**。
 - 各產品檢查**各自**正式庫；台股庫缺失不阻止進入複委託。
 - 正式模式**不**提供私人測試 Sample 快捷匯入。
-- 正式複委託報表預設輸出至 `output/`（不自動導向歷史 UAT 目錄）。
 
-### 台股正式常用指令
+亦可傳入 CLI 參數（仍走正式模式），例如：`.\launch.ps1 --help`、`.\launch.ps1 cb --help`。
 
-正式庫：`data/trading.db`。來源：`input/`。輸出：`output/`。  
-正式空庫已存在時，日常不必重跑 `db init`（僅庫缺失或需升級 schema 時使用）。
+#### 步驟 3：設定台股與複委託路徑
+
+1. 分別進入兩產品選單。
+2. 使用選項 **12（顯示完整路徑）** 查看完整路徑。
+3. 若 input／output 指向開發工作區，使用選項 **11（設定預設值）** 修正。
+4. 再以選項 **12** 回讀確認。
+5. 返回產品選擇，核對另一產品。
+6. 結束程式並重新啟動，確認設定持久保存（本項目前仍 **PENDING** 證據）。
+
+#### 步驟 4：正確的相對路徑配置
+
+以下均以**正式資料根**（`TRADING_REPORT_PRIVATE_ROOT`）為基準，**不以** Repository 或 Release 執行根為基準：
+
+| 項目 | 台股 | 複委託 |
+|---|---|---|
+| DB | `data/trading.db` | `data/complex_brokerage.db` |
+| input | `input/` | `input/` |
+| output | `output/` | `output/` |
+| CB archive | 不適用 | `data/cb_source_archive/` |
+
+#### 步驟 5：日常使用與版本回復
+
+- 使用正式啟動腳本操作新版程式；**不**從開發工作區啟動正式 CLI。
+- **不**為驗證路徑重新匯入既有交易；**不**執行非必要 Migration。
+- 保留舊版程式目錄 `e20be31` 及同一 `legacy_venv_e20be31`。
+- 新舊版 DB 相容性未確認前，**不**直接共用同一正式 DB。
+- 路徑核對與正式財務／業務驗收分開；後者仍為 PENDING。
+
+### 6.3 非互動正式 CLI（進階；仍須已設定外部根）
+
+若 Owner 已在**當前行程**設定 `TRADING_REPORT_PRIVATE_ROOT`，亦可在 Release 執行目錄以 venv Python 呼叫（日常仍建議 `launch.ps1`）：
 
 ```powershell
-uv run python -m backend.cli --production db init
-uv run python -m backend.cli --production import preview --file "input\statement.xls" --profile statement_html_v1
-uv run python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "default" --profile statement_html_v1
-uv run python -m backend.cli --production workflow apply-batch --input-dir input
-uv run python -m backend.cli --production match fifo --account "default"
-uv run python -m backend.cli --production export trades --account "default" --output "output\trades.csv"
-uv run python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir output
-uv run python -m backend.cli --production report stock --all-symbols --output-dir output
-uv run python -m backend.cli --production report detail --account "default" --output-dir output
-uv run python -m backend.cli --production db backup --output-dir data/backups
-uv run python -m backend.cli --production audit --account "default"
+python -m backend.cli --production workflow menu
 ```
 
-### 複委託正式常用指令
+#### 台股正式常用指令
+
+正式庫：`data/trading.db`。來源：`input/`。輸出：`output/`（皆相對正式資料根）。
+正式空庫已存在時，日常不必重跑 `db init`（僅庫缺失或需升級 schema 時使用；升級須另案授權）。
+
+```powershell
+python -m backend.cli --production db init
+python -m backend.cli --production import preview --file "input\statement.xls" --profile statement_html_v1
+python -m backend.cli --production import apply --file "input\statement.xls" --broker "群益" --account "default" --profile statement_html_v1
+python -m backend.cli --production workflow apply-batch --input-dir input
+python -m backend.cli --production match fifo --account "default"
+python -m backend.cli --production export trades --account "default" --output "output\trades.csv"
+python -m backend.cli --production report annual --year 2024 --all-accounts --output-dir output
+python -m backend.cli --production report stock --all-symbols --output-dir output
+python -m backend.cli --production report detail --account "default" --output-dir output
+python -m backend.cli --production db backup --output-dir data/backups
+python -m backend.cli --production audit --account "default"
+```
+
+#### 複委託正式常用指令
 
 正式庫：`data/complex_brokerage.db`。帳戶未另行指定時使用字面標籤 `default`。
 
 ```powershell
-uv run python -m backend.cli --production cb db init
-uv run python -m backend.cli --production cb import preview --file "input\statement.xlsx"
-uv run python -m backend.cli --production cb import apply --file "input\statement.xlsx" --broker "永豐複委託" --account "default"
-uv run python -m backend.cli --production cb match fifo --broker "永豐複委託" --account "default"
-uv run python -m backend.cli --production cb report finance --broker "永豐複委託" --account "default"
-uv run python -m backend.cli --production cb report annual --year 2021 --broker "永豐複委託" --account "default" --output-dir output
-uv run python -m backend.cli --production cb report stock --broker "永豐複委託" --account "default" --output-dir output
+python -m backend.cli --production cb db init
+python -m backend.cli --production cb import preview --file "input\statement.xlsx"
+python -m backend.cli --production cb import apply --file "input\statement.xlsx" --broker "永豐複委託" --account "default"
+python -m backend.cli --production cb match fifo --broker "永豐複委託" --account "default"
+python -m backend.cli --production cb report finance --broker "永豐複委託" --account "default"
+python -m backend.cli --production cb report annual --year 2021 --broker "永豐複委託" --account "default" --output-dir output
+python -m backend.cli --production cb report stock --broker "永豐複委託" --account "default" --output-dir output
 ```
 
-### 開發模式（摘要）
+### 6.4 開發模式（摘要）
 
 ```powershell
 uv run python -m backend.cli workflow menu
@@ -257,7 +361,7 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 
 `--allow-partial`：僅在存在 blocking 例外時產出 **DRAFT** 檔名；無 blocking 時仍為正式檔名。有 blocking 必須 DRAFT，不得冒充正式報表。
 
-### UAT／Agent 隔離（強制）
+### 6.5 UAT／Agent 隔離（強制）
 
 | 類型 | 路徑 |
 |---|---|
@@ -277,7 +381,7 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 
 ### 7.1 台股（TW）
 
-1. **互動選單／批次匯入（B1-A）**  
+1. **互動選單／批次匯入（B1-A）**
    掃描 `input/` 根目錄（預設不遞迴；排除 `imported`／`review`／`failed`／`TEST_ONLY`）；多檔選擇；Preview → 確認 → Apply → 歸檔。
 2. **單檔 preview／apply**、Profile 自動／明示指定。
 3. **標準交易 CSV**（`standard_trade_csv_v1`）：空白模板、匯出、以 `ADD` 重新匯入。
@@ -303,9 +407,9 @@ uv run python -m backend.cli report detail --account "main" --allow-partial --ou
 - 永豐複委託單檔匯入、FIFO、財務投影、年度與個股報表可操作。
 - 補登遺漏歷史交易後，FIFO 可偵測 stale 並重新配對。
 - 個股全歷史報表可呈現跨年度買賣配對。
-- 部分融資因同日排序資訊不足：股數配對成功但財務投影失敗（見 FR-16）。
-- 年度報表目前以各買入年度年底為截止日，不符合 Owner 要求的完整交易生命週期呈現（見 FR-17）。
-- 台股與複委託 CLI／Excel 報表存在多項不一致（見 FR-18／FR-19）。
+- 部分融資因同日排序資訊不足：股數配對成功但財務投影失敗（見 FR-16；工程已結案，私人 UAT 仍可能 PENDING）。
+- 年度報表截止日語意曾不符完整交易生命週期呈現（見 FR-17；工程已結案）。
+- 台股與複委託 CLI／Excel 不一致項已於 FR-18／FR-19 工程結案；正式業務 UAT 仍可能 PENDING。
 
 ---
 
@@ -401,7 +505,7 @@ uv run python -m backend.cli --production export trades --account "default" --ou
 - 僅查詢／投影已歸檔 FIFO；**報表路徑不執行 FIFO、預設零 DB 寫入**。
 - 完整模式：適用 blocking → 拒絕正式檔；`--allow-partial` → DRAFT＋例外明細。
 
-> Owner 要求改為「完整歷史生命週期＋共同截止日」→ 見 Roadmap **FR-17**（尚未實作）。
+> Owner 要求改為「完整歷史生命週期＋共同截止日」→ 見 Roadmap **FR-17**（工程已結案；私人／正式 UAT 可能仍 PENDING）。
 
 ### 個股全歷史報表（FR-13）
 
@@ -459,16 +563,19 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 
 | 現象 | 可能原因與處理方向 |
 |---|---|
-| 正式庫寫入被拒絕 | 子命令前未加 `--production`，或路徑不是該產品 reserved DB |
+| 正式庫寫入被拒絕 | 未走 `launch.ps1`／未加 `--production`，或 `TRADING_REPORT_PRIVATE_ROOT` 未設／無效；或路徑不是該產品 reserved DB |
+| `-ShowContext` 的 `resolve` 失敗 | 腳本未放在正式資料根、或 Release／venv 路徑不符；核對 §6.2 步驟 1，勿把資料根指回開發工作區 |
+| input／output 指向開發工作區 | 選單 **12** 確認後以 **11** 改回正式資料根相對路徑；兩產品分開核對 |
 | 報表變 DRAFT／被擋 | 存在 blocking（如賣出早於可沖買進／缺期初）；補核准期初或暫時 `--allow-partial`（不得冒充完整正式檔） |
 | FIFO stale | 匯入或補登後未重跑配對；執行 match 更新 missing／stale |
-| 融資財務失敗 | 同日順序不明等（`MARGIN_CROSS_VALIDATE_FAIL`／`MARGIN_PRINCIPAL_OVERSHOOT` 等）；見 FR-16；**不要**反覆手改 SQL 排序當長期作法 |
+| 融資財務失敗 | 同日順序不明等（`MARGIN_CROSS_VALIDATE_FAIL`／`MARGIN_PRINCIPAL_OVERSHOOT` 等）；見 FR-16（已結案）；**不要**反覆手改 SQL 排序當長期作法 |
 | 重複入帳疑慮 | 確認是否同一 SHA；跨檔相同交易仍可能重複（VP-TR-009） |
 | 代號前導零消失 | 用 Excel「從文字／CSV」並將代號欄設為文字 |
 | 編碼亂碼 | Windows 主控台／檔案編碼（CP950 vs UTF-8） |
 | Profile／結構失敗 | apply 整批不寫入並 rollback；先 preview 對表頭與類型 |
 | 永豐縮寫未映射 | `資買`／`資賣` 等 Mapping GAP 待確認（非本輪實作） |
 | 開發 DB schema 不相容 | 換用符合現行 migration 的隔離庫，勿混用過舊開發檔 |
+| 誤用舊版／新版共用正式 DB | 相容性未確認前分開；保留 `e20be31`；勿覆蓋 Release 並存目錄 |
 
 非互動 CLI：保持純 JSON stdout 與既有 Exit Code 契約（失敗 Exit ≠ 0）。
 
@@ -476,7 +583,7 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 
 ## 15. 工程開發規範索引（Development Guidelines）
 
-功能開發與 Bug 修復遵循 [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)  
+功能開發與 Bug 修復遵循 [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)
 （PRD／SPEC → TDD → Commit → Push → PR → CI → Review → UAT → Merge）。
 
 | 主題 | 權威文件 |
@@ -528,7 +635,8 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 |---|---|
 | Owner 與受限制開發環境 | Agent／開發應在受限制開發身分與授權工作區作業；Owner 正式營運須於**可信正式執行環境**使用**已驗收、可追溯版本**之正式程式；**不得**以 Agent 仍可任意修改之工作樹／Git Hooks／venv 作為正式入口（見 Workflow §2.10.1；資安見 [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)）。 |
 | 測資三層 | **合成／公開安全 fixture**（日常 TDD／公開 CI）；**經授權私人隔離測資**（Private Fixture Gate；不上傳公開 Git／CI）；**正式資料**（外部根或未設定時之 repo 相對 reserved／正式報表／原始對帳單）—未授權不得讀寫。 |
-| 外部正式資料根 | 環境變數 `TRADING_REPORT_PRIVATE_ROOT`：**程式路徑契約已實作**（`--production` 必用）；正式資料實際位置／遷移／可信部署驗收仍待 Owner 裁示（見 Workflow §2.8、SECURITY_POLICY §3）。 |
+| 外部正式資料根 | 環境變數 `TRADING_REPORT_PRIVATE_ROOT`：**程式路徑契約已實作**；公開文件僅寫環境變數／相對布局（SECURITY_POLICY §3.1）。路徑核對／啟動已由 Owner 操作；重新啟動持久化與正式業務 UAT 仍 **PENDING**（見 §6／VP-TR-010）。 |
+| 資料敏感分級 | L0～L4 見 [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md) §2；不取代測資三層／Private Fixture Gate／四態。 |
 | 專案限定 Git 憑證 | 禁止個人 Token／過寬寫入；僅 Owner 已配置之專案限定遠端存取，且**配置 ≠ 操作授權**；Ruleset **不取代** Independent CR／Final Acceptance／Merge 授權（見 Workflow §2.4／`AGENTS.md`）。 |
 
 ### 證據與歷史文件（選讀）
@@ -544,10 +652,7 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 
 ## 16. 已知限制（Known Limitations）
 
-- **年度報表截止日**：現行以各買入年年底為預設 as-of；跨年賣出在買入年報表視角可能仍顯示未結清（Owner 觀察；對齊 FR-17）。
-- **同日融資順序**：缺明確成交時間／序號時，可能股數配對成功但融資本金／財務投影失敗（FR-16）。
-- **TW／CB CLI 不一致**：複委託缺少台股已有的多項批次／選單能力；匯入成功後來源原件歸檔行為可能不一致（FR-18）。
-- **TW／CB Excel 不一致**：明細欄位、統計摘要、格式與操作體驗未統一（FR-19／19.5）。
+- **年度報表／同日融資／TW・CB CLI・Excel**：FR-16～19 工程已 **CLOSED WITH NOTES**；私人／正式 UAT 與永久封存多仍 **PENDING**（**不重開**已結案 FR）。
 - **VP-TR-009**：跨檔交易去重維持 **PENDING**。
 - **永豐 `資買`／`資賣` Mapping GAP**：待確認（Accepted Notes；未完成）。
 - **融券等未支援類型**：列例外，不自動入庫冒充。
@@ -560,24 +665,24 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 - **Owner Archive Agent**：制度保留、暫緩啟用；啟用前由 Owner 於可信執行環境集中封存／INDEX／清理。
 - **CR-N01**（PR #39）：**RESOLVED**（Lockfile 步驟恢復無條件驗證；歷史 Finding 保留於 ICR 證據）。
 - **CR-N02**（PR #38 Note）：**CLOSED**（隨 PR #39 Merge 正式關閉）；Finding 歷史保留於 ICR 證據，不刪除。
-- **`TRADING_REPORT_PRIVATE_ROOT`**：路徑解析／正式模式閘門**已實作**（合成測資）；正式資料實際位置、遷移與可信正式部署驗收仍待 Owner；**不得**宣稱已完成正式部署或資料遷移。
+- **`TRADING_REPORT_PRIVATE_ROOT`**：路徑解析／正式模式閘門**已實作**；Owner 已完成正式 CLI 啟動與相對路徑核對（見 §6）。**重新啟動後設定持久化**、**正式業務 UAT** 仍 **PENDING**；路徑核對 **≠** 財務／業務驗收完成。公開文件不得寫入正式資料實體路徑（SECURITY_POLICY §3.1）。
 
 ---
 
 ## 17. 未來開發 Roadmap（DEFERRED／NOT IMPLEMENTED）
 
-> 狀態標記：**DEFERRED／NOT IMPLEMENTED**。需求編號暫定，正式開發前須核對 PRD／SPEC 與既有契約。  
+> 狀態標記：**DEFERRED／NOT IMPLEMENTED**。需求編號暫定，正式開發前須核對 PRD／SPEC 與既有契約。
 > README Roadmap **不取代** PRD／SPEC。後續開發只使用合成測資；不讀取或修改 Owner 正式 DB；不要求重新匯入正式交易。
 
-### 建議工程順序
+### 建議工程順序（歷史；FR-16～19 已工程結案）
 
-1. **FR-16**（P0）— 同日融資 FIFO 順序自動解析  
-2. **FR-17**（P1）— TW／CB 年度報表跨年度完整呈現  
-3. **FR-19**（P1）— Excel 報表規格整合（含 19.5）  
-4. **FR-18**（P1）— 統一 CLI 架構與操作契約  
-5. 其他未授權擴充（FUTURE 等）
+1. **FR-16**（P0）— 同日融資 FIFO 順序自動解析｜**CLOSED WITH NOTES**
+2. **FR-17**（P1）— TW／CB 年度報表跨年度完整呈現｜**CLOSED WITH NOTES**
+3. **FR-19**（P1）— Excel 報表規格整合（含 19.5）｜**CLOSED WITH NOTES**
+4. **FR-18**（P1）— 統一 CLI 架構與操作契約｜**CLOSED WITH NOTES**
+5. 其他未授權擴充（FUTURE 等）— **不重開**已結案 FR
 
-FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發。實際 PR 切分依相依性、風險與工程規範決定。
+後續產品工作以 FUTURE／新編號需求為準；正式業務 UAT 與持久化驗證另案（PENDING）。
 
 ---
 
@@ -647,7 +752,7 @@ FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發
 - 批次預覽、確認、結果統計；提供股數、價金、費用及分幣別收付摘要。
 - 成功匯入後依既有歸檔契約移至 `input/imported/<券商>/`；區分入帳成功與歸檔成功。
 - 保留 SHA256、來源追溯、去重、部分成功及錯誤處置。
-- 內部 source archive 與來源原件移置分別處理。  
+- 內部 source archive 與來源原件移置分別處理。
   （現況：已確認複委託成功匯入後，原始帳單可能仍留在 `input` 根目錄。）
 
 #### 18.4 FIFO 操作一致性｜DEFERRED／NOT IMPLEMENTED
@@ -748,8 +853,10 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | GOV-01 永久封存／INDEX／結案清理 | **PENDING**（工程結案已 CLOSED；不重開） |
 | GOV-02 工程文件對齊（角色／§7／封存分界） | 工程結案 **CLOSED**（PR #38 MERGED；master CI 49255734178 SUCCESS）；永久封存／INDEX／結案清理 **PENDING** |
 | GOV-03／04／05 入口／README／Integrity 補齊 | 工程結案 **CLOSED**（PR #39 MERGED；master CI 49262886793 SUCCESS）；永久封存／INDEX／結案清理 **PENDING** |
-| `TRADING_REPORT_PRIVATE_ROOT` 路徑契約 | **本輪已實作**（合成 TDD；待 Independent CR／Owner Acceptance） |
-| 正式資料實際位置／遷移／可信部署 | **PENDING**（Owner 裁示；不得宣稱已部署） |
+| `TRADING_REPORT_PRIVATE_ROOT` 路徑契約 | **已實作**（合成 TDD；已合入） |
+| 正式啟動／相對路徑核對 | Owner 已完成（見 §6；**≠**業務 UAT） |
+| 重新啟動後設定持久化 | **PENDING** |
+| 正式業務 UAT／VP-TR-010 剩餘項 | **PENDING**（不得以路徑核對冒充完成） |
 | Owner Archive Agent 啟用 | **暫緩**（DEFERRED 啟用；制度已保留） |
 | CR-N01 Lockfile 步驟措辭 | **RESOLVED**（歷史 Finding 保留） |
 | CR-N02 README 階段用語 | **CLOSED**（隨 PR #39 Merge；歷史 Finding 保留） |
@@ -762,24 +869,17 @@ Owner 要求：複委託個股報表同時保留 **FIFO 配對明細**與**未�
 | 項目 | 內容 |
 |---|---|
 | 歷史交接基準（紀錄當時） | `8c35108`（Production Readiness 結案時點；**非**最新正式整合基準） |
-| 正式整合基準 | 遠端 `origin/master`（GOV-03／04／05 合併後 tip：`6a0e5ef`） |
+| 最後已驗收基準（本輪文件前） | `9a4e7fe`（`origin/master`；含工作區治理／FR-18 結案） |
 | 開發前核對 | 本機 HEAD、目前分支、`origin/master`；**不**假定本機與遠端永遠一致 |
-| GOV-02 Accepted／Merge | Candidate `6cd8793`；Merge `e2692e0`；PR [#38](https://github.com/poyu88/trading_report/pull/38)；master CI 49255734178 |
-| GOV-03／04／05 Accepted Candidate | `296548b`（Reviewed／CI Head 一致；含 CR-N01 tip） |
-| GOV-03／04／05 Merge | `6a0e5ef`（parents：`e2692e0`＋`296548b`）；PR [#39](https://github.com/poyu88/trading_report/pull/39) |
-| GOV-03／04／05 master CI | [49262886793](https://github.com/poyu88/trading_report/actions/runs/49262886793) **SUCCESS**＠`6a0e5ef`（`ruff`／`pytest`） |
-| 母版參考 | `995413c`（PR #8／#9）；產品局部導入；STANDARDS 仍 `1.1.0-template` |
-| 已合併（治理） | PR [#36](https://github.com/poyu88/trading_report/pull/36)～[#39](https://github.com/poyu88/trading_report/pull/39)（中文／GOV-01／GOV-02／GOV-03～05） |
-| 已合併（產品） | PR #34／#35（Production Readiness；台股＋複委託） |
-| 正式入口 | 設定 `TRADING_REPORT_PRIVATE_ROOT` 後：`uv run python -m backend.cli --production workflow menu`（Owner 於可信環境執行已驗收程式） |
-| 正式 DB | 外部根下 TW：`data/trading.db`；CB：`data/complex_brokerage.db`（相對布局；實際根目錄待 Owner） |
-| 資安政策 | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（母版＠`d890eba` 局部導入；STANDARDS 仍 `1.1.0-template`） |
-| 工程證據暫存 | 授權 Temp：`.../20261214_private_root_security/`（本輪）；GOV 集中交接見 Temp `GOV01_05_ARCHIVE_HANDOFF.md` |
-| Closeout README 本機同步 | 含 GOV-01～05 Closeout 與本輪 private root／資安 Diff（待 Owner 授權 Commit／CR） |
-| 下一步（治理） | Independent CR（本輪）→ Owner Acceptance；永久封存／INDEX／結案清理（PENDING）；Archive Agent 啟用另裁 |
-| 下一步（產品） | Owner 確認正式資料外部根實際路徑後再遷移；核對 FR-16～19；**不**重開 FR-12～15 |
-| 建議實作序 | FR-16 → FR-17 → FR-19（含 19.5）→ FR-18 → FUTURE |
-| 測資 | 日常僅合成／公開安全 fixture；經授權私人隔離測資另遵 Gate；不讀寫 Owner 正式 DB |
+| Release | `v0.1.0` Pre-release；執行目錄 `9a4e7fe`；venv `legacy_venv_e20be31`；舊版 `e20be31` 保留 |
+| FR-16～19 | 工程結案 **CLOSED WITH NOTES**（**不重開**）；私人／正式 UAT／永久封存多為 **PENDING** |
+| 正式入口 | Owner：正式資料根之 `launch.ps1`（由 Release 部署作業交付範本；**非** Repository 檔）；見 §6 |
+| 正式 DB 相對布局 | 外部根下 TW：`data/trading.db`；CB：`data/complex_brokerage.db`（實體根僅以環境變數表示） |
+| 資安政策 | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（L0～L4；§3.1 路徑揭露；STANDARDS 仍 `1.1.0-template`） |
+| 母版／STANDARDS | 維持 `v1.1.0`／`1.1.0-template`；**不**宣稱全面 Adoption |
+| 下一步（治理） | Independent Delta Review（ENG-GOV-DELTA-02）→ Owner Acceptance；永久封存／INDEX／結案清理（PENDING） |
+| 下一步（產品） | 重新啟動持久化驗證；正式業務 UAT（VP-TR-010 剩餘）；FUTURE 需求另案；**不**重開 FR-12～19 |
+| 測資 | 日常僅合成／公開安全 fixture；經授權私人隔離測資另遵 Gate；Agent 不讀寫 Owner 正式 DB（L3） |
 | 本 README | Current Features／Known Limitations／Roadmap／Development Guidelines／Handoff 已區分；權威邊界見 §15 |
 
-**STOP — AWAITING OWNER IMPLEMENTATION REVIEW（PRIVATE_ROOT／SECURITY LOCAL ADOPTION；NO COMMIT／PR YET）。**
+**STOP — AWAITING OWNER GOVERNANCE REVIEW（ENG-GOV-DELTA-02；NO COMMIT／PR／MERGE YET）。**

@@ -343,12 +343,12 @@
 | 判定 | **品質 REFACTOR／回歸**（非業務 RED→GREEN）；Phase D `lint.select`／窄集合 CI **另案** |
 | Commit（寫入當時） | **尚未**建立（待使用者授權） |
 
-> **後補（2026-11-22；不覆寫上方「寫入當時」列）**  
-> - Commit：`ad80c06` — `restruct：Phase C 品質整理與公開 API docstring`  
-> - Push／PR：[PR #10](https://github.com/poyu88/trading_report/pull/10)（`feature/phase-c-python-quality` → `master`）  
-> - GitHub CI：Actions run [`45035063117`](https://github.com/poyu88/trading_report/actions/runs/45035063117) → **SUCCESS**（僅 pytest；≠ 本機 pytest 替代）  
-> - 獨立 CR：**PASS WITH NOTES**；Finding 1（`Sequence[Protocol]`）／Finding 2（本後補）於後續 commit 補正；Finding 3／4 另案追蹤  
-> - CR Finding 1／2 補正後本機 REGRESSION：`uv run pytest -q --tb=line` → **120 passed**／68.91s（2026-11-22）；財務迴圈未改  
+> **後補（2026-11-22；不覆寫上方「寫入當時」列）**
+> - Commit：`ad80c06` — `restruct：Phase C 品質整理與公開 API docstring`
+> - Push／PR：[PR #10](https://github.com/poyu88/trading_report/pull/10)（`feature/phase-c-python-quality` → `master`）
+> - GitHub CI：Actions run [`45035063117`](https://github.com/poyu88/trading_report/actions/runs/45035063117) → **SUCCESS**（僅 pytest；≠ 本機 pytest 替代）
+> - 獨立 CR：**PASS WITH NOTES**；Finding 1（`Sequence[Protocol]`）／Finding 2（本後補）於後續 commit 補正；Finding 3／4 另案追蹤
+> - CR Finding 1／2 補正後本機 REGRESSION：`uv run pytest -q --tb=line` → **120 passed**／68.91s（2026-11-22）；財務迴圈未改
 
 ### 1.16 Phase D Ruff 規則標準化與 CI 整合（本任務；品質基礎設施）
 
@@ -3153,3 +3153,19 @@ uv run pytest -v --tb=line
 | 2026-12-08 | **`fr14_pr28_merge_v1`**：Owner 授權 Merge；PR #28 **MERGED**（merge commit **`c844a13`**）；master CI **PASS** run `47964396375`；Accepted `6e41b15` 產品碼等價；完整歷史保留；見管理審查 PASS WITH NOTES。 |
 | 2026-12-08 | **`fr14_final_closeout_v1`**：Owner 授權母功能 Final Closeout；FR-14＝**CLOSED WITH NOTES**；登錄 PR／Merge／CI；Milestone C9 對齊；documentation-only Commit／Push／CI；正式 Migration／Incident／PENDING 維持；見 §1.102。 |
 | 2026-12-08 | **`pr29_dev_db_policy_merge_closeout_v1`**：Owner 授權 PR #29 Merge／Final Closeout；Accepted Candidate **`8e10129`**；Merge **`d5797d4`**；PR HEAD／Freeze tip **`c54fa0f`**；PR CI `48007741008`／Merge CI `48034009968`；Owner UAT **PASS WITH NOTES**（6／5／1／212／0＋FIFO／CSV／4 DRAFT）；結案 **CLOSED WITH NOTES**；Incident／VP-TR-008 維持；VP-TR-005／009／CR-06C 維持；產品碼零 diff；見 §1.105～1.106。 |
+
+### 1.143 ENG-GOV-DELTA-02（資料分級／路徑揭露／正式啟動手冊；純文件）
+
+| 欄位 | 內容 |
+|---|---|
+| 日期 | 2026-12-15 |
+| Base | 9a4e7fe（origin/master） |
+| 範圍 | 純文件治理；不改產品碼／測試／依賴／CI／Schema／Migration |
+| RED／GREEN | **N/A（主張）** — Workflow §2.9.1 純文件例外；待 Independent Delta Review 裁決；**禁止**自行標 PASS |
+| 變更摘要 | SECURITY_POLICY L0～L4＋§3.1；README §6 launch 手冊（範本由 Release 部署交付；不入 Repository）；Workflow／Backup／AGENTS／Pending／STANDARDS 交叉引用 |
+| 正式資料 | **未**存取正式 DB／私人 fixture／正式執行環境 |
+| 品質閘 | 見授權 Workspace eng_gov_delta_02/ 證據 |
+| Owner Governance | 原則接受；排除 Repository 內可執行腳本；啟動範本僅 Workspace／Release 部署證據 |
+| §2.9.1 | Owner 明確同意申請純文件例外；Independent Delta Review 核對後始得裁決 N/A；此前本機完整 Regression **PENDING** |
+| Candidate Freeze | 本機 Commit 後登錄 tip；未授權 Push／PR／Merge |
+| 下一步 | Independent Delta Review（ENG-GOV-DELTA-02） |
