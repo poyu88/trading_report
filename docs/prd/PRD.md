@@ -420,19 +420,35 @@
 
 **工程結案（2026-12-15）**：**CLOSED WITH NOTES**。PR [#43](https://github.com/poyu88/trading_report/pull/43) MERGED；Merge／master tip **`4935b12`**；PR CI／master CI SUCCESS。Notes：本機↔CI Skip 差＝NOTE；永久封存／INDEX／私人／正式 UAT＝**PENDING**。**不重新開啟** FR-16／17；後續 Excel 欄位改版見 **FR-19**。
 
-### FR-19：TW／CB Excel 報表規格整合（P1；分階段）
+### FR-19：TW／CB Excel 報表規格整合（P1）｜CLOSED WITH NOTES
 
-產品目的：統一台股／複委託 Excel 欄位與版面；吸收複委託明細優點；統計摘要完整化；個股保留 FIFO 與原始交易（19.5）。**不重開 FR-15／16／17**；**不**提前 FR-18；**不**另建財務引擎；報表零 DB 寫入／不重跑 FIFO。
+產品目的：統一台股／複委託 Excel 欄位與版面；吸收複委託明細優點；統計摘要完整化；個股保留 FIFO 與原始交易（19.5）。**不重開 FR-15／16／17**；**不**另建財務引擎；報表零 DB 寫入／不重跑 FIFO。
 
-**Stage 0（2026-12-15）**：契約＋合成預覽 **ACCEPTED**（Owner 核准四項裁決）。
+**工程結案（2026-12-15）**：**CLOSED WITH NOTES**。PR [#44](https://github.com/poyu88/trading_report/pull/44) MERGED；Merge／master **`0703031`**；PR CI／master CI SUCCESS。Notes：N-01 ACCEPTED；CI／本機 Skip 差＝NOTE；私人／正式 UAT、永久封存／INDEX＝**PENDING**。後續 CLI 架構見 **FR-18**。
 
-**Stage 1 — Excel Report Implementation**：Writer／schema／CLI `--report-version`（見 SPEC §9.7）。
+### FR-18：統一 CLI 架構與操作契約（P1；分階段）
 
-**Stage 2 — Integration & Candidate Freeze（本輪）**
+共用 CLI Shell＋選單定義＋產品 Adapter；單層主選單（三大視覺分組）；TW／CB 共通編號 0～13。**不**改變非互動 JSON／Exit、FIFO／財務公式、FR-19 legacy 預設。
 
-- Stage ID＝`fr19_stage2_integration_candidate_freeze`。
-- TW／CB 年度／個股選單提供 legacy（預設）／v2 清楚選擇；不改造整體 CLI（不提前 FR-18）。
-- legacy 相容驗證；v2 A–F 端到端讀回；merged 雙簿原子性；FR-15／16／17 回歸。
+**Stage 0（2026-12-15）**：設計盤點 **ACCEPTED**（D-01／02／03／08／10 等）。
+
+**Stage 1 — Unified CLI Shell & Adapters（階段性驗收接受）**
+
+- Stage ID＝`fr18_stage1_unified_cli_shell`；Baseline `0703031`；Branch `feat/fr18-unified-cli`。
+- 實作 `backend/cli_shell/`；TW／CB 接入既有選單能力；CB 無契約項明示 N/A；待裁決項標 PENDING（不誤標 N/A）。
+- 共通 `ensure_output_dir`（安全閘先於 mkdir）。
+
+**Stage 2 — CB 批次／UX 對齊（階段性完成）**
+
+- Stage ID＝`fr18_stage2_cb_batch_ux`。
+- CB 批次匯入（掃描／多選／Preview／原件移置；內部 archive ≠ 移置）；單一預覽；來源追溯；FIFO 多帳戶 freshness；多年年報／選股／開資料夾；對帳異常唯讀；完整路徑；共用設定入口。
+
+**Stage 3 — 最終契約補齊及 Candidate Freeze（本輪）**
+
+- Stage ID＝`fr18_stage3_contract_freeze`。
+- Owner 核准 D-04／D-05／D-09 最小方案：TW #6／#7 重用既有財務／audit；TW／CB #13 產品備份（≠工程永久封存）；共用設定檔以 `cb.` 前綴區分 CB 鍵並保留未知鍵。
+- TW／CB 主選單 1～13＋0 完整可操作（CB #3／#8 維持核准 N/A）。
+- **不**改非互動 JSON／Exit、FIFO／財務核心、FR-19 legacy 預設；**不** Schema／Migration；**不**標 FR-18 CLOSED／Final Acceptance。
 
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 

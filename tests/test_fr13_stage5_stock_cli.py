@@ -490,16 +490,19 @@ def test_sh42_cli_allow_partial_draft(tmp_path: Path) -> None:
 
 
 def test_sh43_menu_option_10_and_cancel_paths() -> None:
-    """SH-43：workflow menu 新增選項 10；保留 0～9；含取消文案路徑。"""
+    """SH-43／FR-18：個股報表為共通編號 10；能力與取消路徑仍在。"""
     from backend import cli as cli_mod
+    from backend.cli_shell.menu_catalog import product_menu_titles
 
     src = inspect.getsource(cli_mod._run_tw_workflow_menu)
-    assert "_menu_option_label(10," in src or "10." in src
-    assert "個股" in src or "股票" in src
-    assert "年度 FIFO 交易報表" in src
-    assert "FIFO 配對更新" in src
-    assert "離開程式" in src
-    assert "0～10" in src or "0-10" in src or "0～10" in src.replace(" ", "")
+    assert "run_product_main_menu" in src
+    titles = product_menu_titles(product="TW")
+    assert titles[10] == "個股全歷史報表"
+    assert "年度" in titles[9]
+    assert titles[5] == "FIFO 配對更新"
+    assert titles[0] == "返回產品選擇"
+    root = inspect.getsource(cli_mod._run_workflow_menu)
+    assert "離開程式" in root
     menu_fn = getattr(cli_mod, "_menu_stock_history_report", None)
     assert callable(menu_fn)
     menu_src = inspect.getsource(menu_fn)

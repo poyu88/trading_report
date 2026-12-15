@@ -439,18 +439,20 @@ def test_s2_10_allow_partial_mode(tmp_path: Path) -> None:
 
 def test_s2_11_menu_entries_exist_in_cli_source() -> None:
     from backend import cli as cli_mod
+    from backend.cli_shell.menu_catalog import product_menu_titles
 
     src = inspect.getsource(cli_mod._run_tw_workflow_menu)
-    # 主選單編號可為對齊格式（_menu_option_label）；關鍵是選項名稱仍在
-    assert ("_menu_option_label(8," in src or "8." in src) and "FIFO" in src
-    assert ("_menu_option_label(9," in src or "9." in src) and (
-        "年度" in src or "年報" in src
-    )
-    assert "批次匯入交易資料" in src
-    assert "離開程式" in src
-    # 不得任意重排既有 1～7 文案關鍵字
-    assert "匯出交易資料" in src
-    assert "_menu_option_label(3," in src or "3. 匯出交易資料" in src
+    assert "run_product_main_menu" in src
+    assert "TwProductAdapter" in src
+    titles = product_menu_titles(product="TW")
+    assert titles[5] == "FIFO 配對更新"
+    assert "年度" in titles[9]
+    assert titles[1] == "批次匯入交易資料"
+    assert titles[8] == "匯出交易資料"
+    assert titles[0] == "返回產品選擇"
+    # 最外層離開仍在產品選擇
+    root = inspect.getsource(cli_mod._run_workflow_menu)
+    assert "離開程式" in root
 
 
 def test_s2_12_stage2_service_does_not_reimplement_fifo() -> None:

@@ -15,23 +15,105 @@
 ## 1. 實際執行狀態（非文件自述）
 
 
-### 1.FR19-S2 FR-19 Stage 2 Integration & Candidate Freeze（本輪）
+### 1.FR18-S3 FR-18 Stage 3 Contract Complete & Candidate Freeze（本輪）
+
+| 項目 | 內容 |
+|---|---|
+| Owner 授權 | 2026-12-15：接受 Stage 2（877p／9s）；核准 D-04／D-05／D-09 最小方案；授權本機 Commit／Freeze；**不** Push／PR／Merge／ICR；**不**標 CLOSED／Final Acceptance |
+| Baseline | `0703031`；Branch `feat/fr18-unified-cli`（接續 Stage 1＋2 未提交成果） |
+| Stage ID | `fr18_stage3_contract_freeze` |
+| 身分／Workspace | `dev_agent`；Temp `fr18_stage3_20261215/` |
+| 實作 | TW #6／#7／#13；CB #13；`cb.` 設定＋未知鍵保留；Adapter 去 PENDING |
+| RED | `test_fr18_stage3_contract_freeze.py`：**5 failed／2 passed**（業務未實作） |
+| GREEN | 同檔＋Stage1／2 可用性斷言更新：**24 passed** |
+| Ruff | Exit 0 |
+| REGRESSION | **884 passed／9 skipped**；Exit **0**；352.51s |
+| Skip | 私人 fixture×9（2236×4＋永豐 CB×5）；對應需求 PENDING |
+| `git diff --check` | Exit **0** |
+| Note | `test_ann_11` 偶發失敗史維持 NOTE；本輪全量未再現，不宣稱已根治 |
+| Product Candidate | **`742592b`**（`742592b1cbd7faad06e112a2c070655e6c301322`） |
+| Freeze tip | **`16fb450`**（純文件 SHA 登錄；至 Tip 僅允許純文件） |
+| Base | **`0703031`**；**STOP — AWAITING FR-18 INDEPENDENT CR** |
+| 未做 | Push／PR／Merge／Independent CR；VP-TR-009；正式 DB 備份；永久封存；母版 WS Adoption |
+
+### 1.FR18-S2 FR-18 Stage 2 CB Batch／UX Alignment（階段性完成）
+
+| 項目 | 內容 |
+|---|---|
+| Owner 授權 | 2026-12-15：接受 Stage 1；授權 Stage 2；不另排 Stage 1 ICR；非 Final Acceptance |
+| Baseline | `0703031`；Branch `feat/fr18-unified-cli`（保留未提交 Stage 1） |
+| Stage ID | `fr18_stage2_cb_batch_ux` |
+| 實作 | `cb_batch_workflow.py`；CB 批次／預覽／追溯／FIFO freshness／多年／選股／對帳／路徑／設定；Adapter 更新 |
+| 當時暫停 | D-04／D-05／D-09（已於 Stage 3 落地） |
+| RED／GREEN | `tests/test_fr18_stage2_cb_batch_ux.py`（8 passed） |
+| Targeted | FR-18＋FR-14／12／13 相關 **78 passed／1 skipped**；Exit 0 |
+| Ruff | Exit 0（cli_shell／cli／cb_batch_workflow／相關 tests） |
+| REGRESSION | **877 passed／9 skipped**；Exit **0**；~293s |
+| Skip | 私人 fixture×9（2236×4＋永豐 CB×5）；對應需求 PENDING |
+| Note | 本輪全量未再現 `test_ann_11_does_not_fallback_older_run` 偶發失敗（據實；不斷言已根治） |
+| Evidence | Temp `fr18_stage2_20261215/` |
+| 未做（當時） | Commit／Push／PR／Candidate Freeze；後續見 §1.FR18-S3 |
+
+### 1.FR18-S1 FR-18 Stage 1 Unified CLI Shell & Adapters（階段性驗收接受）
+
+| 項目 | 內容 |
+|---|---|
+| Baseline | `0703031`（FR-19 Merge／PR #44） |
+| Branch | `feat/fr18-unified-cli` |
+| Stage ID | `fr18_stage1_unified_cli_shell` |
+| Owner 裁決 | D-01 共通編號；D-02 主選單 0＝返回產品；D-03 CB N/A；D-08 ensure_output_dir；D-10 Stage1＝Shell |
+| 實作 | `backend/cli_shell/`（catalog／render／shell／export_paths／adapters） |
+| RED／GREEN | `tests/test_fr18_stage1_unified_cli_shell.py`（9 passed） |
+| Targeted | 選單相關（含 FR-12／13／14／production CB menu）38 passed／1 skipped |
+| Ruff | Exit 0 |
+| REGRESSION | **869 passed／9 skipped**；Exit 0；~242s |
+| Skip | 私人 fixture／PRIVATE_FIXTURE_UNAVAILABLE（既有） |
+| Note | 首次全量 `test_ann_11_does_not_fallback_older_run` 偶發失敗；單獨 PASS；第二次全量綠燈（非 FR-18 引入） |
+| 文件 | PRD FR-18；SPEC §10.7／§9.3.10；README FR-18／FR-19 結案補登 |
+| Evidence | Temp `fr18_stage1_20261215/` |
+| 後續 | Stage 2 見 §1.FR18-S2；本機仍未 Commit／Push／PR |
+
+### 1.FR17-CLOSEOUT FR-17 Engineering Closeout（補登）
+
+| 項目 | 內容 |
+|---|---|
+| 狀態 | **CLOSED WITH NOTES** |
+| PR | [#43](https://github.com/poyu88/trading_report/pull/43) MERGED |
+| Merge／master | `4935b12` |
+| PR CI | `49476946365` SUCCESS（838 passed／10 skipped） |
+| master CI | `49477445202` SUCCESS（838 passed／10 skipped） |
+| Candidate／tip | `2975fed`／`17d31a9` |
+| Notes | N-01 ACCEPTED；N-02／私人 UAT／永久封存＝PENDING；CI／本機 Skip 差＝NOTE |
+| 來源 | Workspace `fr17_pr43_merge_closeout_20261215/`；**不**重開 FR-17 |
+
+### 1.FR19-CLOSEOUT FR-19 Engineering Closeout（補登）
+
+| 項目 | 內容 |
+|---|---|
+| 狀態 | **CLOSED WITH NOTES** |
+| PR | [#44](https://github.com/poyu88/trading_report/pull/44) MERGED |
+| Merge／master | `0703031` |
+| PR CI | `49492895699` SUCCESS（859 passed／10 skipped） |
+| master CI | `49493803959` SUCCESS（859 passed／10 skipped） |
+| Candidate／tip | `dfb5587`／`7a27078` |
+| Notes | N-01 ACCEPTED；CI／本機 Skip 差＝NOTE；私人 UAT／永久封存＝PENDING |
+
+### 1.FR19-S2 FR-19 Stage 2 Integration & Candidate Freeze（已結案）
 
 | 項目 | 內容 |
 |---|---|
 | Baseline | `4935b12` |
 | Branch | `feat/fr19-excel-report-integration` |
 | Candidate | `dfb5587` |
-| Freeze tip | `e413dbd` |
+| Freeze tip | `7a27078` |
 | Stage ID | `fr19_stage2_integration_candidate_freeze` |
 | 入口 | TW／CB 年度／個股選單 `prompt_report_version`；CLI `--report-version`（預設 legacy） |
 | 測試 | Stage1 12＋Stage2 9；既有選單 input 序列已補版本提示 |
 | Ruff | `uv run ruff check .` Exit 0 |
-| REGRESSION | **860 passed／9 skipped**；Exit 0；~217s |
-| Skip | 私人 fixture／PRIVATE_FIXTURE_UNAVAILABLE 等（見 `pytest -rs`） |
-| 樣本／讀回 | Temp `fr19_stage2_20261215/excel_e2e`＋`evidence/e2e_readback.json` |
-| 文件 | PRD／SPEC §9.7 Stage2；README；本節 |
-| 未做 | Push／PR／Merge；FR-18；正式 DB；永久封存 |
+| REGRESSION（Freeze 本機） | **860 passed／9 skipped**；Exit 0 |
+| Skip | 私人 fixture／PRIVATE_FIXTURE_UNAVAILABLE 等 |
+| 樣本／讀回 | Temp `fr18_stage1` 前見 `fr19_stage2_20261215/` |
+| 結案 | 見 §1.FR19-CLOSEOUT（PR #44／`0703031`） |
 
 ### 1.FR19-S1 FR-19 Stage 1 Excel Report Implementation（已併入 Stage 2 Freeze）
 

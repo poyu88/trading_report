@@ -142,8 +142,9 @@ def test_ux_05_export_prints_full_path_and_count(
     out_dir = tmp_path / "uat_out"
     out_dir.mkdir()
     settings = type("S", (), {"output_dir": str(out_dir)})()
-    # account 1, year 2021, as-of Enter, report-version Enter＝legacy, Enter default out, y, pause
-    _answers(monkeypatch, ["1", "2021", "", "", "", "y", ""])
+    # account 1, year 2021, as-of Enter, report-version Enter＝legacy,
+    # Enter default out, y 確認, n 不開資料夾, pause
+    _answers(monkeypatch, ["1", "2021", "", "", "", "y", "n", ""])
     cli_mod._menu_cb_annual_report(cb_db, settings)
     text = capsys.readouterr().out
     assert "1" in text and ("檔" in text or "匯出" in text)
@@ -184,8 +185,11 @@ def test_ux_06_interactive_menu_e2e_private_sample(
         )(),
     )
     monkeypatch.setattr(cli_mod, "clear_terminal_if_tty", lambda: None)
+    monkeypatch.setattr(
+        "backend.cli_shell.menu_shell.clear_terminal_if_tty", lambda: None
+    )
 
-    # 單一 _run_cb_workflow_menu session：選項 1→2→3→4→5→5→0
+    # FR-18 共通編號：1 匯入／5 FIFO／6 財務／9 年報／10 個股／0 返回
     seq = [
         "1",  # import
         "2",  # private sample
@@ -193,14 +197,14 @@ def test_ux_06_interactive_menu_e2e_private_sample(
         "owner_uat",
         "y",
         "",
-        "2",  # fifo
+        "5",  # fifo
         "1",
         "y",
         "",
-        "3",  # finance
+        "6",  # finance
         "1",
         "",
-        "4",  # annual
+        "9",  # annual
         "1",
         "2021",
         "",  # as-of Enter＝今天
@@ -208,14 +212,14 @@ def test_ux_06_interactive_menu_e2e_private_sample(
         str(annual),
         "y",
         "",
-        "5",  # stock per
+        "10",  # stock per
         "1",
         "1",
         "",  # report version Enter＝legacy
         str(per),
         "y",
         "",
-        "5",  # stock merged
+        "10",  # stock merged
         "1",
         "2",
         "",  # report version Enter＝legacy

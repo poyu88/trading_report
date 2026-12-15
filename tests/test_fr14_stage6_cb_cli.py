@@ -66,22 +66,26 @@ def _buy_sell_rows() -> list:
 
 
 def test_s6_01_product_selection_and_cb_menu_exist() -> None:
-    """產品選擇與複委託子選單配線存在；台股 0～10 保留於台股子選單。"""
+    """產品選擇與 FR-18 共用 Shell；CB／TW 既有處理函式仍可呼叫。"""
     from backend import cli as cli_mod
+    from backend.cli_shell.menu_catalog import product_menu_titles
 
     root = inspect.getsource(cli_mod._run_workflow_menu)
     assert "台股" in root
     assert "複委託" in root
+    assert "離開程式" in root
     tw = inspect.getsource(cli_mod._run_tw_workflow_menu)
-    assert '_menu_option_label(10, "個股全歷史交易報表")' in tw
-    assert '_menu_option_label(8, "FIFO 配對更新")' in tw
-    assert '_menu_option_label(0, "離開程式")' in tw
+    assert "run_product_main_menu" in tw
+    assert "TwProductAdapter" in tw
     cb = inspect.getsource(cli_mod._run_cb_workflow_menu)
-    assert "預覽" in cb or "匯入" in cb
-    assert "FIFO" in cb
-    assert "財務" in cb or "四態" in cb
-    assert "年度" in cb
-    assert "個股" in cb
+    assert "run_product_main_menu" in cb
+    assert "CbProductAdapter" in cb
+    titles = product_menu_titles(product="CB")
+    assert titles[5] == "FIFO 配對更新"
+    assert titles[6] == "財務投影與驗證"
+    assert titles[9] == "年度交易報表"
+    assert titles[10] == "個股全歷史報表"
+    assert titles[0] == "返回產品選擇"
     assert callable(cli_mod._menu_cb_import)
     assert callable(cli_mod._menu_cb_fifo)
     assert callable(cli_mod._menu_cb_finance_preview)
