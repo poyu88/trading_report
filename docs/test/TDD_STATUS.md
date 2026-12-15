@@ -15,7 +15,39 @@
 ## 1. 實際執行狀態（非文件自述）
 
 
-### 1.FR18-S3 FR-18 Stage 3 Contract Complete & Candidate Freeze（本輪）
+### 1.ENG-GOV-DELTA ENG-GOV-DELTA Workspace Governance Local Extension（本輪）
+
+| 項目 | 內容 |
+|---|---|
+| Owner 授權 | 2026-12-15：FR-18 結案後治理增量；局部導入母版 PR #19 WS；**不**全面 Adoption／不提高 Adopted tag |
+| Product Base | `2a970ed`（含 FR-18 Merge） |
+| 母版治理基準 | PR #19 Merge `c72db8b`；Candidate `64b882b` |
+| 母版最新文件 tip | PR #20 Merge `82f685c`（純文件同步；**≠**新 Release） |
+| 母版 Tag | `v1.2.0` → peeled `0d85473`（**早於** PR #19；分列記錄） |
+| 實作 | Backup §1.3；Workflow §2.9.2；Integrity §2.5 補強；AGENTS／README／Rule／STANDARDS；FR-18 CLOSEOUT 補登 |
+| 本機完整 Regression | 主張 §2.9.1 純文件例外 → 獨立核對前 **PENDING**；通過後標 **N/A**（附裁決） |
+| 必做閘 | Ruff／`git diff --check`／交叉引用；遠端 CI 完整閘維持 |
+| 範圍外 | 業務碼／CI／pyproject／Schema／Mypy／Coverage／Hooks／永久封存／正式資料 |
+
+### 1.FR18-CLOSEOUT FR-18 Engineering Closeout（補登）
+
+| 項目 | 內容 |
+|---|---|
+| 狀態 | **CLOSED WITH NOTES** |
+| PR | [#45](https://github.com/poyu88/trading_report/pull/45) **MERGED** |
+| Base | `0703031` |
+| 產品碼 Candidate | `742592b` |
+| Accepted tip | `6ab96a6` |
+| Merge／master tip | `2a970ed`（parents：`0703031`＋`6ab96a6`） |
+| PR CI | `49533194924` SUCCESS（883 passed／10 skipped） |
+| master CI | `49533839687` SUCCESS（883 passed／10 skipped；headSha＝Merge） |
+| Implementation／ICR Regression | 本機 **884 passed／9 skipped** |
+| N-01／N-02 | ACCEPTED NOTE |
+| Skip 差 | NOTE（本機 884／9；CI／master 883／10） |
+| 私人 fixture／正式 UAT／永久封存 | **PENDING** |
+| 來源 | Workspace `fr18_pr45_merge_closeout_20261215/`；**不**重開 FR-18；**不**為文件 tip 遞迴 Closeout |
+
+### 1.FR18-S3 FR-18 Stage 3 Contract Complete & Candidate Freeze（歷史）
 
 | 項目 | 內容 |
 |---|---|

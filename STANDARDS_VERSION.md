@@ -35,6 +35,7 @@
 | Standards Versioning | 本檔 | 追蹤母版 Tag／SHA |
 | 備份與產物分類 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) | 通用政策；私人路徑不入 Git |
 | Temporary Artifact Lifecycle（**Local Extension**） | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7；Workflow §5.1；[`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) EB-TR-001 | **非**母版新版本；Upstream Integration **DEFERRED**；不提高本表 Adopted template tag |
+| Workspace Governance WS-01～WS-08（**Local Extension**） | Backup Policy **§1.3**；Workflow **§2.9.2**；Integrity §2.5 補強 | 來源：母版 PR [#19](https://github.com/poyu88/python-engineering-template/pull/19) Merge `c72db8b`／Candidate `64b882b`；文件同步參考 PR [#20](https://github.com/poyu88/python-engineering-template/pull/20) tip `82f685c`（**≠**新 Release）。正式 Tag 仍可參考 `v1.2.0`（peeled `0d85473`；**早於** PR #19）。**不**全面 Adoption；**不**提高本表 Adopted template tag／standards version |
 | Agent 入口 | [`AGENTS.md`](AGENTS.md) | 精簡入口，非第二套完整規範 |
 | 產品資安政策（**Local Extension**） | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md) | 母版＠`d890eba` **局部導入**；含 `TRADING_REPORT_PRIVATE_ROOT`；**不**全面 Adoption；**不**提高本表 Adopted template tag／standards version |
 
@@ -86,6 +87,8 @@
 | VP-TR-005 Migration 副本 | **PENDING**（另案） |
 | VP-TR-006 正式 DB 升級授權 | **PENDING**（另案） |
 | VP-TR-007 未採用工具評估 | **PENDING**／工具狀態見上方 `NOT_ADOPTED` |
+
+**注意：** 母版 `VP-006`（證據移交／封存）於母版 PR #19／#20 文件同步後可為 **PASS**；**不得**逕自套用至本產品 `VP-TR-006`（正式 DB 升級授權仍 PENDING）。
 
 不得因本檔摘要與 Pending 表並存而維護第二套待驗證清單。
 

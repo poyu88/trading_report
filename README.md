@@ -490,7 +490,7 @@ uv run python -m backend.cli --production db backup --output-dir data/backups
 | 測試與驗收結果的如實記錄原則／工程驗證結果的四種狀態 | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
 | 待驗證 | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
 | 工程 DEFERRED | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
-| 備份／暫存產物／§7 清理 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) |
+| 備份／暫存產物／工作區辨識（§1.3）／§7 清理 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（執行階段見 Workflow §2.9.2） |
 | 正式角色／證據移交／封存分界 | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §1.1／§2.7.1／§2.12 |
 | CI | [`.github/workflows/pytest.yml`](.github/workflows/pytest.yml) |
 
@@ -620,11 +620,13 @@ FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發
 
 ---
 
-### FR-18 — 統一 CLI 架構與操作契約（P1）｜Stage 3 Candidate Freeze（待 Independent CR）
+### FR-18 — 統一 CLI 架構與操作契約（P1）｜CLOSED WITH NOTES
+
+工程結案：PR [#45](https://github.com/poyu88/trading_report/pull/45) MERGED；Merge／master **`2a970ed`**；Candidate `742592b`；Accepted tip `6ab96a6`；PR CI `49533194924`／master CI `49533839687` SUCCESS。N-01／N-02 ACCEPTED NOTE；本機 884／9 vs CI 883／10＝NOTE；私人／正式 UAT、永久封存＝**PENDING**。**不重開**。
 
 台股／複委託採**共用 CLI Shell＋共用選單定義＋產品 Adapter**（`backend/cli_shell/`）；**不再**各自維護平行主選單。權威編號／標題見 `menu_catalog.py` 與 SPEC §10.7。
 
-**Baseline**：`0703031`（含 FR-19 Merge）。**Stage 1**：Shell／Adapter。**Stage 2**：CB 批次／原件移置／FIFO freshness／多年／選股。**Stage 3**：D-04／D-05／D-09 落地（TW #6／#7／#13、CB #13、`cb.` 設定）；Candidate Freeze（**非** Final Acceptance／CLOSED）。
+**Baseline**：`0703031`（含 FR-19 Merge）。**Stage 1**：Shell／Adapter。**Stage 2**：CB 批次／原件移置／FIFO freshness／多年／選股。**Stage 3**：D-04／D-05／D-09 落地（TW #6／#7／#13、CB #13、`cb.` 設定）。
 
 #### 18.1 統一介面權威規格
 

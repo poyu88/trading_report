@@ -16,9 +16,9 @@
 | 測試與驗收結果的如實記錄原則／工程驗證結果的四種狀態／禁止以不正當方式讓測試或驗收通過（Anti-gaming） | [`docs/AGENT_INTEGRITY.md`](docs/AGENT_INTEGRITY.md) |
 | 產品使用手冊／架構導覽／工程交接入口 | [`README.md`](README.md)（導覽用；不取代上表權威文件） |
 | 待驗證登記（產品沿用擴充） | [`docs/test/PENDING_DATA_VALIDATION.md`](docs/test/PENDING_DATA_VALIDATION.md) |
-| 備份／產物分類／暫存生命週期 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（§7 清理權威；Local Extension 對齊母版方案 B） |
+| 備份／產物分類／工作區辨識與存取確認／暫存生命週期 | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md)（**§1.3** 工作區辨識／用途分界／存取確認；§1.1 產品路徑；§1.2 證據移交；§7 清理權威；Local Extension 對齊母版方案 B／PR #19） |
 | 產品資安（局部導入） | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md)（正式外部根／REQ-P8a／匯出入；不提高 STANDARDS） |
-| 正式角色與證據移交 | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §1.1／§2.7.1／§2.12 |
+| 正式角色與證據移交／執行階段路徑確認 | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) §1.1／§2.7.1／§2.9.2／§2.12 |
 | 工程待辦／DEFERRED 整合 | [`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) |
 | 產品需求 | [`docs/prd/PRD.md`](docs/prd/PRD.md) |
 | 技術／財務契約（含 FIFO／SQLite／報表） | [`docs/spec/SPEC.md`](docs/spec/SPEC.md) |
