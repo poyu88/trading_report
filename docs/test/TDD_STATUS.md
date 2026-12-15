@@ -1842,7 +1842,7 @@
 | REGRESSION | `uv run --locked pytest -q -ra` → **818 passed／9 skipped**／369.21s；Exit **0** |
 | Skip（`-ra`） | 4×`original_rows_2236.json`＋5×`sinopac…xlsx`＝`PRIVATE_FIXTURE_UNAVAILABLE` |
 | `git diff --check` | Exit **0** |
-| Candidate Freeze | 產品碼修復 Commit 見 `git log`；Base／原 Candidate **`55be918`**／**`87c70b5`** 保留；**STOP — AWAITING N-01 INDEPENDENT DELTA CR** |
+| Candidate Freeze | 修復產品碼 **`10648a1`**（`10648a1fccf6b7617970f0dc5753dd00ca04cb3f`）；Base／原 Candidate **`55be918`**／**`87c70b5`** 保留；**STOP — AWAITING N-01 INDEPENDENT DELTA CR** |
 | 非範圍 | Push／PR／Merge；Schema；正式 DB；FR-17／18／19；診斷擴大 |
 
 ### 1.138 FR-16 Stage 3 — CLI Integration & Candidate Freeze（合成 TDD）
