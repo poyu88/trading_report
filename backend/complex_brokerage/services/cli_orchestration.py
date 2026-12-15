@@ -203,6 +203,7 @@ def export_cb_annual_cli(
     output_dir: Path,
     as_of: date | None = None,
     allow_partial: bool = False,
+    report_version: str | None = None,
 ) -> Path:
     """年度 Excel（重用 Stage 5；閘門不可繞過）。"""
     return export_cb_annual_xlsx(
@@ -212,6 +213,7 @@ def export_cb_annual_cli(
         output_dir=output_dir,
         as_of=as_of,
         allow_partial=allow_partial,
+        report_version=report_version,
     )
 
 
@@ -224,6 +226,7 @@ def export_cb_stock_cli(
     as_of: date | None = None,
     allow_partial: bool = False,
     layout: str = "per_stock",
+    report_version: str | None = None,
 ) -> list[Path]:
     """個股 Excel（重用 Stage 5）。"""
     if layout not in ("per_stock", "merged"):
@@ -236,6 +239,7 @@ def export_cb_stock_cli(
         as_of=as_of,
         allow_partial=allow_partial,
         layout=layout,  # type: ignore[arg-type]
+        report_version=report_version,
     )
 
 

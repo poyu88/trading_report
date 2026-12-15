@@ -711,10 +711,13 @@ FR-17／19 可評估整合實作；FR-18 應吸收共通 UX，避免重複開發
 
 ---
 
-### FR-19 — TW／CB Excel 報表規格整合（P1）｜DEFERRED／NOT IMPLEMENTED
+### FR-19 — TW／CB Excel 報表規格整合（P1）｜Stage 2 Candidate Freeze
 
-交易明細吸收複委託優點；統計摘要以台股為基準擴充。  
-正式開發前建立統一報表權威 MD（暫定 `docs/REPORT_INTERFACE_SPEC.md`）；若已有適用文件則優先擴充。
+交易明細吸收複委託優點；統計摘要以台股為基準擴充。
+Stage 0 契約（含四項 Owner 裁決）**已核准**（2026-12-15）；Stage 1／2 見 SPEC §9.7。
+CLI／選單：`--report-version legacy|v2`（預設 legacy）。權威欄序：`backend/reports/field_schema_v2.py`／CB 對應模組。
+
+**前案**：FR-17 **CLOSED WITH NOTES**（PR #43／`4935b12`）；不重開 FR-16／17。
 
 #### 19.1 台股交易明細
 

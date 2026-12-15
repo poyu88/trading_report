@@ -135,7 +135,7 @@ def test_s6_menu_blocking_output_uses_readable_format(
 
     out = tmp_path / "out"
     answers = iter(
-        ["1", "2303", "1", "1", "2024-12-31", "", "y", ""]
+        ["1", "2303", "1", "1", "", "2024-12-31", "", "y", ""]
     )
 
     def _ask(prompt: str, *, input_func=None) -> bool:

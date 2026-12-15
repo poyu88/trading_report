@@ -136,6 +136,7 @@ def test_s6_cr_n01_menu_error_rewrites_annual_hint(tmp_path: Path, monkeypatch, 
             "2303",
             "1",
             "1",
+            "",  # report version Enter＝legacy
             "2024-12-31",
             "",
             "y",

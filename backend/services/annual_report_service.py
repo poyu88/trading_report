@@ -682,6 +682,8 @@ def build_summary_rows(lines: list[AnnualLine]) -> list[dict[str, object]]:
                 "sell_commission": Decimal(0),
                 "tax": Decimal(0),
                 "interest": Decimal(0),
+                "settled_qty": 0,
+                "unsettled_qty": 0,
             },
         )
         cost = line.row.cost
@@ -689,6 +691,7 @@ def build_summary_rows(lines: list[AnnualLine]) -> list[dict[str, object]]:
         bucket["buy_commission"] += line.row.buy_commission
         if line.settled:
             bucket["settled_cost"] += cost
+            bucket["settled_qty"] += int(line.row.buy_qty)
             if line.row.income is not None:
                 bucket["settled_income"] += line.row.income
             if line.row.profit is not None:
@@ -701,6 +704,7 @@ def build_summary_rows(lines: list[AnnualLine]) -> list[dict[str, object]]:
                 bucket["interest"] += line.row.interest
         else:
             bucket["unsettled_cost"] += cost
+            bucket["unsettled_qty"] += int(line.row.buy_qty)
 
     out: list[dict[str, object]] = []
     for (broker, acct, ccy), b in sorted(buckets.items()):
@@ -709,6 +713,9 @@ def build_summary_rows(lines: list[AnnualLine]) -> list[dict[str, object]]:
             rate = (b["realized_pnl"] / b["settled_cost"]).quantize(Decimal("0.0001"))
         else:
             rate = None
+        fee_total = (
+            b["buy_commission"] + b["sell_commission"] + b["tax"] + b["interest"]
+        )
         out.append(
             {
                 "broker": broker,
@@ -720,10 +727,13 @@ def build_summary_rows(lines: list[AnnualLine]) -> list[dict[str, object]]:
                 "settled_income": b["settled_income"],
                 "realized_pnl": b["realized_pnl"],
                 "settled_profit_rate": rate,
+                "settled_qty": int(b["settled_qty"]),
+                "unsettled_qty": int(b["unsettled_qty"]),
                 "buy_commission": b["buy_commission"],
                 "sell_commission": b["sell_commission"],
                 "tax": b["tax"],
                 "interest": b["interest"],
+                "fee_total": fee_total,
             }
         )
     return out
@@ -741,8 +751,15 @@ def generate_annual_detail_report(
     all_accounts: bool = False,
     allow_partial: bool = False,
     include_unattributed_exceptions: bool = True,
+    report_version: str | None = None,
 ) -> Path:
-    """產生年度明細＋摘要（＋部分模式例外）XLSX；完全零 DB 寫入。"""
+    """產生年度明細＋摘要（＋部分模式例外）XLSX；完全零 DB 寫入。
+
+    ``report_version``：``legacy``（預設）或 ``v2``（FR-19）。
+    """
+    from backend.reports.report_version import ReportVersion, parse_report_version
+
+    version = parse_report_version(report_version)
     validate_account_scope_flags(
         account_labels=account_labels,
         broker=broker_name,
@@ -817,6 +834,19 @@ def generate_annual_detail_report(
             (e.unmatched_quantity or 0) for e in all_exceptions
         ),
     }
+    if version is ReportVersion.V2:
+        from backend.reports.annual_writer import write_annual_xlsx_v2
+
+        return write_annual_xlsx_v2(
+            all_lines,
+            summary_rows=summary,
+            meta=meta,
+            output_dir=output_dir,
+            report_year=report_year,
+            as_of=as_of_d,
+            draft=draft,
+            exception_rows=all_exceptions,
+        )
     return write_annual_xlsx(
         all_rows,
         summary_rows=summary,
