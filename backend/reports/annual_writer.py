@@ -182,3 +182,99 @@ def write_annual_xlsx(
     wb.save(tmp_path)
     tmp_path.replace(final_path)
     return final_path
+
+
+def write_annual_xlsx_v2(
+    lines: list[Any],
+    *,
+    summary_rows: list[dict[str, Any]],
+    meta: dict[str, Any],
+    output_dir: Path,
+    report_year: int,
+    as_of: date,
+    when: datetime | None = None,
+    draft: bool = False,
+    exception_rows: list[Any] | None = None,
+) -> Path:
+    """FR-19 年度報表 v2：明細用核准欄序；摘要含股數／費用合計。"""
+    from backend.reports.v2_detail_writer import write_tw_detail_sheet_v2
+    from backend.reports.v2_summary import write_summary_sheet_v2
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stamp = (when or datetime.now()).strftime("%Y-%m-%d_%H-%M-%S")
+    prefix = "年度交易明細_v2_DRAFT_" if draft else "年度交易明細_v2_"
+    final_path = unique_output_path(
+        output_dir / f"{prefix}{report_year}_{as_of.isoformat()}_{stamp}.xlsx"
+    )
+    tmp_path = final_path.with_suffix(".tmp.xlsx")
+
+    detail_lines: list[dict[str, Any]] = []
+    for line in lines:
+        detail_lines.append(
+            {
+                "row": line.row,
+                "row_kind": "已結清" if line.settled else "未結清",
+                "account": line.account_label,
+                "currency": line.currency,
+                "broker": line.broker_name,
+            }
+        )
+
+    wb = Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = "交易明細"
+    write_tw_detail_sheet_v2(ws, detail_lines)
+
+    sm = wb.create_sheet("年度摘要")
+    sm["A1"] = "報表年度"
+    sm["B1"] = report_year
+    sm["A2"] = "截止日"
+    sm["B2"] = as_of.isoformat()
+    sm["A3"] = "報表版本"
+    sm["B3"] = "v2"
+    sm["A4"] = "AllocationRun"
+    sm["B4"] = str(meta.get("allocation_run_ids", ""))
+    sm["A5"] = "完整性"
+    sm["B5"] = str(meta.get("integrity", ""))
+    sm["A6"] = "說明"
+    sm["B6"] = str(meta.get("note", ""))
+    if draft:
+        sm["A7"] = "狀態標示"
+        sm["B7"] = "DRAFT／資料不完整：摘要非完整財務結論；請一併檢視 FIFO例外明細"
+
+    # 摘要表從第 11 列起（與 legacy 對齊閱讀習慣）
+    # write_summary_sheet_v2 寫在 row1；改寫到獨立區塊
+    sum_ws = wb.create_sheet("統計摘要")
+    write_summary_sheet_v2(sum_ws, summary_rows, product="TW")
+
+    exc = wb.create_sheet("FIFO例外明細")
+    for col, header in enumerate(EXCEPTION_HEADERS, start=1):
+        cell = exc.cell(row=1, column=col, value=header)
+        cell.font = Font(bold=True)
+    for r_idx, row in enumerate(exception_rows or [], start=2):
+        values = [
+            getattr(row, "broker_name", None),
+            getattr(row, "account_label", None),
+            getattr(row, "trade_date", None),
+            getattr(row, "symbol", None),
+            getattr(row, "side", None),
+            getattr(row, "matched_quantity", None),
+            getattr(row, "unmatched_quantity", None),
+            getattr(row, "issue_code", None),
+            getattr(row, "severity", None),
+            getattr(row, "message_zh", None),
+            getattr(row, "trade_id", None),
+            getattr(row, "run_id", None),
+            getattr(row, "detail_json", None),
+        ]
+        for c_idx, value in enumerate(values, start=1):
+            cell = exc.cell(row=r_idx, column=c_idx, value=value)
+            if c_idx == 3 and isinstance(value, date):
+                cell.number_format = "yyyy-mm-dd"
+            if c_idx == 4:
+                cell.number_format = "@"
+
+    wb.save(tmp_path)
+    tmp_path.replace(final_path)
+    return final_path

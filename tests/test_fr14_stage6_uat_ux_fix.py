@@ -142,8 +142,8 @@ def test_ux_05_export_prints_full_path_and_count(
     out_dir = tmp_path / "uat_out"
     out_dir.mkdir()
     settings = type("S", (), {"output_dir": str(out_dir)})()
-    # account 1, year 2021, as-of Enter, Enter default out, y confirm, Enter pause
-    _answers(monkeypatch, ["1", "2021", "", "", "y", ""])
+    # account 1, year 2021, as-of Enter, report-version Enter＝legacy, Enter default out, y, pause
+    _answers(monkeypatch, ["1", "2021", "", "", "", "y", ""])
     cli_mod._menu_cb_annual_report(cb_db, settings)
     text = capsys.readouterr().out
     assert "1" in text and ("檔" in text or "匯出" in text)
@@ -204,18 +204,21 @@ def test_ux_06_interactive_menu_e2e_private_sample(
         "1",
         "2021",
         "",  # as-of Enter＝今天
+        "",  # report version Enter＝legacy
         str(annual),
         "y",
         "",
         "5",  # stock per
         "1",
         "1",
+        "",  # report version Enter＝legacy
         str(per),
         "y",
         "",
         "5",  # stock merged
         "1",
         "2",
+        "",  # report version Enter＝legacy
         str(merged),
         "y",
         "",

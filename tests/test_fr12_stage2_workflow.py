@@ -811,6 +811,7 @@ def test_cr_n03_n07_annual_cancel_no_xlsx(tmp_path: Path, monkeypatch) -> None:
             "1",  # default all scope
             "",  # continue year selection (all preselected)
             "1",  # complete mode
+            "",  # report version Enter＝legacy
             "",  # default output dir
             "",  # as-of Enter＝今天
             "n",  # cancel export
@@ -874,6 +875,7 @@ def test_cr_n07_annual_allow_partial_offer_accept(
             "1",  # all
             "",  # years continue
             "1",  # complete
+            "",  # report version Enter＝legacy
             "",  # out dir
             "",  # as-of Enter＝今天
             "y",  # confirm export
@@ -904,6 +906,7 @@ def test_cr_n07_annual_allow_partial_offer_reject(
             "1",
             "",
             "1",
+            "",  # report version Enter＝legacy
             "",
             "",  # as-of Enter＝今天
             "y",

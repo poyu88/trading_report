@@ -418,6 +418,22 @@
 5. 例外：可歸屬買入年者按年呈現；無法歸屬者標示未歸屬；不得以日期／年篩隱藏 Blocking；不放寬 Allow Partial。
 6. 帳戶／商品／產品／幣別隔離；不跨帳戶配對；不直接加總不同幣別；報表零 DB 寫入。
 
+**工程結案（2026-12-15）**：**CLOSED WITH NOTES**。PR [#43](https://github.com/poyu88/trading_report/pull/43) MERGED；Merge／master tip **`4935b12`**；PR CI／master CI SUCCESS。Notes：本機↔CI Skip 差＝NOTE；永久封存／INDEX／私人／正式 UAT＝**PENDING**。**不重新開啟** FR-16／17；後續 Excel 欄位改版見 **FR-19**。
+
+### FR-19：TW／CB Excel 報表規格整合（P1；分階段）
+
+產品目的：統一台股／複委託 Excel 欄位與版面；吸收複委託明細優點；統計摘要完整化；個股保留 FIFO 與原始交易（19.5）。**不重開 FR-15／16／17**；**不**提前 FR-18；**不**另建財務引擎；報表零 DB 寫入／不重跑 FIFO。
+
+**Stage 0（2026-12-15）**：契約＋合成預覽 **ACCEPTED**（Owner 核准四項裁決）。
+
+**Stage 1 — Excel Report Implementation**：Writer／schema／CLI `--report-version`（見 SPEC §9.7）。
+
+**Stage 2 — Integration & Candidate Freeze（本輪）**
+
+- Stage ID＝`fr19_stage2_integration_candidate_freeze`。
+- TW／CB 年度／個股選單提供 legacy（預設）／v2 清楚選擇；不改造整體 CLI（不提前 FR-18）。
+- legacy 相容驗證；v2 A–F 端到端讀回；merged 雙簿原子性；FR-15／16／17 回歸。
+
 ## 6. 明細報表欄位定義（參考舊紀錄表）
 
 | Excel 欄 | 欄名（原表） | 新版型別 | 新版用途／規則 |
@@ -500,8 +516,9 @@
 - **P0 / Milestone 3d — 複委託交易管理（FR-14）**：**CLOSED WITH NOTES**（Accepted＠`6e41b15`；Merge `c844a13`／PR #28；§1.102）。Stage 1＝**LOCKED**；Stage 2～6＝**CLOSED WITH NOTES**。正式 Migration／正式 CB DB 啟用 **另案**。與台股 DB／契約隔離。
 - **P0 / Milestone 3e — 融資 MARGIN（FR-15）**：**CLOSED WITH NOTES**。Stage 1～4＝**CLOSED WITH NOTES**（Accepted＠`12b350b`／`e17fefa`／`71484e8`／`02f5dfe`；Merge `332803c`／`241d485`／`ba30456`／`99ab467`；§1.110／§1.114／§1.119／§1.122～1.123）。正式 Migration／VP-TR-009／永豐未知縮寫／融券＝另案。
 - **P0 / Milestone 3f — 同日融資順序（FR-16）**：**CLOSED WITH NOTES**（PR [#42](https://github.com/poyu88/trading_report/pull/42) MERGED；master **`a100e4f`**；CI SUCCESS）。永久封存／私人 UAT＝**PENDING**。**不重開**。
-- **P1 / Milestone 3g — 跨年度完整交易報表（FR-17）**：Stage 1＝契約＋共同截止日投影（見 SPEC §9.6）。**不**提前 FR-18／19；**不**改 FIFO／財務公式。
-- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12～FR-17 ≠ P1 統計報表；≠ 獨立庫存報表。**
+- **P1 / Milestone 3g — 跨年度完整交易報表（FR-17）**：**CLOSED WITH NOTES**（PR #43／`4935b12`；SPEC §9.6）。
+- **P1 / Milestone 3h — Excel 報表規格整合（FR-19）**：Stage 1 進行中（SPEC §9.7；L2 legacy／v2）。**不**提前 FR-18；**不**改 FIFO／財務公式。
+- **P1 — 統計層與介面**：獨立統計報表（`report stats` 等）、Streamlit 本機介面、更多券商 profile。**FR-12～FR-19 ≠ P1 統計報表；≠ 獨立庫存報表。**
 - **DEFERRED（產品）**：庫存與持股成本報表（Owner 明確暫緩）；K 線整合及衍生績效視覺化。
 
 ## 11. 未確認的業務決策（Agent 不得自行假定）

@@ -122,6 +122,10 @@ def build_cb_detail_rows(
                 "buy_gross": buy.gross,
                 "sell_gross": sell.gross,
                 **fees,
+                # FR-19：可辨識買賣方向手續費（legacy 仍用加總 commission）
+                "commission_buy": buy.fees.commission,
+                "commission_sell": sell.fees.commission,
+                "commission_undirected": None,
                 "buy_cost": buy.buy_cost,
                 "sell_income": sell.sell_income,
                 "pnl": sell.pnl,
@@ -151,6 +155,9 @@ def build_cb_detail_rows(
                     "buy_gross": f.gross,
                     "sell_gross": None,
                     **fees,
+                    "commission_buy": f.fees.commission,
+                    "commission_sell": None,
+                    "commission_undirected": None,
                     "buy_cost": f.buy_cost,
                     "sell_income": None,
                     "pnl": None,
@@ -177,6 +184,9 @@ def build_cb_detail_rows(
                     "buy_gross": None,
                     "sell_gross": f.gross,
                     **fees,
+                    "commission_buy": None,
+                    "commission_sell": f.fees.commission,
+                    "commission_undirected": None,
                     "buy_cost": None,
                     "sell_income": f.sell_income,
                     "pnl": None,
@@ -304,13 +314,20 @@ def export_cb_annual_xlsx(
     allow_partial: bool = False,
     when: datetime | None = None,
     today: date | None = None,
+    report_version: str | None = None,
 ) -> Path:
     """匯出複委託年度交易報表（FR-17：共同 as_of；僅持久化有效 Run）。"""
+    from backend.complex_brokerage.reports.v2_cb_export import (
+        build_cb_summary_v2,
+        write_cb_annual_xlsx_v2,
+    )
+    from backend.reports.report_version import ReportVersion, parse_report_version
     from backend.services.annual_report_service import (
         resolve_annual_as_of,
         resolve_shared_report_as_of,
     )
 
+    version = parse_report_version(report_version)
     today_d = today or date.today()
     resolve_annual_as_of(report_year, as_of, today=today_d)  # 禁止未來報表年
     cutoff = resolve_shared_report_as_of(as_of, today=today_d)
@@ -327,10 +344,19 @@ def export_cb_annual_xlsx(
         names=names,
         report_year=report_year,
     )
-    summary = build_cb_summary_rows(proj, details, from_details=True)
     meta = _meta_from_proj(
         proj, broker=broker, account_label=label, report_year=report_year, as_of=cutoff
     )
+    if version is ReportVersion.V2:
+        return write_cb_annual_xlsx_v2(
+            detail_rows=details,
+            summary_rows=build_cb_summary_v2(details),
+            meta=meta,
+            output_dir=output_dir,
+            report_year=report_year,
+            when=when,
+        )
+    summary = build_cb_summary_rows(proj, details, from_details=True)
     return write_cb_annual_xlsx(
         detail_rows=details,
         summary_rows=summary,
@@ -351,8 +377,18 @@ def export_cb_stock_xlsx(
     allow_partial: bool = False,
     layout: LayoutMode = "per_stock",
     when: datetime | None = None,
+    report_version: str | None = None,
 ) -> list[Path]:
     """匯出複委託個股全歷史報表（``per_stock`` 或 ``merged``）。"""
+    from backend.complex_brokerage.reports.v2_cb_export import (
+        build_cb_summary_v2,
+        load_cb_raw_trades,
+        write_cb_stock_merged_v2_pair,
+        write_cb_stock_per_stock_v2,
+    )
+    from backend.reports.report_version import ReportVersion, parse_report_version
+
+    version = parse_report_version(report_version)
     proj = project_cb_finance_for_account(
         session, account_id, as_of=as_of, require_persisted_run=True
     )
@@ -372,6 +408,47 @@ def export_cb_stock_xlsx(
     meta = _meta_from_proj(
         proj, broker=broker, account_label=label, report_year=None, as_of=as_of
     )
+
+    if version is ReportVersion.V2:
+        stamp = (when or datetime.now()).strftime("%Y-%m-%d_%H-%M-%S")
+        export_id = f"cb-stock-{stamp}"
+        raw_all = load_cb_raw_trades(
+            session,
+            account_id,
+            symbols=set(by_symbol) if by_symbol else None,
+            broker=broker,
+            account_label=label,
+        )
+        raw_by: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for t in raw_all:
+            raw_by[str(t["symbol"])].append(t)
+        if layout == "merged":
+            return write_cb_stock_merged_v2_pair(
+                by_symbol=dict(by_symbol),
+                raw_by_symbol=dict(raw_by),
+                summary_rows=build_cb_summary_v2(details),
+                output_dir=output_dir,
+                as_of=as_of,
+                when=when,
+                export_id=export_id,
+                symbols=sorted(by_symbol),
+            )
+        paths_v2: list[Path] = []
+        for symbol in sorted(by_symbol):
+            rows = by_symbol[symbol]
+            paths_v2.append(
+                write_cb_stock_per_stock_v2(
+                    symbol=symbol,
+                    detail_rows=rows,
+                    raw_trades=raw_by.get(symbol, []),
+                    summary_rows=build_cb_summary_v2(rows),
+                    meta=meta,
+                    output_dir=output_dir,
+                    when=when,
+                    export_id=f"{export_id}-{symbol}",
+                )
+            )
+        return paths_v2
 
     if layout == "merged":
         summary = build_cb_summary_rows(proj, details, from_details=True)

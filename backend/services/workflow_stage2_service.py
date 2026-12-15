@@ -424,10 +424,12 @@ def execute_annual_reports_for_years(
     allow_partial: bool = False,
     as_of: date | None = None,
     today: date | None = None,
+    report_version: str | None = None,
 ) -> tuple[list[AnnualYearExportResult], YearBatchStopReason]:
     """逐年呼叫 Stage 1 ``generate_annual_detail_report``；業務阻擋可續跑，全域／未知停止。
 
     FR-17：整批共用同一 ``as_of``（預設 today）；不得各年改用年底截止。
+    FR-19：``report_version`` 預設 legacy；可傳 v2。
     """
     from backend.services.annual_report_service import resolve_shared_report_as_of
 
@@ -459,6 +461,7 @@ def execute_annual_reports_for_years(
                 all_accounts=all_accounts,
                 allow_partial=allow_partial,
                 include_unattributed_exceptions=pending_unattributed,
+                report_version=report_version,
             )
             session.rollback()  # Stage 1 契約：強制零寫入
             draft = "DRAFT" in path.name.upper()

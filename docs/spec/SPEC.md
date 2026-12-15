@@ -1107,6 +1107,25 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 
 驗證矩陣：Stage 1 見 `tests/test_fr17_stage1_cross_year_projection.py`；Stage 2 見 `tests/test_fr17_stage2_integration_freeze.py`。合成樣本：`output/uat_fr17_stage2/`。
 
+**工程結案（2026-12-15）**：FR-17 **CLOSED WITH NOTES**（PR [#43](https://github.com/poyu88/trading_report/pull/43)；Merge **`4935b12`**）。Excel 欄位改版改由 §9.7 FR-19 承接。
+
+### 9.7 TW／CB Excel 報表規格整合（FR-19）
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr19_stage1_excel_report_implementation`／`fr19_stage2_integration_candidate_freeze`（Stage 0 契約核准＠2026-12-15） |
+| 版本 | **L2**：`legacy`（預設；A～W／原 CB）／`v2`（核准欄序）；CLI `--report-version`；互動選單 `prompt_report_version` |
+| TW v2 明細 | 移除大盤連動性；新增列類型／帳戶／幣別／買賣成交價金；保留類別／費稅息／融資／成本收入損益／獲利率／實際報酬率／備註 |
+| CB v2 明細 | 無融資欄；八費獨立；手續費（買）／（賣）／（未區分）；獲利率；交割日／淨收付可空 |
+| 實際報酬率 | 沿用 §9.4.3：S＝R/P；MARGIN T＝R/(P−N)；CASH／DAY_TRADE N 視為 0 → S＝T；未結清／非法分母留白 |
+| 摘要 | 券商／帳戶／幣別；成本拆分；已結清整體獲利率＝Σ損益÷Σ已結清成本（非平均）；分幣別；零成本空；費用合計 |
+| FR-19.5 | per_stock v2＝統計摘要＋FIFO 交易明細＋原始交易資料；merged v2＝FIFO／原始**兩本**；原始不得 FIFO 拆分／重複／遺漏／修改 |
+| 安全 | 保留 FR-15／16／17；Blocking 不可 Allow Partial 繞過；報表零 DB 寫入；不重跑 FIFO |
+| Stage 2 | 選單版本入口；legacy 相容；v2 A–F 讀回；merged 雙簿原子性；Candidate Freeze |
+| 非範圍（Stage 1～2） | FR-18、Schema／Migration、正式私人 UAT、Push／PR／Merge |
+
+驗證：`tests/test_fr19_stage1_excel_report_v2.py`／`tests/test_fr19_stage2_integration_freeze.py`。權威欄序亦見 `backend/reports/field_schema_v2.py`／`backend/complex_brokerage/reports/field_schema_v2.py`。
+
 ## 10. CLI 介面約定
 
 以下為**現行已實作**之 CLI 契約（參數細節以 `uv run python -m backend.cli --help` 為準）。財務／配對規則仍見本檔 §6–§8；本節不變更業務契約。

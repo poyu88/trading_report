@@ -200,6 +200,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="有截止日適用 blocking 時產 DRAFT（語意對齊 report detail --allow-partial）",
     )
     p_annual.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    p_annual.add_argument(
+        "--report-version",
+        default="legacy",
+        dest="report_version",
+        help="報表版本：legacy（預設 A～W）或 v2（FR-19）",
+    )
 
     p_stock = report_sub.add_parser(
         "stock", help="個股全歷史交易報表（FR-13）", parents=[db_parent]
@@ -231,6 +237,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="有適用 blocking 時產 DRAFT（語意對齊 Stage 3／4）",
     )
     p_stock.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    p_stock.add_argument(
+        "--report-version",
+        default="legacy",
+        dest="report_version",
+        help="報表版本：legacy（預設）或 v2（FR-19；merged 輸出 FIFO／原始雙簿）",
+    )
 
     p_audit = sub.add_parser("audit", help="稽核摘要", parents=[db_parent])
     p_audit.add_argument("--account", required=True)
@@ -332,6 +344,12 @@ def _build_parser() -> argparse.ArgumentParser:
     cb_ann.add_argument("--as-of", default=None, dest="as_of")
     cb_ann.add_argument("--allow-partial", action="store_true", dest="allow_partial")
     cb_ann.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    cb_ann.add_argument(
+        "--report-version",
+        default="legacy",
+        dest="report_version",
+        help="報表版本：legacy（預設）或 v2（FR-19）",
+    )
     cb_stock = cb_rep_sub.add_parser("stock", help="個股 Excel")
     cb_stock.add_argument("--broker", default=None)
     cb_stock.add_argument("--account", default=None)
@@ -341,6 +359,12 @@ def _build_parser() -> argparse.ArgumentParser:
     cb_stock.add_argument("--as-of", default=None, dest="as_of")
     cb_stock.add_argument("--allow-partial", action="store_true", dest="allow_partial")
     cb_stock.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    cb_stock.add_argument(
+        "--report-version",
+        default="legacy",
+        dest="report_version",
+        help="報表版本：legacy（預設）或 v2（FR-19；merged 雙簿）",
+    )
 
     return parser
 
@@ -699,6 +723,7 @@ def _cmd_report_annual(args: argparse.Namespace, db_path: Path) -> int:
             broker_name=args.broker,
             all_accounts=bool(args.all_accounts),
             allow_partial=bool(getattr(args, "allow_partial", False)),
+            report_version=str(getattr(args, "report_version", "legacy")),
         )
         # 契約：零 DB 寫入 — 明確 rollback，避免意外 flush
         session.rollback()
@@ -769,6 +794,7 @@ def _cmd_report_stock(args: argparse.Namespace, db_path: Path) -> int:
             as_of=as_of,
             allow_partial=bool(getattr(args, "allow_partial", False)),
             layout=layout,
+            report_version=str(getattr(args, "report_version", "legacy")),
         )
         session.rollback()
         if not paths:
@@ -780,6 +806,7 @@ def _cmd_report_stock(args: argparse.Namespace, db_path: Path) -> int:
         else:
             print("模式：完整")
         print(f"布局：{layout}")
+        print(f"報表版本：{getattr(args, 'report_version', 'legacy')}")
         for path in paths:
             print(f"個股報表：{path.resolve()}")
         return 0
@@ -1672,6 +1699,13 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             return
         allow_partial = mode_c == "2"
 
+        from backend.reports.report_version import prompt_report_version
+
+        report_ver = prompt_report_version()
+        if report_ver is None:
+            _tw_wait_return()
+            return
+
         output_dir = _menu_pick_output_directory(settings)
         if output_dir is None:
             return
@@ -1699,6 +1733,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
         print(f"年度：{', '.join(str(y) for y in chosen_years)}")
         print(f"帳戶範圍：{scope_txt}")
         print(f"共同截止日：{as_of.isoformat() if as_of else '（今天）'}")
+        print(f"報表版本：{report_ver.value}")
         print(f"模式：{'Allow Partial（DRAFT）' if allow_partial else '完整'}")
         print(f"輸出資料夾：{output_dir.resolve()}")
         print("報表不會執行 FIFO；完全零 DB 寫入。")
@@ -1717,6 +1752,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
             all_accounts=all_accounts,
             allow_partial=allow_partial,
             as_of=as_of,
+            report_version=report_ver.value,
         )
 
         # 完整模式被 blocking 擋住時，可明確改選 Allow Partial（不得靜默切換）
@@ -1744,6 +1780,7 @@ def _menu_annual_fifo_report(db_path: Path, settings) -> None:
                         all_accounts=all_accounts,
                         allow_partial=True,
                         as_of=as_of,
+                        report_version=report_ver.value,
                     )
                     retried.extend(one)
                     if one_stop == "global_blocker":
@@ -1917,6 +1954,13 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
         return
     allow_partial = mode_c == "2"
 
+    from backend.reports.report_version import prompt_report_version
+
+    report_ver = prompt_report_version()
+    if report_ver is None:
+        _tw_wait_return()
+        return
+
     as_of_raw = input("截止日 as-of（YYYY-MM-DD；Enter＝今天）：").strip()
     as_of = None
     if as_of_raw:
@@ -1942,9 +1986,12 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
     print("—— 匯出確認 ——")
     print(f"範圍：{scope_txt}")
     print(f"布局：{layout}")
+    print(f"報表版本：{report_ver.value}")
     print(f"模式：{'Allow Partial（DRAFT）' if allow_partial else '完整'}")
     print(f"截止日：{as_of.isoformat() if as_of else '（今天）'}")
     print(f"輸出：{shorten_display_path(output_dir, project_root=PROJECT_ROOT)}")
+    if report_ver.value == "v2" and layout == "merged":
+        print("v2 merged 將輸出 FIFO 與原始交易兩本 Excel（同時間戳）。")
     print()
     if not ask_strict_yn("是否確認匯出？(y/n)："):
         print("已取消。")
@@ -1966,6 +2013,7 @@ def _menu_stock_history_report(db_path: Path, settings) -> None:
             as_of=as_of,
             allow_partial=allow_partial,
             layout=layout,  # type: ignore[arg-type]
+            report_version=report_ver.value,
         )
         session.rollback()
     except TradingReportError as exc:
@@ -2731,6 +2779,7 @@ def _cmd_cb(args: argparse.Namespace) -> int:
                     output_dir=out,
                     as_of=as_of,
                     allow_partial=bool(args.allow_partial),
+                    report_version=str(getattr(args, "report_version", "legacy")),
                 )
             print(f"已匯出：{path}")
             return 0
@@ -2755,6 +2804,7 @@ def _cmd_cb(args: argparse.Namespace) -> int:
                     as_of=as_of,
                     allow_partial=bool(args.allow_partial),
                     layout=args.layout,
+                    report_version=str(getattr(args, "report_version", "legacy")),
                 )
             for p in paths:
                 print(f"已匯出：{p}")
@@ -3146,11 +3196,18 @@ def _menu_cb_annual_report(cb_db: Path, settings) -> None:
                 print("REVIEW REQUIRED／BLOCKING 不得匯出（Allow Partial 不可繞過）。")
                 _cb_wait_return()
                 return
+            from backend.reports.report_version import prompt_report_version
+
+            report_ver = prompt_report_version()
+            if report_ver is None:
+                _cb_wait_return()
+                return
             out = _menu_pick_cb_output_directory(settings)
             if out is None:
                 print("已取消輸出目錄選擇。")
                 _cb_wait_return()
                 return
+            print(f"報表版本：{report_ver.value}")
             if not ask_strict_yn("確認匯出年度報表？(y/n)：", input_func=input):
                 print("已取消。")
                 _cb_wait_return()
@@ -3161,6 +3218,7 @@ def _menu_cb_annual_report(cb_db: Path, settings) -> None:
                 report_year=year,
                 output_dir=out,
                 as_of=as_of,
+                report_version=report_ver.value,
             )
         _print_cb_export_paths([path])
     except TradingReportError as exc:
@@ -3195,11 +3253,20 @@ def _menu_cb_stock_report(cb_db: Path, settings) -> None:
                 print("REVIEW REQUIRED／BLOCKING 不得匯出（Allow Partial 不可繞過）。")
                 _cb_wait_return()
                 return
+            from backend.reports.report_version import prompt_report_version
+
+            report_ver = prompt_report_version()
+            if report_ver is None:
+                _cb_wait_return()
+                return
             out = _menu_pick_cb_output_directory(settings)
             if out is None:
                 print("已取消輸出目錄選擇。")
                 _cb_wait_return()
                 return
+            print(f"報表版本：{report_ver.value}｜布局：{layout}")
+            if report_ver.value == "v2" and layout == "merged":
+                print("v2 merged 將輸出 FIFO 與原始交易兩本 Excel（同時間戳）。")
             if not ask_strict_yn("確認匯出個股報表？(y/n)：", input_func=input):
                 print("已取消。")
                 _cb_wait_return()
@@ -3209,6 +3276,7 @@ def _menu_cb_stock_report(cb_db: Path, settings) -> None:
                 account_id=ref.account_id,
                 output_dir=out,
                 layout=layout,
+                report_version=report_ver.value,
             )
         _print_cb_export_paths(list(paths))
     except TradingReportError as exc:
