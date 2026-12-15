@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -15,16 +16,22 @@ from backend.config import ALGORITHM_VERSION
 from backend.db.models import Account, Broker, OpeningLotRow, TradeRow
 from backend.db.repositories import latest_allocation_run
 from backend.domain.exceptions import TradingReportError
-from backend.services.allocation_service import match_fifo_for_account
+from backend.services.allocation_service import (
+    compute_account_input_fingerprint,
+    match_fifo_for_account,
+)
 from backend.services.annual_report_service import (
-    _fingerprint_inputs,
-    _load_trade_rows_ordered,
-    _opening_lot_rows,
     generate_annual_detail_report,
     resolve_account_scope,
     resolve_annual_as_of,
 )
 from backend.services.fifo_matcher import ISSUE_MARGIN_EXCLUDED_FROM_FIFO
+from backend.services.margin_same_day_order_presentation import (
+    format_fr16_blocking_diagnosis,
+    format_fr16_success_lines,
+    fr16_issue_codes_from_issues,
+    parse_fr16_config,
+)
 
 MatchOutcome = Literal[
     "success",
@@ -107,6 +114,9 @@ class FifoMatchAccountResult:
     issue_count: int
     margin_excluded_count: int
     error: str | None
+    fr16_issue_codes: tuple[str, ...] = ()
+    fr16_diagnosis_lines: tuple[str, ...] = ()
+    fr16_success_lines: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -164,8 +174,6 @@ def inspect_account_match_status(session: Session, account: Account) -> FifoAcco
             detail="缺少配對結果；請先執行 FIFO 配對更新",
         )
 
-    trade_pairs = _load_trade_rows_ordered(session, account.id)
-    opening_rows = _opening_lot_rows(session, account.id)
     if run.algorithm_version != ALGORITHM_VERSION:
         return FifoAccountPreview(
             account_id=account.id,
@@ -179,7 +187,7 @@ def inspect_account_match_status(session: Session, account: Account) -> FifoAcco
             ),
         )
 
-    expected_fp = _fingerprint_inputs(trade_pairs, opening_rows)
+    expected_fp = compute_account_input_fingerprint(session, account.id)
     if run.input_fingerprint != expected_fp:
         return FifoAccountPreview(
             account_id=account.id,
@@ -253,6 +261,18 @@ def execute_fifo_match_for_accounts(
                 for issue in match.issues
                 if issue.issue_code == ISSUE_MARGIN_EXCLUDED_FROM_FIFO
             )
+            fr16_codes = fr16_issue_codes_from_issues(match.issues)
+            fr16_cfg = parse_fr16_config(run.config_json)
+            diagnosis = tuple(
+                format_fr16_blocking_diagnosis(
+                    issue_code=issue.issue_code, detail=issue.detail
+                )
+                for issue in match.issues
+                if issue.issue_code in fr16_codes
+            )
+            success_lines = tuple(
+                format_fr16_success_lines(fr16_cfg) if fr16_cfg else ()
+            )
             # 非阻擋 Warning（含 MARGIN 略過）不得標 failed；僅 blocking／completed_with_issues。
             if match.blocking or run.status == "completed_with_issues":
                 outcome: MatchOutcome = "completed_with_issues"
@@ -270,6 +290,9 @@ def execute_fifo_match_for_accounts(
                     issue_count=issue_count,
                     margin_excluded_count=margin_excluded_count,
                     error=None,
+                    fr16_issue_codes=fr16_codes,
+                    fr16_diagnosis_lines=diagnosis,
+                    fr16_success_lines=success_lines,
                 )
             )
         except Exception as exc:  # noqa: BLE001 — 批次須揭露單戶失敗，不中斷其他帳戶
@@ -287,18 +310,25 @@ def execute_fifo_match_for_accounts(
                     issue_count=0,
                     margin_excluded_count=0,
                     error=str(exc),
+                    fr16_issue_codes=(),
+                    fr16_diagnosis_lines=(),
+                    fr16_success_lines=(),
                 )
             )
     return results
 
 
 def format_fifo_match_account_line(row: FifoMatchAccountResult) -> str:
-    """選單用單戶配對結果列（繁中；含融資排除揭露）。"""
+    """選單用單戶配對結果列（繁中；含融資排除／FR-16 摘要）。"""
     base = (
         f" · {row.broker_name}／{row.account_label}｜"
         f"結果={row.outcome}｜run_status={row.run_status or '—'}｜"
         f"issues={row.issue_count}"
     )
+    if row.fr16_issue_codes:
+        base += "｜融資同日順序=" + "、".join(row.fr16_issue_codes)
+    elif row.fr16_success_lines:
+        base += "｜融資同日順序=已依財務契約推定"
     if row.margin_excluded_count > 0:
         base += (
             f"｜歷史Stage1融資排除={row.margin_excluded_count}"
@@ -308,6 +338,27 @@ def format_fifo_match_account_line(row: FifoMatchAccountResult) -> str:
     if row.error:
         base += f"｜錯誤={row.error}"
     return base
+
+
+def format_fifo_match_fr16_followup_blocks(
+    results: Sequence[FifoMatchAccountResult],
+) -> list[str]:
+    """選單配對結果後之 FR-16 詳細區塊（僅有推定或 blocking 時輸出）。"""
+    blocks: list[str] = []
+    for row in results:
+        if row.fr16_diagnosis_lines:
+            blocks.append(
+                f"【{row.broker_name}／{row.account_label}｜融資同日順序診斷】"
+            )
+            blocks.extend(row.fr16_diagnosis_lines)
+            blocks.append("")
+        elif row.fr16_success_lines:
+            blocks.append(
+                f"【{row.broker_name}／{row.account_label}｜融資同日順序推定】"
+            )
+            blocks.extend(row.fr16_success_lines)
+            blocks.append("")
+    return blocks
 
 
 def build_year_catalog(session: Session, accounts: list[Account]) -> YearCatalog:

@@ -252,11 +252,9 @@ def test_cr_b04_stage1_exclusion_run_requires_rematch(
     assert acct is not None
 
     # 模擬 Stage 1 歷史 Run：指紋正確但含 MARGIN_EXCLUDED_FROM_FIFO（不刪）
-    from backend.services.fifo_matcher import input_fingerprint
-    from backend.services.margin_finance_service import _load_fingerprint_inputs
+    from backend.services.allocation_service import compute_account_input_fingerprint
 
-    inputs, lots = _load_fingerprint_inputs(session, acct)
-    fp = input_fingerprint(inputs, lots)
+    fp = compute_account_input_fingerprint(session, acct)
     old_run_id = str(uuid.uuid4())
     session.add(
         AllocationRun(

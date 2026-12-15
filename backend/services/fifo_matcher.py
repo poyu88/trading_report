@@ -486,13 +486,20 @@ def run_fifo(
     )
 
 
-def input_fingerprint(trades: Iterable[MatchInputTrade], opening_lots: Iterable[OpeningLot]) -> str:
+def input_fingerprint(
+    trades: Iterable[MatchInputTrade],
+    opening_lots: Iterable[OpeningLot],
+    *,
+    extra: dict | None = None,
+) -> str:
     """雜湊影響配對結果的輸入欄位（含排序穩定鍵與帳戶／幣別）。
 
     `source_order` 僅為決定性會計穩定鍵／來源列號 tie-breaker，
     **不得**解讀為已驗證的真實成交時間。
+
+    ``extra``：可選擴充（如 FR-16 融資金額／解析摘要）；寫入 payload 後參與雜湊。
     """
-    payload = {
+    payload: dict = {
         "algorithm_version": ALGORITHM_VERSION,
         "cash_same_day_policy": CASH_SAME_DAY_POLICY,
         "trades": [
@@ -525,6 +532,8 @@ def input_fingerprint(trades: Iterable[MatchInputTrade], opening_lots: Iterable[
             for o in sorted(opening_lots, key=lambda x: x.lot_id)
         ],
     }
+    if extra is not None:
+        payload["extra"] = extra
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
