@@ -21,6 +21,7 @@
 |---|---|
 | Baseline | `4935b12` |
 | Branch | `feat/fr19-excel-report-integration` |
+| Candidate／tip | `dfb5587` |
 | Stage ID | `fr19_stage2_integration_candidate_freeze` |
 | 入口 | TW／CB 年度／個股選單 `prompt_report_version`；CLI `--report-version`（預設 legacy） |
 | 測試 | Stage1 12＋Stage2 9；既有選單 input 序列已補版本提示 |
@@ -37,6 +38,7 @@
 |---|---|
 | Baseline | `4935b12`（FR-17 Merge／PR #43） |
 | Branch | `feat/fr19-excel-report-integration` |
+| Candidate／tip | `dfb5587` |
 | Stage ID | `fr19_stage1_excel_report_implementation` |
 | Owner 裁決 | L2 legacy／v2；實際報酬率＝§9.4.3；merged 雙簿；CB 手續費未區分欄 |
 | RED／GREEN | `tests/test_fr19_stage1_excel_report_v2.py`（12）；Writer／schema／CLI `--report-version` |
