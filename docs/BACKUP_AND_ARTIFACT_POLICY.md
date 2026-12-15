@@ -1,7 +1,7 @@
 # Backup and Artifact Policy
 
 本檔為 **trading_report** **備份與產物分類**的權威來源（精簡）。
-本機實際絕對路徑僅記載於 Owner 本機設定與私人 `BACKUP_INDEX.md`；**不得**將私人絕對路徑硬編碼進本 Repository 通用文件。
+本機實際絕對路徑僅記載於 Owner 本機設定與私人 `BACKUP_INDEX.md`；**不得**將私人絕對路徑硬編碼進本 Repository 通用文件。正式資料根實體路徑屬高度敏感（SECURITY_POLICY L3）；公開文件僅得使用 `TRADING_REPORT_PRIVATE_ROOT` 或相對布局。Release 執行根與正式資料根、Repository、授權 Workspace、本檔 Backup／Temp Root **分層**，不得混用（路徑揭露見 SECURITY_POLICY §3.1）。
 
 流程／權限仍以 [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md) 為準；誠信以 [`AGENT_INTEGRITY.md`](AGENT_INTEGRITY.md) 為準。
 產品 SQLite 保全、Backup API、WAL 一致性及備份保留制度仍以現行 [`spec/SPEC.md`](spec/SPEC.md) 與產品契約為準。
@@ -76,7 +76,8 @@ Agent 於任務相關寫入、複製、隔離驗證、封存移交或清理前�
 | 長期授權之工程 Workspace | Temp Root 下 Owner 已授權之開發／審查暫存工作區（§1 第 5–7 點） |
 | 專案專用暫存或驗收工作區 | `trading_report` 專案子目錄內依任務建立之工作目錄 |
 | Canonical／私人永久 Backup Root | 永久封存之 Canonical Evidence 根；Implementation／Independent CR **不得**擅自寫入 |
-| 正式營運資料區／產品正式路徑 | 正式 DB／報表／原始對帳單等；未授權不得接觸（並見 §1.1） |
+| 正式營運資料區／產品正式路徑 | 正式 DB／報表／原始對帳單等；未授權不得接觸（並見 §1.1）；公開文件不寫實體根路徑 |
+| Release 執行根（已驗收程式／venv） | 與正式資料根分離；公開文件可寫核准之 Release 根寫法（SECURITY_POLICY §3.1）；**不是**正式資料根 |
 | 產品作業路徑（§1.1） | `data/backups/`、`data/uat*`、`output/uat_*` 等；**不是**工程 Backup Root |
 | IDE／Agent 工具自身暫存（含 AgentStore） | 工具 Cache、工作階段產物等；**不是** Owner 指定之正式證據移交位置或永久備份 |
 

@@ -46,7 +46,7 @@
 | VP-TR-006 | 正式資料庫升級授權狀態 | 有書面授權紀錄或明確暫不升級依據 | **PENDING** | 尚未取得正式 DB 升級授權；不得自行升級；mtime 一致 ≠ 內容完整性 | none | Owner 書面授權或決定暫不升級並登記依據 |
 | VP-TR-007 | 未採用工具後續評估（Mypy／Coverage／Ruff Format CI／Hooks） | 各工具採納或維持 NOT_ADOPTED 的書面決策；評估中不得標 N/A | **PENDING** | 本輪依授權維持 NOT_ADOPTED；評估未完成 | `STANDARDS_VERSION.md` | 另案評估；完成前維持 PENDING／NOT_ADOPTED |
 | VP-TR-008 | 正式 `trading.db` 疑似玉山誤寫 Incident 處置與結案 | Owner 裁示結案：接受風險、不調查／不清理／不復原；舊庫不再作正式來源；日後新建正式 DB | **PASS** | Incident **CLOSED WITH NOTES**（2026-12-08）。工程根因（root `--db` 被 subparser 覆蓋）已修。Owner 明確：既有 DB＝開發／測試用途；**不**進行污染調查、清理、復原；保留歷史 Evidence／UAT DB。CLI 改預設隔離開發 DB。**不**解除 VP-TR-005／009／CR-06C | `docs/test/INCIDENT_20261129_trading_db_esun_miswrite.md`；Owner 裁示本輪 | 維持；日後正式庫另案新建 |
-| VP-TR-010 | 正式資料外部根實際位置／遷移／可信部署 | Owner 確認 `TRADING_REPORT_PRIVATE_ROOT` 實際目錄；完成資料遷移（若需要）；於可信環境驗證正式入口 | **PENDING** | 路徑契約已實作（合成 TDD；見 TDD_STATUS §1.130）；**未**選定實際根、**未**遷移、**未**正式部署驗收；不得宣稱已支援正式營運 | `docs/SECURITY_POLICY.md` §3；SPEC／PRD；本輪未存取正式 DB | Owner 裁示實際路徑後另案遷移與 UAT |
+| VP-TR-010 | 正式資料外部根實際位置／遷移／可信部署 | Owner 於可信環境驗證正式入口；相對布局正確；重新啟動後設定持久化；正式業務 UAT | **PENDING** | 路徑契約已實作（合成 TDD；見 TDD_STATUS §1.130）。Owner 已確認：Release `v0.1.0`／執行目錄 `9a4e7fe`／venv／正式 CLI 啟動、台股與複委託相對路徑布局。**仍缺**：重新啟動後設定持久化證據、正式業務 UAT。公開文件僅以 `TRADING_REPORT_PRIVATE_ROOT`／相對布局描述正式資料根（SECURITY_POLICY §3.1）；**不得**以路徑核對冒充業務驗收完成 | `docs/SECURITY_POLICY.md` §3／§3.1；README §6；SPEC／PRD；本輪 Agent 未存取正式 DB | 補持久化與正式業務 UAT 證據後再裁；維持 PENDING 至齊備 |
 
 ### VP-TR-004 證據範圍（工具執行 ≠ 需求驗收）
 

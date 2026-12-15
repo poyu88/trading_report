@@ -256,7 +256,7 @@ UAT 必須使用可追溯的資料與證據（隔離 DB／時間戳輸出／audi
 | 經授權的私人隔離驗收資料 | Owner 授權之 REAL_DERIVED／Golden／私人 UAT 副本；須 Private Fixture Gate | **已生效**（須個別授權） |
 | Owner 正式營運資料 | 正式交易事實與正式報表 | 相對布局見下表；**正式模式**經 `TRADING_REPORT_PRIVATE_ROOT` 解析至外部根（見下） |
 
-**正式資料外部根**：環境變數 `TRADING_REPORT_PRIVATE_ROOT`（須絕對路徑；不得與開發工作區重疊）。`--production` 時必須為可用目錄；未設定／無效／不可用 → 失敗，**禁止**靜默回退開發工作區，**禁止**繞過 OS 存取控制。開發模式：`reserved_*` 僅閘門身分（已設外部根時指向外部根）；`formal_*(production=False)` 與 CLI／backup／settings／歸檔操作預設固定專案內，不得因外部根已設定而改寫正式布局。正式資料實際遷移位置由 Owner 裁示；未授權不得讀寫現行正式庫。契約見 [`SECURITY_POLICY.md`](SECURITY_POLICY.md) §3、SPEC／CLI。
+**正式資料外部根**：環境變數 `TRADING_REPORT_PRIVATE_ROOT`（須絕對路徑；不得與開發工作區重疊）。`--production` 時必須為可用目錄；未設定／無效／不可用 → 失敗，**禁止**靜默回退開發工作區，**禁止**繞過 OS 存取控制。開發模式：`reserved_*` 僅閘門身分（已設外部根時指向外部根）；`formal_*(production=False)` 與 CLI／backup／settings／歸檔操作預設固定專案內，不得因外部根已設定而改寫正式布局。正式資料操作僅 Owner 於可信環境為之；未授權不得讀寫現行正式庫。公開／通用文件**不得**寫入正式資料根實體路徑（僅環境變數或相對布局）；Release 執行根與正式資料根、Repository、授權 Workspace、工程 Backup Root **分層**，不得混用。資料敏感分級 L0～L4 與路徑揭露見 [`SECURITY_POLICY.md`](SECURITY_POLICY.md) §2／§3.1；契約另見 SPEC／CLI。
 
 **UAT 產出路徑與隔離（強制慣例）**：
 
@@ -423,7 +423,8 @@ Closeout **必須**明確記錄永久封存及暫存清理狀態。尚未完成�
 | 取得／使用個人 GitHub Token 或擴大 repo 寫入權限 | **禁止** | 無例外（由使用者自行操作） |
 | 使用 Owner 已配置之專案限定遠端存取 | **禁止** | 僅限任務已授權且符合核准範圍之遠端動作；**禁止**讀取／輸出／複製機密或擴大權限（見 §2.4） |
 | 修改 `.github/workflows/*` | 僅在任務明確要求時 | 不得順便「加強」未要求的 CI 行為 |
-| Owner 正式營運資料操作（正式營運 DB／正式報表／原始對帳單） | **禁止**（Agent **不得**直接存取） | **僅 Owner** 於可信正式執行環境自行操作；**不得**將此解釋為授權 Agent 接觸正式營運資料 |
+| Owner 正式營運資料操作（正式營運 DB／正式報表／原始對帳單；含 L3 實體路徑） | **禁止**（Agent **不得**直接存取） | **僅 Owner** 於可信正式執行環境自行操作；**不得**將此解釋為授權 Agent 接觸正式營運資料；L0～L4 見 SECURITY_POLICY §2 |
+| 於公開文件／回報揭露正式資料實體路徑 | **禁止** | 僅 `TRADING_REPORT_PRIVATE_ROOT` 或相對布局；Release 執行根依 SECURITY_POLICY §3.1 |
 | Agent 經授權的私人隔離驗收（REAL_DERIVED／Golden／私人 UAT 副本等） | **禁止** | Owner **明確授權本任務**，且須符合 Private Fixture Gate、§2.8 隔離路徑與獨立預期結果；**不得**與正式營運資料混用或指向正式路徑 |
 | Canonical Evidence 保護 | **禁止**刪除、刪改、覆寫、搬移冒充清理 | Backup Policy §7.1；**不得**放寬；**不存在**「一般 Owner 授權即可刪除 Canonical Evidence」之例外；INDEX 狀態欄僅 **Owner**／**Owner Archive Agent** 依 Backup Policy 更新（非刪除本體） |
 | 歷史 FAIL 證據保護 | **禁止**刪除、刪改、覆寫、抹除或降級 | Backup Policy §7.1；**不得**放寬；**不得**以結案清理或 Owner 一般及另行清理授權作為例外；後續驗證結果應另行追加，保留歷史紀錄 |

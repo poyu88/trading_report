@@ -37,7 +37,7 @@
 | Temporary Artifact Lifecycle（**Local Extension**） | [`docs/BACKUP_AND_ARTIFACT_POLICY.md`](docs/BACKUP_AND_ARTIFACT_POLICY.md) §7；Workflow §5.1；[`docs/ENGINEERING_BACKLOG.md`](docs/ENGINEERING_BACKLOG.md) EB-TR-001 | **非**母版新版本；Upstream Integration **DEFERRED**；不提高本表 Adopted template tag |
 | Workspace Governance WS-01～WS-08（**Local Extension**） | Backup Policy **§1.3**；Workflow **§2.9.2**；Integrity §2.5 補強 | 來源：母版 PR [#19](https://github.com/poyu88/python-engineering-template/pull/19) Merge `c72db8b`／Candidate `64b882b`；文件同步參考 PR [#20](https://github.com/poyu88/python-engineering-template/pull/20) tip `82f685c`（**≠**新 Release）。正式 Tag 仍可參考 `v1.2.0`（peeled `0d85473`；**早於** PR #19）。**不**全面 Adoption；**不**提高本表 Adopted template tag／standards version |
 | Agent 入口 | [`AGENTS.md`](AGENTS.md) | 精簡入口，非第二套完整規範 |
-| 產品資安政策（**Local Extension**） | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md) | 母版＠`d890eba` **局部導入**；含 `TRADING_REPORT_PRIVATE_ROOT`；**不**全面 Adoption；**不**提高本表 Adopted template tag／standards version |
+| 產品資安政策（**Local Extension**） | [`docs/SECURITY_POLICY.md`](docs/SECURITY_POLICY.md) | 母版＠`d890eba` **局部導入**；含 `TRADING_REPORT_PRIVATE_ROOT`、L0～L4 資料分級、§3.1 路徑揭露；**不**全面 Adoption；**不**提高本表 Adopted template tag／standards version |
 
 ## 產品專屬規範（保留；母版不得覆蓋）
 
