@@ -208,6 +208,12 @@ def preview_import(path: Path, profile_id: str) -> ImportPreview:
     Returns:
         ``ImportPreview``（筆數統計、列狀態、檔案 SHA-256、財務合計）。
     """
+    from backend.config import guard_operational_path
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    path = guard_operational_path(
+        Path(path), production=production_cli_mode(), label="匯入來源檔"
+    )
     profile = load_profile(profile_id)
     file_hash = sha256_file(path)
     table, kind = _parse_with_profile(path, profile)
@@ -309,8 +315,15 @@ def apply_import(
     Returns:
         ``ImportResult``（含 batch／trade_count；重複檔不重複入交易）。
     """
-    from backend.services.batch_workflow_service import assert_tw_import_profile_allowed
+    from backend.config import guard_operational_path
+    from backend.services.batch_workflow_service import (
+        assert_tw_import_profile_allowed,
+        production_cli_mode,
+    )
 
+    path = guard_operational_path(
+        Path(path), production=production_cli_mode(), label="匯入來源檔"
+    )
     assert_tw_import_profile_allowed(profile_id)
     profile = load_profile(profile_id)
     file_hash = sha256_file(path)

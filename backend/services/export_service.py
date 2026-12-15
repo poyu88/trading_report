@@ -50,8 +50,17 @@ def sanitize_csv_cell(value: str) -> str:
 
 
 def _atomic_write_csv(path: Path, rows: list[dict[str, str]]) -> None:
-    """暫存寫入 → 驗證表頭 → 安全取代（NFR-10）。"""
-    path = path.resolve()
+    """暫存寫入 → 驗證表頭 → 安全取代（NFR-10）。
+
+    於 mkdir／mkstemp／open／replace 前套用 ``guard_operational_path``
+   （開發拒正式根；正式拒開發工作區）。
+    """
+    from backend.config import guard_operational_path
+    from backend.services.batch_workflow_service import production_cli_mode
+
+    path = guard_operational_path(
+        Path(path), production=production_cli_mode(), label="CSV 匯出"
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
         prefix=path.stem + ".",

@@ -18,6 +18,8 @@ from backend.services.batch_workflow_service import set_production_cli_mode
 def _patch_formal_paths(
     monkeypatch: pytest.MonkeyPatch, formal_tw: Path, formal_cb: Path
 ) -> None:
+    root = formal_tw.parent.parent
+    monkeypatch.setenv("TRADING_REPORT_PRIVATE_ROOT", str(root.resolve()))
     monkeypatch.setattr("backend.config.DEFAULT_DB_PATH", formal_tw)
     monkeypatch.setattr("backend.services.batch_workflow_service.DEFAULT_DB_PATH", formal_tw)
     monkeypatch.setattr("backend.complex_brokerage.config.DEFAULT_CB_DB_PATH", formal_cb)

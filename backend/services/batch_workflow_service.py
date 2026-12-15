@@ -12,7 +12,19 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.config import DEFAULT_DB_PATH, PROFILES_DIR, PROJECT_ROOT
+from backend.config import (
+    DEFAULT_DB_PATH,
+    PROFILES_DIR,
+    PROJECT_ROOT,
+    formal_cb_db_path,
+    formal_input_dir,
+    formal_output_dir,
+    formal_settings_path,
+    formal_tw_db_path,
+    guard_dev_away_from_private,
+    reserved_cb_db_path,
+    reserved_tw_db_path,
+)
 from backend.db.models import ImportBatch, RawRow
 from backend.domain.exceptions import TradingReportError
 from backend.ingest.detector import FileKind, detect_file
@@ -60,10 +72,16 @@ class ImportArchiveConfig:
 class WorkflowUserSettings:
     """私人本機預設（不得提交 Git）。"""
 
-    input_dir: str = str(PROJECT_ROOT / "input")
-    output_dir: str = str(PROJECT_ROOT / "output")
+    input_dir: str = ""
+    output_dir: str = ""
     default_accounts: dict[str, str] = field(default_factory=dict)
     archive: ImportArchiveConfig = field(default_factory=ImportArchiveConfig)
+
+    def __post_init__(self) -> None:
+        if not self.input_dir:
+            self.input_dir = str(formal_input_dir(production=False))
+        if not self.output_dir:
+            self.output_dir = str(formal_output_dir(production=False))
 
 
 @dataclass(frozen=True)
@@ -101,18 +119,35 @@ def suggested_broker_for_profile(profile_id: str) -> str | None:
 
 
 def resolve_settings_path(path: Path | None = None) -> Path:
+    from backend.config import guard_operational_path
+
+    production = production_cli_mode()
     if path is not None:
-        return path
+        return guard_operational_path(path, production=production, label="settings")
     env = os.environ.get("TRADING_WORKFLOW_SETTINGS_PATH")
     if env:
-        return Path(env).expanduser().resolve()
-    return DEFAULT_SETTINGS_PATH
+        return guard_operational_path(
+            Path(env).expanduser().resolve(),
+            production=production,
+            label="settings",
+        )
+    if production:
+        return formal_settings_path(production=True)
+    # 開發模式固定專案設定路徑（可 monkeypatch DEFAULT_SETTINGS_PATH）；
+    # resolve 後檢查，避免 Junction 指向正式根。
+    return guard_operational_path(
+        DEFAULT_SETTINGS_PATH, production=False, label="settings"
+    )
 
 
 def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:
+    production = production_cli_mode()
     settings_path = resolve_settings_path(path)
     if not settings_path.is_file():
-        return WorkflowUserSettings()
+        return WorkflowUserSettings(
+            input_dir=str(formal_input_dir(production=production)),
+            output_dir=str(formal_output_dir(production=production)),
+        )
     data = json.loads(settings_path.read_text(encoding="utf-8"))
     archive_raw = data.get("archive") or {}
     archive = ImportArchiveConfig(
@@ -128,9 +163,21 @@ def load_workflow_settings(path: Path | None = None) -> WorkflowUserSettings:
     accounts = data.get("default_accounts") or {}
     if not isinstance(accounts, dict):
         accounts = {}
+    from backend.config import guard_operational_path
+
+    raw_in = data.get("input_dir") or formal_input_dir(production=production)
+    raw_out = data.get("output_dir") or formal_output_dir(production=production)
     return WorkflowUserSettings(
-        input_dir=str(data.get("input_dir") or (PROJECT_ROOT / "input")),
-        output_dir=str(data.get("output_dir") or (PROJECT_ROOT / "output")),
+        input_dir=str(
+            guard_operational_path(
+                Path(str(raw_in)), production=production, label="settings.input_dir"
+            )
+        ),
+        output_dir=str(
+            guard_operational_path(
+                Path(str(raw_out)), production=production, label="settings.output_dir"
+            )
+        ),
         default_accounts={str(k): str(v) for k, v in accounts.items()},
         archive=archive,
     )
@@ -140,7 +187,18 @@ def save_workflow_settings(
     settings: WorkflowUserSettings,
     path: Path | None = None,
 ) -> Path:
+    from backend.config import guard_operational_path
+
+    production = production_cli_mode()
     settings_path = resolve_settings_path(path)
+    # 開發拒正式根；正式拒開發工作區
+    guard_operational_path(
+        Path(settings.input_dir), production=production, label="settings.input_dir"
+    )
+    guard_operational_path(
+        Path(settings.output_dir), production=production, label="settings.output_dir"
+    )
+    guard_operational_path(settings_path, production=production, label="settings")
     settings_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "input_dir": settings.input_dir,
@@ -174,27 +232,34 @@ def assert_cli_db_access(db_path: Path, *, production: bool) -> None:
 
     Args:
         db_path: 目標 SQLite 路徑。
-        production: True 時僅允許正式 ``data/trading.db``。
+        production: True 時僅允許正式 ``data/trading.db``（須外部根）。
 
     Raises:
         TradingReportError: 路徑不符合目前模式。
     """
-    resolved = db_path.expanduser().resolve()
-    formal = DEFAULT_DB_PATH.resolve()
     from backend.complex_brokerage.config import DEFAULT_CB_DB_PATH
 
-    if resolved == DEFAULT_CB_DB_PATH.resolve():
+    resolved = db_path.expanduser().resolve()
+    if not production:
+        guard_dev_away_from_private(resolved, production=False)
+    if (
+        resolved == reserved_cb_db_path()
+        or resolved == DEFAULT_CB_DB_PATH.resolve()
+        or (production and resolved == formal_cb_db_path(production=True))
+    ):
         raise TradingReportError(
             "拒絕使用複委託正式 reserved 路徑 data/complex_brokerage.db；"
             "台股 CLI 不得指向複委託正式庫"
         )
     if production:
+        formal = formal_tw_db_path(production=True)
         if resolved != formal:
             raise TradingReportError(
-                "正式模式僅允許 data/trading.db；請勿以 --production 指向開發／測試庫"
+                "正式模式僅允許外部根下的 data/trading.db；"
+                "請勿以 --production 指向開發／測試庫"
             )
         return
-    if resolved == formal:
+    if resolved == reserved_tw_db_path() or resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用正式 data/trading.db；請指定安全隔離 UAT DB（--db 或設定），"
             "或明示 --production"
@@ -205,11 +270,14 @@ def assert_isolated_db_path(db_path: Path) -> None:
     """拒絕正式 trading.db 作為互動／批次寫入目標。
 
     明示 ``--production`` 且目標為正式路徑時放行。
+    開發模式一律拒絕正式外部根內任何 DB（含 UAT 命名）。
     """
     resolved = db_path.expanduser().resolve()
-    if production_cli_mode() and resolved == DEFAULT_DB_PATH.resolve():
+    if production_cli_mode() and resolved == formal_tw_db_path(production=True):
         return
-    if resolved == DEFAULT_DB_PATH.resolve():
+    if not production_cli_mode():
+        guard_dev_away_from_private(resolved, production=False)
+    if resolved == reserved_tw_db_path() or resolved == DEFAULT_DB_PATH.resolve():
         raise TradingReportError(
             "拒絕使用正式 data/trading.db；請指定安全隔離 UAT DB（--db 或設定）"
         )

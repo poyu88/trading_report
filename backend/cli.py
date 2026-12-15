@@ -20,6 +20,8 @@ from backend.config import (
     PROJECT_ROOT,
     ensure_dev_tw_db,
     ensure_production_tw_db,
+    resolve_cli_input_dir,
+    resolve_cli_output_dir,
     resolve_db_path,
 )
 from backend.db.repositories import find_account_by_label
@@ -134,7 +136,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--production",
         action="store_true",
-        help="正式模式：台股僅允許 data/trading.db；複委託僅允許 data/complex_brokerage.db（須置於子命令之前）",
+        help=(
+            "正式模式：須設定 TRADING_REPORT_PRIVATE_ROOT；"
+            "台股／複委託僅允許外部根下 data/trading.db 與 data/complex_brokerage.db"
+            "（須置於子命令之前）"
+        ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -446,7 +452,9 @@ def _cmd_db(args: argparse.Namespace, db_path: Path) -> int:
         return 0
     if args.db_command == "backup":
         out = Path(args.output_dir) if args.output_dir else None
-        dest = backup_database(db_path, out)
+        dest = backup_database(
+            db_path, out, production=bool(production_cli_mode())
+        )
         print(f"備份完成：{dest}")
         return 0
     return 2
@@ -611,10 +619,14 @@ def _cmd_report(args: argparse.Namespace, db_path: Path) -> int:
     session = _session(db_path)
     try:
         account_id = _resolve_account_id(session, args.account)
+        out_dir = resolve_cli_output_dir(
+            getattr(args, "output_dir", None),
+            production=production_cli_mode(),
+        )
         xlsx, audit, exc = generate_detail_report(
             session,
             account_id,
-            Path(args.output_dir),
+            out_dir,
             allow_partial=args.allow_partial,
         )
         session.commit()
@@ -673,7 +685,10 @@ def _cmd_report_annual(args: argparse.Namespace, db_path: Path) -> int:
             session,
             report_year=int(args.year),
             as_of=as_of,
-            output_dir=Path(args.output_dir),
+            output_dir=resolve_cli_output_dir(
+                getattr(args, "output_dir", None),
+                production=production_cli_mode(),
+            ),
             account_labels=[args.account] if args.account else None,
             broker_name=args.broker,
             all_accounts=bool(args.all_accounts),
@@ -740,7 +755,10 @@ def _cmd_report_stock(args: argparse.Namespace, db_path: Path) -> int:
         )
         paths = export_stock_report_xlsx(
             session,
-            output_dir=Path(args.output_dir),
+            output_dir=resolve_cli_output_dir(
+                getattr(args, "output_dir", None),
+                production=production_cli_mode(),
+            ),
             symbols=resolved,
             as_of=as_of,
             allow_partial=bool(getattr(args, "allow_partial", False)),
@@ -914,7 +932,11 @@ def _scan_rows(input_dir: Path, *, recursive: bool) -> list[dict[str, Any]]:
 def _cmd_workflow(args: argparse.Namespace, db_path: Path) -> int:
     if args.workflow_command == "scan":
         settings = load_workflow_settings()
-        input_dir = Path(args.input_dir or settings.input_dir).expanduser().resolve()
+        raw_in = getattr(args, "input_dir", None) or settings.input_dir
+        input_dir = resolve_cli_input_dir(
+            str(raw_in) if raw_in else None,
+            production=production_cli_mode(),
+        )
         rows = _scan_rows(input_dir, recursive=bool(args.recursive))
         out = {"input_dir": str(input_dir), "count": len(rows), "files": rows}
         if args.json_output:
@@ -944,7 +966,11 @@ def _workflow_apply_batch(args: argparse.Namespace, db_path: Path) -> tuple[int,
     assert_isolated_db_path(db_path)
     settings = load_workflow_settings()
     archive_cfg = settings.archive
-    input_dir = Path(args.input_dir or settings.input_dir).expanduser().resolve()
+    raw_in = getattr(args, "input_dir", None) or settings.input_dir
+    input_dir = resolve_cli_input_dir(
+        str(raw_in) if raw_in else None,
+        production=production_cli_mode(),
+    )
     scanned = _scan_rows(input_dir, recursive=bool(args.recursive))
     if not scanned:
         print(f"未找到可處理檔案：{input_dir}")
@@ -2663,7 +2689,10 @@ def _cmd_cb(args: argparse.Namespace) -> int:
             print(format_cb_finance_summary(proj))
             return 0
         if args.cb_report_command == "annual":
-            out = Path(args.output_dir)
+            out = resolve_cli_output_dir(
+                getattr(args, "output_dir", None),
+                production=production_cli_mode(),
+            )
             out.mkdir(parents=True, exist_ok=True)
             with Session() as session:
                 ref = resolve_cb_account_ref(
@@ -2683,7 +2712,10 @@ def _cmd_cb(args: argparse.Namespace) -> int:
             print(f"已匯出：{path}")
             return 0
         if args.cb_report_command == "stock":
-            out = Path(args.output_dir)
+            out = resolve_cli_output_dir(
+                getattr(args, "output_dir", None),
+                production=production_cli_mode(),
+            )
             out.mkdir(parents=True, exist_ok=True)
             with Session() as session:
                 ref = resolve_cb_account_ref(
@@ -2799,15 +2831,15 @@ def _print_cb_export_paths(paths: list[Path]) -> None:
 def _resolve_cb_db_for_menu() -> Path | None:
     """選單用：正式模式使用正式 CB DB；開發模式維持隔離庫。"""
     from backend.complex_brokerage.config import (
-        DEFAULT_CB_DB_PATH,
         assert_cb_isolated_db_path,
         ensure_dev_cb_db,
     )
     from backend.complex_brokerage.services.cli_orchestration import resolve_cb_cli_db_path
+    from backend.config import formal_cb_db_path
 
     try:
         if production_cli_mode():
-            path = assert_cb_isolated_db_path(DEFAULT_CB_DB_PATH)
+            path = assert_cb_isolated_db_path(formal_cb_db_path(production=True))
             if not path.exists():
                 raise TradingReportError(
                     "正式複委託資料庫不存在，請先執行："
