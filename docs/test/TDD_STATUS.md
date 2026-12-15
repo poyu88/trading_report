@@ -1828,6 +1828,56 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.142 FR-17 Stage 2 — Integration & Candidate Freeze（合成 TDD）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-15：接受 Stage 1；核准 Stage 2 實作＋本機 Candidate Freeze；**不**另排 Stage 1 Independent Review；**不** Push／PR／Merge |
+| Baseline | `master` **`a100e4f`**；分支 `feat/fr17-cross-year-reports` |
+| Stage ID | `fr17_stage2_integration_candidate_freeze` |
+| 入口 | TW／CB 選單共同 as_of 提示並傳入；批次 `resolve_shared_report_as_of` **一次**；未歸屬例外僅掛第一個成功年度 |
+| RED | `tests/test_fr17_stage2_integration_freeze.py` 初跑：**3 failed／6 passed**（shared 呼叫次數、選單 as_of、未歸屬重複計入） |
+| GREEN | 同上檔全通過；既有選單測資補 Enter as_of |
+| Targeted | Stage1＋Stage2＋ANN／FR-12／FR-14／FR-16 相關 → **134 passed／3 skipped** |
+| Ruff | `uv run --locked ruff check .` Exit **0** |
+| REGRESSION | `uv run --locked pytest -q -ra` → **839 passed／9 skipped**／195.05s；Exit **0** |
+| Skip（`-ra`） | 4×`original_rows_2236.json`＋5×sinopac sample＝`PRIVATE_FIXTURE_UNAVAILABLE` |
+| `git diff --check` | Exit **0** |
+| 樣本 | `output/uat_fr17_stage2/`（TW／CB Excel＋`cb_stale_reject.txt`）；DB `data/uat/fr17_stage2/`（gitignore；不入 Commit） |
+| Candidate Freeze | 產品碼／tip **`2975fed`**（`2975fed1409a93802c5b450572206b77102819e9`）；Base **`a100e4f`**；**STOP — AWAITING FR-17 INDEPENDENT CR** |
+| 非範圍 | Push／PR／Merge；FR-18／19；Schema；正式 DB；永久封存 |
+
+### 1.141 FR-16 — Merge／Closeout 補登（文件；歷史證據保留）
+
+| 項目 | 結果 |
+|---|---|
+| 結案狀態 | **CLOSED WITH NOTES** |
+| PR | [#42](https://github.com/poyu88/trading_report/pull/42) **MERGED** |
+| master tip | **`a100e4f`** |
+| CI | SUCCESS（PR／master；細節以 GitHub Actions 為準） |
+| Findings | N-01 FIXED；N-02／N-03 ACCEPTED NOTE；N-04 CLOSED；本機↔CI Skip 差＝NOTE |
+| 永久封存／INDEX／私人／正式 UAT | **PENDING**（不重開 FR-16；歷史 FAIL／Evidence **保留**） |
+| 註 | 本節為 FR-17 Stage 1 授權之工程結案補登；**不**覆寫既有 §1.137～1.139 RED／GREEN 史實 |
+
+### 1.140 FR-17 Stage 1 — Contract & Cross-Year Projection（合成 TDD；未 Commit）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 授權 | 2026-12-15：核准 Stage 0 後進入 Stage 1；沿用／建立 `feat/fr17-cross-year-reports`；**不** Commit／Push／PR；**不**進 FR-18／19 |
+| Baseline | `master` **`a100e4f`**（PR #42 Merge tip） |
+| Stage ID | `fr17_stage1_cross_year_projection` |
+| Contract Delta | PRD FR-17；SPEC §9.6；README Roadmap；FR-16 工程結案補登（PR #42／`a100e4f`／CI SUCCESS；永久封存／私人 UAT＝**PENDING**） |
+| 實作 | `resolve_shared_report_as_of`；`resolve_annual_as_of`（共同 as_of）；例外買入年歸屬／【未歸屬】；`execute_annual_reports_for_years` 整批共用 as_of；CB `export_cb_*` 共同 as_of＋`require_persisted_run=True`（禁記憶體 FIFO） |
+| RED | `tests/test_fr17_stage1_cross_year_projection.py` 初跑：**5 failed／7 passed**（缺 batch `as_of`、未歸屬標示、CB `today`／`require_persisted_run`） |
+| GREEN | 同上檔全數通過；ANN 跨年 as_of 斷言依新契約調整（不削弱其他財務斷言）；`stock_report_service` 補傳 `opening_rows`；最新 Run 以 `started_at_utc,id` 決勝負 |
+| Targeted | `test_fr17_stage1_cross_year_projection.py` → **12 passed**；相關 ANN／FR-12／FR-14 subset → **81 passed／2 skipped** |
+| Ruff | `uv run --locked ruff check .` Exit **0** |
+| REGRESSION | `uv run --locked pytest -q -ra` → **830 passed／9 skipped**／173.13s；Exit **0** |
+| Skip（`-ra` 實錄） | 4×`original_rows_2236.json`＋5×`sinopac_complex_brokerage_2021_sample.xlsx`＝`PRIVATE_FIXTURE_UNAVAILABLE` |
+| `git diff --check` | Exit **0** |
+| 非範圍／PENDING | Commit／Push／PR；FR-18／19；Schema／Migration；正式 DB／私人 UAT；永久封存仍 **PENDING** |
+| STOP | **AWAITING FR-17 STAGE 1 REVIEW** |
+
 ### 1.139 FR-16 N-01 Contract Resolution — 經濟解鍵方案 A（合成 TDD）
 
 | 項目 | 結果 |

@@ -641,13 +641,14 @@ class DetailRow:
 
 #### 9.1.1 截止日與歸屬
 
+> **FR-17 增量（2026-12-15）**：共同報表截止日取代「各買入年年底限制賣出」。細節權威見 **§9.6**；本表為對齊後摘要。
+
 | 規則 | 契約 |
 |---|---|
-| 截止日政策 | **固定 as-of**（非「回填最新結清進買入年」） |
-| 歷史年度預設 | 該年最後一天（`YYYY-12-31`） |
-| 目前年度預設 | **今天**（執行日） |
-| 允許 | 指定**同年度**且 ≤ 預設截止日的較早 `as_of` |
-| 禁止 | 未來日期；報表年度為未來年；`as_of` 落在報表年度之外 |
+| 截止日政策 | **共同固定 as-of**（同一次執行／多年度批次共用；非「回填最新結清進買入年」） |
+| 預設 as_of | **今天**（執行日；含當日交易） |
+| 允許 | 指定 ≤ today 之較早共同 `as_of`（**可**跨出單一 `report_year`） |
+| 禁止 | 未來 `as_of`；未來 `report_year`；以各買入年 `YYYY-12-31` 作為賣出截止 |
 | 年度歸屬 | 原始 BUY（或 opening lot）之買入日曆年；**不得**依 SELL／匯入／配對／檔案日 |
 
 #### 9.1.2 有效 AllocationRun 與資料快照
@@ -1085,6 +1086,26 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 報表閘 | 年度／個股／財務投影／CLI／選單／Service：含 FR-16 Blocking 之 Run（含 `completed_with_issues`）**不得**為有效報表來源；Allow Partial 不可繞過；不得自動退回舊 Run 掩蓋；不得將無效配對計入正式財務；不放寬 FR-15；不重寫 Excel 規格 |
 | Candidate Freeze | Stage 1～3 合成品質閘通過後本機 Commit 凍結；待 Independent CR |
 | Stage 3 非範圍 | FR-17／18／19、Schema／Migration、正式私人驗收、Push／PR／Merge |
+
+### 9.6 跨年度完整交易報表（FR-17）
+
+> **狀態（2026-12-15）**：Stage 1＝契約＋共同截止日投影（`fr17_stage1_cross_year_projection`）。Stage 2＝入口整合＋合成驗收＋Candidate Freeze（`fr17_stage2_integration_candidate_freeze`）。適用 TW＋CB。**不**改 FIFO／財務公式；**無** Schema／Migration；**不**提前 FR-18／19。
+
+| 項目 | 契約 |
+|---|---|
+| Stage ID | `fr17_stage1_cross_year_projection`／`fr17_stage2_integration_candidate_freeze` |
+| 歸屬 | 原始買入年（BUY／opening）；跨年賣出仍歸原買入年 |
+| 共同 as_of | 同一次執行與多年度批次共用；預設＝today（含當日）；允許 ≤ today；**禁止**各買入年 12-31 賣出截止；批次僅解析一次 |
+| 投影順序 | 驗證有效最新持久化 Run → as_of 裁切配對／重建 unsold → 財務／費用投影 → **最後**依買入年過濾明細 |
+| 財務閘 | 在年度篩選**前**完成；不得以日期／年篩隱藏 Blocking；Allow Partial 契約不放寬；FR-16 Blocking 不可繞過 |
+| 例外 | 可歸屬買入年 → 隨該年呈現；無法歸屬 →【未歸屬】；批次僅掛第一個成功年度（不重複計入多年統計；整批不得遺失） |
+| Run | TW／CB 皆須最新適用有效**持久化** Run；報表路徑**禁止** `run_fifo`／`match_fifo`；CB **禁止**記憶體重算替代；不回退舊 Run |
+| 隔離／副作用 | 帳戶／商品／產品／幣別隔離；不跨帳戶配對；不直接加總異幣；報表零 DB 寫入 |
+| 入口 | TW／CB CLI `--as-of`；互動選單共同截止日提示；`execute_annual_reports_for_years(..., as_of=)` |
+| 重用 | 優先重用既有 annual／stock／CB 投影與 writer；不另建 FIFO／財務引擎；不改 Excel 欄位規格 |
+| Stage 2 非範圍 | Excel 欄位改版（FR-19）、CLI 架構重整（FR-18）、Schema／Migration、正式私人 UAT、Push／PR／Merge |
+
+驗證矩陣：Stage 1 見 `tests/test_fr17_stage1_cross_year_projection.py`；Stage 2 見 `tests/test_fr17_stage2_integration_freeze.py`。合成樣本：`output/uat_fr17_stage2/`。
 
 ## 10. CLI 介面約定
 

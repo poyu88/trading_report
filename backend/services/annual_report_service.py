@@ -81,6 +81,8 @@ class AnnualExceptionRow:
     trade_id: str | None
     run_id: str
     detail_json: str
+    attribution_year: int | None = None
+    unattributed: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,31 +98,36 @@ class AccountAnnualProjection:
     draft: bool
 
 
+def resolve_shared_report_as_of(
+    as_of: date | None,
+    *,
+    today: date,
+) -> date:
+    """FR-17：共同報表截止日（預設 today；含當日；禁止未來）。"""
+    chosen = today if as_of is None else as_of
+    if chosen > today:
+        raise TradingReportError(f"禁止未來截止日：{chosen.isoformat()}")
+    return chosen
+
+
 def resolve_annual_as_of(
     report_year: int,
     as_of: date | None,
     *,
     today: date,
 ) -> date:
-    """解析固定年度截止日（J-01／J-02）。"""
+    """解析年度報表截止日（FR-17：共同 as_of；不再綁定買入年年底）。
+
+    ``report_year`` 僅作歸屬／禁止未來報表年檢查；截止日與報表年可跨年。
+    若呼叫端已傳入明確 ``as_of``，只做合法性檢查，不再重算預設 today。
+    """
     if report_year > today.year:
         raise TradingReportError(f"禁止未來報表年度：{report_year}")
-    if report_year < today.year:
-        default = date(report_year, 12, 31)
-    else:
-        default = today
-    chosen = default if as_of is None else as_of
-    if chosen > today:
-        raise TradingReportError(f"禁止未來截止日：{chosen.isoformat()}")
-    if chosen.year != report_year:
-        raise TradingReportError(
-            f"截止日必須落在報表年度 {report_year} 內：{chosen.isoformat()}"
-        )
-    if chosen > default:
-        raise TradingReportError(
-            f"截止日不可晚於該年度預設截止日 {default.isoformat()}：{chosen.isoformat()}"
-        )
-    return chosen
+    if as_of is not None:
+        if as_of > today:
+            raise TradingReportError(f"禁止未來截止日：{as_of.isoformat()}")
+        return as_of
+    return resolve_shared_report_as_of(None, today=today)
 
 
 def _load_trade_rows_ordered(session: Session, account_id: str) -> list[tuple[TradeRow, int]]:
@@ -209,7 +216,7 @@ def load_valid_allocation_snapshot(
     run = session.scalar(
         select(AllocationRun)
         .where(AllocationRun.account_id == account_id)
-        .order_by(AllocationRun.started_at_utc.desc())
+        .order_by(AllocationRun.started_at_utc.desc(), AllocationRun.id.desc())
         .limit(1)
     )
     if run is None:
@@ -288,6 +295,34 @@ def load_valid_allocation_snapshot(
     return account, run, trades, allocations, opening_rows, issues, deferred_blocking
 
 
+def _exception_buy_attribution(
+    *,
+    trade: TradeRow | None,
+    trades_by_id: dict[str, TradeRow],
+    allocations: list[FifoAllocation],
+    opening_rows: list[OpeningLotRow],
+) -> tuple[int | None, bool]:
+    """FR-17：例外列買入年歸屬；無法唯一判定則未歸屬。"""
+    if trade is None:
+        return None, True
+    if trade.side == "BUY":
+        return date.fromisoformat(trade.trade_date).year, False
+
+    opening_by_id = {o.id: o for o in opening_rows}
+    years: set[int] = set()
+    for a in allocations:
+        if a.sell_trade_id != trade.id:
+            continue
+        if a.buy_trade_id and a.buy_trade_id in trades_by_id:
+            years.add(date.fromisoformat(trades_by_id[a.buy_trade_id].trade_date).year)
+        elif a.opening_lot_id and a.opening_lot_id in opening_by_id:
+            years.add(date.fromisoformat(opening_by_id[a.opening_lot_id].buy_date).year)
+    if len(years) == 1:
+        return next(iter(years)), False
+    # 未配對賣出餘額／多買入年／無買入對照 → 未歸屬（不得虛構買入年）
+    return None, True
+
+
 def _build_exception_rows(
     *,
     account: Account,
@@ -295,6 +330,7 @@ def _build_exception_rows(
     run: AllocationRun,
     trades: list[TradeRow],
     allocations: list[FifoAllocation],
+    opening_rows: list[OpeningLotRow],
     deferred: list[ReconciliationIssueRow],
 ) -> list[AnnualExceptionRow]:
     """將截止日適用之 reconciliation issues 轉成例外明細（重用 detail 財務補強語意）。"""
@@ -358,10 +394,24 @@ def _build_exception_rows(
             matched_qty = int(detail.get("matched_quantity") or 0)
             unmatched_qty = int(detail.get("unmatched_quantity") or 0)
 
+        attribution_year, unattributed = _exception_buy_attribution(
+            trade=trade,
+            trades_by_id=trades_by_id,
+            allocations=allocations,
+            opening_rows=opening_rows,
+        )
+        # 未配對賣出餘額本質無買入年 → 強制未歸屬（即使有部分配對買入年）
+        if issue.issue_code == "INSUFFICIENT_PRIOR_BUYS" and (
+            unmatched_qty is None or unmatched_qty > 0
+        ):
+            attribution_year, unattributed = None, True
+
         msg = _ISSUE_MESSAGE_ZH.get(
             issue.issue_code,
             f"配對例外：{issue.issue_code}（詳見 detail）",
         )
+        if unattributed:
+            msg = f"【未歸屬買入年度】{msg}"
         out.append(
             AnnualExceptionRow(
                 account_label=account.account_label,
@@ -379,6 +429,8 @@ def _build_exception_rows(
                 trade_id=issue.trade_id,
                 run_id=run.id,
                 detail_json=json.dumps(detail, ensure_ascii=False),
+                attribution_year=attribution_year,
+                unattributed=unattributed,
             )
         )
     return out
@@ -391,8 +443,13 @@ def project_annual_rows_for_account(
     report_year: int,
     as_of: date,
     allow_partial: bool = False,
+    include_unattributed_exceptions: bool = True,
 ) -> AccountAnnualProjection:
-    """對單一帳戶做截止日投影後再依買入年過濾（不呼叫 FIFO）。"""
+    """對單一帳戶做截止日投影後再依買入年過濾（不呼叫 FIFO）。
+
+    ``include_unattributed_exceptions``：多年度批次僅首年為 True，
+    避免同一未歸屬例外重複計入多年例外統計；Blocking 仍於年篩前判斷。
+    """
     (
         account,
         run,
@@ -526,8 +583,16 @@ def project_annual_rows_for_account(
         run=run,
         trades=trades,
         allocations=allocations,
+        opening_rows=opening_rows,
         deferred=deferred,
     )
+    # FR-17：可歸屬者依買入年；未歸屬者僅在允許時納入（批次首年），不得遺失於整批
+    year_exceptions = [
+        e
+        for e in exception_rows
+        if (e.unattributed and include_unattributed_exceptions)
+        or (not e.unattributed and e.attribution_year == report_year)
+    ]
     return AccountAnnualProjection(
         account_id=account.id,
         account_label=account.account_label,
@@ -536,7 +601,7 @@ def project_annual_rows_for_account(
         algorithm_version=run.algorithm_version,
         rows=year_rows,
         lines=lines,
-        exception_rows=exception_rows,
+        exception_rows=year_exceptions,
         draft=bool(deferred),
     )
 
@@ -675,6 +740,7 @@ def generate_annual_detail_report(
     broker_name: str | None = None,
     all_accounts: bool = False,
     allow_partial: bool = False,
+    include_unattributed_exceptions: bool = True,
 ) -> Path:
     """產生年度明細＋摘要（＋部分模式例外）XLSX；完全零 DB 寫入。"""
     validate_account_scope_flags(
@@ -718,6 +784,7 @@ def generate_annual_detail_report(
             report_year=report_year,
             as_of=as_of_d,
             allow_partial=allow_partial,
+            include_unattributed_exceptions=include_unattributed_exceptions,
         )
         all_lines.extend(proj.lines)
         all_rows.extend(proj.rows)

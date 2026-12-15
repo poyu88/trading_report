@@ -422,32 +422,43 @@ def execute_annual_reports_for_years(
     broker_name: str | None = None,
     all_accounts: bool = False,
     allow_partial: bool = False,
+    as_of: date | None = None,
     today: date | None = None,
 ) -> tuple[list[AnnualYearExportResult], YearBatchStopReason]:
-    """逐年呼叫 Stage 1 ``generate_annual_detail_report``；業務阻擋可續跑，全域／未知停止。"""
+    """逐年呼叫 Stage 1 ``generate_annual_detail_report``；業務阻擋可續跑，全域／未知停止。
+
+    FR-17：整批共用同一 ``as_of``（預設 today）；不得各年改用年底截止。
+    """
+    from backend.services.annual_report_service import resolve_shared_report_as_of
+
     results: list[AnnualYearExportResult] = []
     stop: YearBatchStopReason = "none"
     mode: Literal["complete", "allow_partial"] = (
         "allow_partial" if allow_partial else "complete"
     )
     labels = [account_label] if account_label else None
+    today_d = today or date.today()
+    shared_as_of = resolve_shared_report_as_of(as_of, today=today_d)
     remaining = list(years)
+    # 未歸屬例外僅掛在「第一個成功匯出」的年度，避免重複計入且不得整批遺失
+    pending_unattributed = True
     while remaining:
         year = remaining.pop(0)
-        as_of_preview: date | None = None
+        as_of_preview: date | None = shared_as_of
         try:
-            as_of_preview = resolve_annual_as_of(
-                year, None, today=today or date.today()
-            )
+            # 仍檢查禁止未來報表年；截止日一律用已解析之共同 as_of（不再重算）
+            resolve_annual_as_of(year, shared_as_of, today=today_d)
             path = generate_annual_detail_report(
                 session,
                 report_year=year,
                 output_dir=output_dir,
-                today=today,
+                as_of=shared_as_of,
+                today=today_d,
                 account_labels=labels,
                 broker_name=broker_name,
                 all_accounts=all_accounts,
                 allow_partial=allow_partial,
+                include_unattributed_exceptions=pending_unattributed,
             )
             session.rollback()  # Stage 1 契約：強制零寫入
             draft = "DRAFT" in path.name.upper()
@@ -475,6 +486,7 @@ def execute_annual_reports_for_years(
                     error_kind=None,
                 )
             )
+            pending_unattributed = False
         except Exception as exc:  # noqa: BLE001 — 需分類未知錯誤
             session.rollback()
             kind = classify_annual_export_error(exc)
