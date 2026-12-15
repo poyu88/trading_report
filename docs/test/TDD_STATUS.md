@@ -1828,6 +1828,23 @@
 | GitHub CI（master／Closeout docs） | **PASS** — [run 48034550516](https://github.com/poyu88/trading_report/actions/runs/48034550516)（tip 含 `d45d26e`／補登；ruff／pytest SUCCESS） |
 | Working Tree（Commit 後預期） | 僅未追蹤 gitignore 之 `data/`／`input/`／`output/`；無產品碼 diff vs Candidate |
 
+### 1.139 FR-16 N-01 Contract Resolution — 經濟解鍵方案 A（合成 TDD）
+
+| 項目 | 結果 |
+|---|---|
+| Owner 裁示 | 2026-12-15：選擇**方案 A**；個別片段財務不同＝不同經濟解；不得以合計損益一致取代逐片段一致 |
+| Base | 已凍結 tip **`55be918`**；沿用 `feat/fr16-margin-order` |
+| Notes 裁決 | N-02＝ACCEPTED NOTE（舊 Run 一次性過期）；N-03＝ACCEPTED NOTE（不擴大診斷）；N-04＝CLOSED（環境差異，不單獨重跑） |
+| 修正 | `economic_solution_key` ≡ `economic_fingerprint`（配對＋本金＋剩餘＋逐片段費用／損益等）；**不**改 FR-15 公式 |
+| RED | `test_n01_one_buy_two_sells_fee_landing_is_ambiguous`／對稱兩買一賣：舊鍵合計相同 → 誤判 unique；斷言 `solution_key` 應相異／`ambiguous` → **2 failed** |
+| GREEN | 同上＋零費用同解仍 unique＋既有成數唯一解仍 unique；Stage2 N-01 Blocking／Allow Partial 拒絕 |
+| Targeted | `tests/test_fr16_stage*.py` → **39 passed**；Ruff Exit **0** |
+| REGRESSION | `uv run --locked pytest -q -ra` → **818 passed／9 skipped**／369.21s；Exit **0** |
+| Skip（`-ra`） | 4×`original_rows_2236.json`＋5×`sinopac…xlsx`＝`PRIVATE_FIXTURE_UNAVAILABLE` |
+| `git diff --check` | Exit **0** |
+| Candidate Freeze | 產品碼修復 Commit 見 `git log`；Base／原 Candidate **`55be918`**／**`87c70b5`** 保留；**STOP — AWAITING N-01 INDEPENDENT DELTA CR** |
+| 非範圍 | Push／PR／Merge；Schema；正式 DB；FR-17／18／19；診斷擴大 |
+
 ### 1.138 FR-16 Stage 3 — CLI Integration & Candidate Freeze（合成 TDD）
 
 | 項目 | 結果 |

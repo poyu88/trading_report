@@ -1051,7 +1051,7 @@ L_S = quantity × 10^(-p) / 2 + 0.005
 | 虛擬序 | 僅以記憶體中之虛擬 `source_order`（或等價排序鍵）評估候選；**禁止**修改持久化之 time／seq／source_order／價金／費稅息／淨收付 |
 | 相依搜尋 | 同一隔離鍵 `(account_id, symbol, currency)` 之 MARGIN 序列視為庫存相依；多日可動時取各日排列之笛卡兒積；**禁止**分日提前鎖定局部解 |
 | 實質歧義 | 相依元件內至少一日之可動筆數 ≥ 2 時，即使原始列序財務 valid，仍須完成候選唯一性判斷 |
-| 唯一性 | 同時核對：(1) 買賣配對 `(buy_id, sell_id, qty)` 多重集；(2) 片段融資本金／交割本金；(3) 剩餘本金；(4) 逐片段財務投影（含投入／回收／損益等）。完整財務結果相同 → 同一經濟解 |
+| 唯一性 | 同時核對：(1) 買賣配對 `(buy_id, sell_id, qty)` 多重集；(2) 片段融資本金／交割本金；(3) 剩餘本金；(4) **逐片段**財務投影（含費用／成本／收入／損益等）。依交易身分與配對片段排序正規化。完整逐片段財務結果相同 → 同一經濟解。**N-01／方案 A**：個別片段財務不同即不同經濟解；**不得**以合計損益一致取代逐片段一致 |
 | 上限 | 單日可動 ≤ **8**；相依搜尋候選 ≤ **10000**。超限 → `MARGIN_SAME_DAY_ORDER_SEARCH_LIMIT`；停止且**不**採用部分結果；**不得**未搜完即稱唯一解 |
 | 結果碼 | 唯一經濟解 → 可回傳虛擬序（須附財務契約推定聲明）；多解 → `MARGIN_SAME_DAY_ORDER_AMBIGUOUS`；搜完零解 → `MARGIN_SAME_DAY_ORDER_UNRESOLVED`；明確序與財務衝突 → 維持既有 FR-15 blocking（不覆寫明確序） |
 | 重用 | `fifo_matcher.run_fifo`＋`margin_finance.project_margin_finance`；**不**新本金公式 |
@@ -1294,6 +1294,7 @@ uv run python -m backend.cli --db data/uat/example/copy.db report stock --all-sy
 | MO-06 | 跨日 Pass1 前日庫存 | 不將同日買優先於前日 lot |
 | MO-07 | 跨日可動相依 | 不得分日提前鎖定局部解；聯合搜尋 |
 | MO-08 | 帳戶／標的／幣別 | 互不交叉；搜尋無 DB 寫入 |
+| MO-09 | 一買兩賣（買佣落點）；合計損益同、個別片段損益異（N-01／方案 A） | `MARGIN_SAME_DAY_ORDER_AMBIGUOUS`；不得以合計損益合併為唯一解 |
 | FEE-01 | 一筆 BUY 被拆 3 段 | 該 BUY 的費用只在第一段 |
 | FEE-02 | 一筆 SELL 配對 2 個 BUY | 該 SELL 手續費與交易稅只出現一次 |
 | FEE-03 | source gross 與 price×qty 有合法尾差（`|diff|≤1`） | 各片段先 `TRUNC(qty×unit_price)`；容許內調最後片段後合計＝來源總額；不動費用；禁止比例／餘額法 |

@@ -230,6 +230,75 @@ def test_ambiguous_original_valid_blocks_usable_run(tmp_path, monkeypatch) -> No
         assert_margin_finance_reports_allowed(session, acct)
 
 
+def test_n01_fee_landing_ambiguous_blocks_and_rejects_allow_partial(
+    tmp_path, monkeypatch
+) -> None:
+    """N-01：一買兩賣費用落點多解 → Blocking Issue 入庫；Allow Partial 不可繞過報表。"""
+    session = _session(tmp_path, monkeypatch)
+    acct = _import_rows(
+        session,
+        tmp_path,
+        [
+            _add_row(
+                trade_date="2024-06-10",
+                symbol="2345",
+                side="BUY",
+                trade_type="MARGIN",
+                quantity="1000",
+                unit_price="100",
+                gross_amount="100000",
+                commission="100",
+                tax="0",
+                interest="0",
+                net_settlement="40100",
+                external_trade_id="B",
+            ),
+            _add_row(
+                trade_date="2024-06-10",
+                symbol="2345",
+                side="SELL",
+                trade_type="MARGIN",
+                quantity="500",
+                unit_price="110",
+                gross_amount="55000",
+                commission="10",
+                tax="10",
+                interest="0",
+                net_settlement="24980",
+                external_trade_id="Sa",
+            ),
+            _add_row(
+                trade_date="2024-06-10",
+                symbol="2345",
+                side="SELL",
+                trade_type="MARGIN",
+                quantity="500",
+                unit_price="110",
+                gross_amount="55000",
+                commission="50",
+                tax="50",
+                interest="100",
+                net_settlement="24800",
+                external_trade_id="Sb",
+            ),
+        ],
+        name="n01.csv",
+    )
+    run, result = match_fifo_for_account(session, acct)
+    session.commit()
+    assert result.blocking is True
+    assert run.status == "completed_with_issues"
+    assert ISSUE_MARGIN_SAME_DAY_ORDER_AMBIGUOUS in {
+        i.issue_code for i in result.issues
+    }
+    cfg = json.loads(run.config_json)["fr16_margin_same_day_order"]
+    assert cfg["applied_virtual_orders"] is False
+    with pytest.raises(TradingReportError):
+        generate_detail_report(
+            session, acct, tmp_path / "out_n01", allow_partial=True
+        )
+
+
 def test_unresolved_blocks_run(tmp_path, monkeypatch) -> None:
     session = _session(tmp_path, monkeypatch)
     acct = _import_rows(

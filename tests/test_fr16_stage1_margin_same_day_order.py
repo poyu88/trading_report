@@ -518,10 +518,10 @@ def test_cross_date_dependent_search_not_per_day_local() -> None:
     }
 
 
-def test_same_pairing_different_finance_detail_but_same_solution_key() -> None:
-    """配對相同且本金相同時：完整指紋可因費用落點而異，經濟解鍵仍應合併為一解。
+def test_n01_one_buy_two_sells_fee_landing_is_ambiguous() -> None:
+    """N-01／方案 A：一買兩賣、買佣 100；賣出順序不同 → 個別 pnl 4880／4980，合計相同。
 
-    另以錯誤／正確配對證明：唯一性鍵含本金，不得只比對配對多重集。
+    個別片段財務結果不同 ⇒ 不同經濟解 ⇒ AMBIGUOUS；不得以合計損益一致誤判 unique。
     """
     amounts = {
         "B": _amt(
@@ -580,36 +580,162 @@ def test_same_pairing_different_finance_detail_but_same_solution_key() -> None:
         sorted((a.buy_trade_id, a.sell_trade_id, a.quantity) for a in fr_ba.allocations)
     )
     assert pairs_ab == pairs_ba
-    # 完整指紋含費用落點 → 不同；經濟解鍵（本金＋合計）→ 相同
+    pnl_ab = {
+        f.sell_trade_id: f.settlement_pnl for f in proj_ab.fragments
+    }
+    pnl_ba = {
+        f.sell_trade_id: f.settlement_pnl for f in proj_ba.fragments
+    }
+    assert pnl_ab["Sa"] == Decimal("4880.00")
+    assert pnl_ba["Sa"] == Decimal("4980.00")
+    total_ab = sum(pnl_ab.values(), start=Decimal(0))
+    total_ba = sum(pnl_ba.values(), start=Decimal(0))
+    assert total_ab == total_ba == Decimal("9680.00")
     assert economic_fingerprint(fr_ab, proj_ab) != economic_fingerprint(fr_ba, proj_ba)
-    assert economic_solution_key(fr_ab, proj_ab) == economic_solution_key(fr_ba, proj_ba)
+    assert economic_solution_key(fr_ab, proj_ab) != economic_solution_key(fr_ba, proj_ba)
 
+    result = resolve_margin_same_day_order(t_ab, amounts)
+    assert result.status == "ambiguous"
+    assert result.issue_code == ISSUE_MARGIN_SAME_DAY_ORDER_AMBIGUOUS
+    assert result.valid_economic_solutions >= 2
+    assert result.virtual_source_orders is None
+
+
+def test_n01_two_buys_one_sell_fee_landing_is_ambiguous() -> None:
+    """N-01 對稱：一賣兩買；賣費落點隨買入順序改變個別片段損益，合計相同 → AMBIGUOUS。"""
+    amounts = {
+        "Ba": _amt(
+            "Ba",
+            side="BUY",
+            qty=500,
+            price="100",
+            gross="50000",
+            commission="50",
+            tax="0",
+            interest="0",
+            net="20050",
+        ),
+        "Bb": _amt(
+            "Bb",
+            side="BUY",
+            qty=500,
+            price="100",
+            gross="50000",
+            commission="50",
+            tax="0",
+            interest="0",
+            net="20050",
+        ),
+        "S": _amt(
+            "S",
+            side="SELL",
+            qty=1000,
+            price="110",
+            gross="110000",
+            commission="100",
+            tax="100",
+            interest="0",
+            net="49800",
+        ),
+    }
+    t_ab = [
+        _mt("Ba", side="BUY", qty=500, price="100", order=1),
+        _mt("Bb", side="BUY", qty=500, price="100", order=2),
+        _mt("S", side="SELL", qty=1000, price="110", order=3),
+    ]
+    t_ba = [
+        _mt("Bb", side="BUY", qty=500, price="100", order=1),
+        _mt("Ba", side="BUY", qty=500, price="100", order=2),
+        _mt("S", side="SELL", qty=1000, price="110", order=3),
+    ]
+    fr_ab = run_fifo("a", t_ab)
+    fr_ba = run_fifo("b", t_ba)
+    proj_ab = project_margin_finance(fr_ab.allocations, amounts, unsold=fr_ab.unsold)
+    proj_ba = project_margin_finance(fr_ba.allocations, amounts, unsold=fr_ba.unsold)
+    assert proj_ab.valid and proj_ba.valid
+    total_ab = sum((f.settlement_pnl for f in proj_ab.fragments), start=Decimal(0))
+    total_ba = sum((f.settlement_pnl for f in proj_ba.fragments), start=Decimal(0))
+    assert total_ab == total_ba
+    assert economic_solution_key(fr_ab, proj_ab) != economic_solution_key(fr_ba, proj_ba)
+    result = resolve_margin_same_day_order(t_ab, amounts)
+    assert result.status == "ambiguous"
+    assert result.issue_code == ISSUE_MARGIN_SAME_DAY_ORDER_AMBIGUOUS
+    assert result.valid_economic_solutions >= 2
+
+
+def test_n01_identical_finance_permutations_remain_one_solution() -> None:
+    """排列不同但逐片段財務完全相同 → 同一經濟解；仍可 unique。"""
+    amounts = {
+        "B": _amt(
+            "B",
+            side="BUY",
+            qty=1000,
+            price="100",
+            gross="100000",
+            commission="0",
+            tax="0",
+            interest="0",
+            net="40000",
+        ),
+        "Sa": _amt(
+            "Sa",
+            side="SELL",
+            qty=500,
+            price="110",
+            gross="55000",
+            commission="0",
+            tax="0",
+            interest="0",
+            net="25000",
+        ),
+        "Sb": _amt(
+            "Sb",
+            side="SELL",
+            qty=500,
+            price="110",
+            gross="55000",
+            commission="0",
+            tax="0",
+            interest="0",
+            net="25000",
+        ),
+    }
+    t_ab = [
+        _mt("B", side="BUY", qty=1000, price="100", order=1),
+        _mt("Sa", side="SELL", qty=500, price="110", order=2),
+        _mt("Sb", side="SELL", qty=500, price="110", order=3),
+    ]
+    t_ba = [
+        _mt("B", side="BUY", qty=1000, price="100", order=1),
+        _mt("Sb", side="SELL", qty=500, price="110", order=2),
+        _mt("Sa", side="SELL", qty=500, price="110", order=3),
+    ]
+    fr_ab = run_fifo("a", t_ab)
+    fr_ba = run_fifo("b", t_ba)
+    proj_ab = project_margin_finance(fr_ab.allocations, amounts, unsold=fr_ab.unsold)
+    proj_ba = project_margin_finance(fr_ba.allocations, amounts, unsold=fr_ba.unsold)
+    assert proj_ab.valid and proj_ba.valid
+    assert economic_fingerprint(fr_ab, proj_ab) == economic_fingerprint(fr_ba, proj_ba)
+    assert economic_solution_key(fr_ab, proj_ab) == economic_solution_key(fr_ba, proj_ba)
     result = resolve_margin_same_day_order(t_ab, amounts)
     assert result.status == "unique"
     assert result.valid_economic_solutions == 1
+    assert result.virtual_source_orders is not None
 
-    # 本金不同之配對不得因「只看股數配對」被誤併（對照唯一成數案例）
-    ratio = _unique_ratio_amounts()
-    wrong = [
+
+def test_n01_unique_ratio_still_resolves() -> None:
+    """既有唯一有效經濟解（成數相異）仍可成功解析；不因 N-01 誤殺。"""
+    amounts = _unique_ratio_amounts()
+    trades = [
         _mt("B1", side="BUY", qty=1000, price="100", order=1),
         _mt("B2", side="BUY", qty=1000, price="100", order=2),
         _mt("S2", side="SELL", qty=1000, price="105", order=3),
         _mt("S1", side="SELL", qty=1000, price="110", order=4),
     ]
-    right = [
-        _mt("B1", side="BUY", qty=1000, price="100", order=1),
-        _mt("B2", side="BUY", qty=1000, price="100", order=2),
-        _mt("S1", side="SELL", qty=1000, price="110", order=3),
-        _mt("S2", side="SELL", qty=1000, price="105", order=4),
-    ]
-    fr_w = run_fifo("w", wrong)
-    fr_r = run_fifo("r", right)
-    # 錯序財務失敗；正序成功 — 證明不可只憑股數配對宣告唯一解
-    assert not project_margin_finance(fr_w.allocations, ratio, unsold=fr_w.unsold).valid
-    assert project_margin_finance(fr_r.allocations, ratio, unsold=fr_r.unsold).valid
-    assert {(a.buy_trade_id, a.sell_trade_id) for a in fr_w.allocations} != {
-        (a.buy_trade_id, a.sell_trade_id) for a in fr_r.allocations
-    }
+    result = resolve_margin_same_day_order(trades, amounts)
+    assert result.status == "unique"
+    assert result.valid_economic_solutions == 1
+    assert result.virtual_source_orders is not None
 
 
 def test_partial_sell_unique_passthrough_or_unique() -> None:
@@ -758,7 +884,8 @@ def test_search_has_no_db_side_effects(tmp_path, monkeypatch) -> None:
     assert all(t.trade_sequence is None for t in trades)
 
 
-def test_multi_buy_one_sell_total_match_is_single_economic_solution() -> None:
+def test_multi_buy_one_sell_total_match_still_ambiguous_under_n01() -> None:
+    """N-01：多買一賣即使合計損益／配對多重集相同，賣費落點不同 → 不得再併為一解。"""
     amounts = {
         "B1": _amt(
             "B1",
@@ -800,5 +927,6 @@ def test_multi_buy_one_sell_total_match_is_single_economic_solution() -> None:
         _mt("S", side="SELL", qty=1000, price="110", order=3),
     ]
     result = resolve_margin_same_day_order(trades, amounts)
-    assert result.status == "unique"
-    assert result.valid_economic_solutions == 1
+    assert result.status == "ambiguous"
+    assert result.issue_code == ISSUE_MARGIN_SAME_DAY_ORDER_AMBIGUOUS
+    assert result.valid_economic_solutions >= 2

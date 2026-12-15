@@ -11,7 +11,6 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
-from decimal import Decimal
 from itertools import permutations, product
 from typing import Any, Literal
 
@@ -182,23 +181,13 @@ def economic_solution_key(
     match: MatchResult,
     projection: MarginFinanceProjection,
 ) -> tuple[Any, ...]:
-    """唯一性用經濟解鍵：配對＋本金分配＋剩餘＋合計損益（不含費用落點序）。
+    """唯一性用經濟解鍵（N-01／方案 A）。
 
-    排列不同但本金／合計財務相同 → 同一經濟解。費用第一片段落點差異不單獨拆解。
+    必須涵蓋：配對與股數、各片段本金／剩餘、各片段費用／成本／收入／損益等投影結果。
+    依交易身分與配對片段排序正規化；個別片段財務不同 ⇒ 不同經濟解。
+    **不得**僅以合計損益一致視為同一解。
     """
-    total_pnl = sum((f.settlement_pnl for f in projection.fragments), start=Decimal(0))
-    total_buy_input = sum((f.buy_input for f in projection.fragments), start=Decimal(0))
-    total_sell_recovery = sum(
-        (f.sell_recovery for f in projection.fragments), start=Decimal(0)
-    )
-    return (
-        _pairing_multiset(match),
-        _principal_allocation(projection),
-        _remaining_capitals(projection),
-        str(total_pnl),
-        str(total_buy_input),
-        str(total_sell_recovery),
-    )
+    return economic_fingerprint(match, projection)
 
 
 def _pairing_multiset(match: MatchResult) -> tuple[Any, ...]:
