@@ -90,7 +90,7 @@
 |---|---|---|
 | 正式資料根（L3） | 僅 `TRADING_REPORT_PRIVATE_ROOT` 或相對布局（如 `data/trading.db`） | 正式資料根**實體絕對路徑**；歷史私人資料根實體路徑；可直接揭露正式資料位置的操作指令範例 |
 | 啟動範本 | 由 Release 部署作業交付；以 `$PSScriptRoot`／Process 層注入外部根；單一啟動腳本即可；**不**需要額外 `.env`；**不**納入公開 Repository Candidate | 在 Repository 提交含正式資料實體路徑的 `.env`、啟動腳本或設定；Agent 改寫 Owner 既有正式啟動腳本 |
-| Release 執行根 | 得明示核准之 Release 根：`%USERPROFILE%\PrivateData\trading_report_release`（正式環境等價路徑見 README；與正式資料根分層） | 將 Release 執行根與正式資料根、Repository、授權 Workspace、工程 Backup Root **混為一談** |
+| Release 執行根 | 得明示核准之 Release 根：`%USERPROFILE%\PrivateData\trading_report_release`（通用寫法；**不**綁定特定 OS 帳號；與正式資料根分層；更新流程見 README §6.6） | 將 Release 執行根與正式資料根、Repository、授權 Workspace、工程 Backup Root **混為一談**；要求 Owner 提供正式資料實體路徑；列舉 Release 父目錄或探測正式資料位置 |
 | Repository／授權 Workspace／工程 Backup／Temp | 依 Workflow／Backup Policy；開發工作區路徑可作工程說明 | 不得藉工程路徑暗示或指向正式營運資料實體位置 |
 | 歷史／證據 | 不覆寫歷史封存、不清除歷史證據、不改寫 Git 歷史；新文件與回報**不得重新輸出**已移除之私人實體路徑 | 為「文件完整」而把 L3 路徑抄回公開 Diff／報告 |
 
