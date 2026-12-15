@@ -1844,7 +1844,7 @@
 | Skip（`-ra`） | 4×`original_rows_2236.json`＋5×sinopac sample＝`PRIVATE_FIXTURE_UNAVAILABLE` |
 | `git diff --check` | Exit **0** |
 | 樣本 | `output/uat_fr17_stage2/`（TW／CB Excel＋`cb_stale_reject.txt`）；DB `data/uat/fr17_stage2/`（gitignore；不入 Commit） |
-| Candidate Freeze | 產品碼 SHA 見 Freeze 回報；**STOP — AWAITING FR-17 INDEPENDENT CR** |
+| Candidate Freeze | 產品碼／tip **`2975fed`**（`2975fed1409a93802c5b450572206b77102819e9`）；Base **`a100e4f`**；**STOP — AWAITING FR-17 INDEPENDENT CR** |
 | 非範圍 | Push／PR／Merge；FR-18／19；Schema；正式 DB；永久封存 |
 
 ### 1.141 FR-16 — Merge／Closeout 補登（文件；歷史證據保留）
