@@ -1842,7 +1842,7 @@
 | REGRESSION | `uv run --locked pytest -q -ra` → **814 passed／9 skipped**／618.52s；Exit **0** |
 | Skip（`-ra` 實錄） | 4×`original_rows_2236.json`＋5×`sinopac_complex_brokerage_2021_sample.xlsx`＝`PRIVATE_FIXTURE_UNAVAILABLE` |
 | `git diff --check` | Exit **0**（無空白錯誤） |
-| Candidate Freeze | 本機 Commit（見本節 Commit SHA）；**STOP — AWAITING FR-16 INDEPENDENT CR** |
+| Candidate Freeze | 本機 tip **`87c70b5`**（`87c70b5effd98c8c04a2ada24456c575075f6471`）；Base **`7f00afe`**；**STOP — AWAITING FR-16 INDEPENDENT CR** |
 | 非範圍 | Push／PR／Merge；Schema／Migration；正式 DB／私人驗收；FR-17／18／19 |
 
 ### 1.137 FR-16 Stage 2 — FIFO Run Integration（合成 TDD）
