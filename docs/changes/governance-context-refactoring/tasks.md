@@ -6,6 +6,8 @@
 - [x] 同步操作手冊、政策路由與任務範本。
 - [x] 記錄可執行的品質檢查與未驗證事項。
 - [x] 提供 Independent CR 交接資料。
-- [ ] Independent CR 於隔離環境核對固定候選。
+- [x] 登錄原 Candidate 的 Independent CR 結論 FAIL，以及 Owner 接受 F-01、F-02 的裁決（來源為會話）。
+- [x] 修正 CR 工具授權與 README 年報摘要，完成五案文件語意自測。
+- [ ] 待 Owner 授權以新 Commit 固定修正內容，再交 Independent CR 重審 F-01、F-02。
 - [ ] Owner 最終驗收。
 - [ ] 結案、證據移交、永久封存與清理。

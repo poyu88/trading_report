@@ -1,6 +1,22 @@
 # Implementation Completion Report — 三層治理重整
 
-## 版本、階段與下一步
+## PR #49 修正交接（目前狀態）
+
+原受審 Candidate／目前 HEAD：`52b16731be8b363650867f39088615330c61a4a9`，原 Merge Base：`c49df7e40c92e26afdeeb75846a95a82ff944bf6`。Owner 於會話交付 Independent CR **FAIL** 結論並接受 F-01、F-02。此紀錄保留該版本的審查結果。
+
+本輪修正限五檔：`.cursor/commands/cr.md` 釐清遠端查核授權，`README.md` 更正年報輸出條件，本任務包的 `spec.md`、`tasks.md`、`handoff.md` 登錄裁決、進度與重審交接。分支為 `docs/governance-context-refactoring`，修正留在未暫存工作樹，尚無修正 Candidate SHA。
+
+| Implementation 文件語意自測 | 對照結果 |
+|---|---|
+| F-01 A：Owner 僅授權本機 CR | CR SOP 預設不用 MCP 或遠端工具；當次任務可要求更嚴格限制。 |
+| F-01 B：另行授權唯讀核對 PR／CI | 依 Workflow §2.4，限核准範圍內查核必要的公開證據，採最小權限。 |
+| F-01 C：嘗試修改 PR 或受審庫 | 兩者均禁止。已交叉核對 AGENTS、README、其他 Commands 與 Rules，無其他同類衝突。 |
+| F-02 A：完整模式遇適用 blocking | README 與 ANN-21、操作手冊 §11 均要求拒絕輸出。 |
+| F-02 B：相同例外且明確使用 `--allow-partial` | FIFO 執行紀錄有效時產出 DRAFT 與 FIFO 例外明細；過期或缺失的 run 仍拒絕。 |
+
+下一步待 Owner 授權以新 Commit 固定修正，再由 Independent CR 重審。原報告目前僅交付於會話中，尚無正式 Evidence Index、SHA-256 清單或 Temp 移交。本次未授權工程 Temp；VP-TR-011、VP-TR-012 均維持 PENDING。未執行業務測試或隔離驗證，完整 Regression 例外尚待裁決，GitHub CI 不取代隔離驗證或證據移交。
+
+## 原實作交付快照（固定 Candidate 前）
 
 | 欄位 | 本次交接 |
 |---|---|

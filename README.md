@@ -95,7 +95,7 @@ Owner 日常操作由已核准的正式啟動腳本進入選單。先確認執�
 
 ## 10. FIFO、有效性偵測與財務驗證
 
-重跑 FIFO 後檢查未配對項目、庫存、價金與費用守恆。阻擋例外依規產出 DRAFT。
+重跑 FIFO 後檢查未配對項目、庫存、價金與費用守恆。年度報表在完整模式下遇到適用的阻擋例外（blocking）時會拒絕輸出。此時只有明確使用 `--allow-partial`，且 FIFO 執行紀錄有效，才會產出 DRAFT 報表與 FIFO 例外明細。
 
 [查閱完整章節](docs/guide/operations.md#section-10)
 
