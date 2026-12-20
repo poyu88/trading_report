@@ -1,0 +1,6 @@
+---
+description: 共同安全入口與角色邊界
+alwaysApply: true
+---
+
+先讀[專案 AGENTS.md](../../AGENTS.md)。禁止探測正式資料；確認角色、工作區與授權後，只讀該角色的 Command。

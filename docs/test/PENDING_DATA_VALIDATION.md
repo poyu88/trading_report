@@ -319,3 +319,10 @@ VP-TR 更新摘要見上表；**不得**因 Merge／CI SUCCESS 將 VP-TR-004 C�
 | FR-12-REAL-ALL-ACCOUNTS | 全券商／全帳戶**完整模式正式檔**合併年報；缺期初致 blocking | **PENDING_DATA（非阻擋）**（2026-12-02 Owner UAT PASS 係針對 Allow Partial DRAFT／產品功能；`--allow-partial` Evidence：`output/uat_fr12_annual_real/20261202T090000_plus_0800_allow_partial/`；**不得**將 Owner Acceptance 解讀為完整歷史 all-accounts 正式檔通過） |
 | FR-12-REAL-TWOPASS-CROSSYEAR | 真實資料上同日 Two-Pass／跨年舊庫存優先之年報代表案例 | **PENDING_DATA（非阻擋）**（Allow Partial 合併 DRAFT 已交付；嚴格 Two-Pass／跨年代表覆蓋仍待更完整歷史樣本） |
 | Manifest Pydantic／mypy／Hypothesis／Mutation／完整稅務引擎 | 獨立評估 | DEFERRED |
+
+## 治理上下文重整（本次增量）
+
+| ID | Requirement | Acceptance Criteria | Status | Reason | Evidence | Next Action |
+|---|---|---|---|---|---|---|
+| VP-TR-011 | Cursor Commands、條件 Rules 與既有安全 Hooks 的實際行為 | 在授權隔離工作區，以合成案例分別測試三個 Command、適用與不適用檔案、兩個安全 Hook 事件，記錄版本與觀察 | PENDING | 本輪只查核檔案與設定，尚無 Cursor 執行紀錄 | [本次交接](../changes/governance-context-refactoring/handoff.md) | 依受驗 Candidate 分項補證；保留母版工具採用狀態 |
+| VP-TR-012 | 本輪候選的工程驗證與證據移交 | 固定版本後，記錄隔離 sync、Ruff、完整 pytest 或經正式裁決之 Regression 例外，核對授權 Temp 移交 | PENDING | 尚未固定 Candidate 或取得本輪隔離執行與移交證據 | [本次交接](../changes/governance-context-refactoring/handoff.md) | 依 Workflow §2.9.1、§2.10、§5.1 辦理 |

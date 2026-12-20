@@ -1,0 +1,7 @@
+---
+description: 雙資料庫、Schema、Migration 與一致性
+globs: ["backend/db/*.py", "backend/complex_brokerage/db/*.py", "alembic/**/*.py", "alembic_cb/**/*.py", "alembic.ini", "alembic_cb.ini", "tests/*migration*.py", "tests/*sqlite*.py"]
+alwaysApply: false
+---
+
+對照 [SPEC](../../docs/spec/SPEC.md) 與 [Workflow](../../docs/DEVELOPMENT_WORKFLOW.md) §2.8～§2.10。分別核對 TW／CB schema、既有資料、設定優先序與一致性快照，只在獲准的隔離副本驗證 Migration。
