@@ -1,5 +1,6 @@
 ---
-alwaysApply: true
+description: 授權 Commit 時讀取的提交訊息格式
+alwaysApply: false
 ---
 ## Git Commit Message 規範（必遵守）
 

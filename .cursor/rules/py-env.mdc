@@ -1,14 +1,7 @@
 ---
-alwaysApply: true
+description: Python、uv 與鎖定依賴
+globs: ["pyproject.toml", "uv.lock", ".python-version"]
+alwaysApply: false
 ---
-## Python 環境建置
 
-使用 uv 管理 Python 環境
-- 必要時以 `uv init` 初始專案使用 Python **3.11**（與 `.python-version`、`pyproject.toml` 的 `requires-python = ">=3.11"`、以及 `.github/workflows/pytest.yml` 的 `python-version: "3.11"` 對齊）
-- 套件均以 `uv add` 加入專案
-
-> 2026-11-21：原寫「3.13」與專案基準衝突，已改為 3.11，避免 Agent 誤用錯誤版本。
-
-## Windows 環境注意事項
-
-- Windows 中 Python 預設會以系統的編碼輸出文字，在繁體中文版會是 Big5，也就是 CP950 編碼，請特別留意
+從根目錄使用 uv，版本與依賴以 [pyproject.toml](../../pyproject.toml)、[uv.lock](../../uv.lock) 及 [.python-version](../../.python-version) 為準。禁止手動建 venv、使用 pyenv／asdf 或平行維護 requirements.txt。Windows 終端留意 CP950 與 UTF-8。

@@ -1,0 +1,7 @@
+---
+description: 台股與複委託財務計算、FIFO 與報表
+globs: ["backend/services/*.py", "backend/reports/*.py", "backend/complex_brokerage/services/*.py", "backend/complex_brokerage/reports/*.py", "tests/*fifo*.py", "tests/*report*.py", "tests/*finance*.py"]
+alwaysApply: false
+---
+
+依 [SPEC](../../docs/spec/SPEC.md) §6、§8 及複委託契約查核核准庫存、交易次序、Decimal 價金／費用分攤與守恆。跨層變更同樣適用。精度及斷言規則見 [Coding Standards](../../docs/CODING_STANDARDS.md) §4。
